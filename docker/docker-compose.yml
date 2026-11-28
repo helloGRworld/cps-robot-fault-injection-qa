@@ -1,0 +1,27 @@
+# CPS Robot Fault-Injection QA — 로컬 검증 환경
+#
+#   docker compose -f docker/docker-compose.yml build
+#   docker compose -f docker/docker-compose.yml up -d
+#   docker compose -f docker/docker-compose.yml exec ros2-sim bash
+#
+services:
+  ros2-sim:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: cps-robot-fault-injection-qa:day1
+    container_name: ros2-sim
+    # Apple Silicon(M1)은 linux/arm64 이미지를 자동으로 받는다.
+    # AMD64 호스트에서 명시하고 싶으면 아래 주석을 해제한다.
+    # platform: linux/amd64
+    environment:
+      MUJOCO_GL: osmesa
+      ROS_DOMAIN_ID: "42"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ..:/workspace
+      - ./cache/pip:/root/.cache/pip
+    working_dir: /workspace
+    stdin_open: true
+    tty: true
+    command: bash
