@@ -1,0 +1,150 @@
+<mujoco model="diff_drive_robot">
+  <!--
+    차동구동(Differential-Drive) 모바일 로봇 — MuJoCo MJCF
+    =====================================================
+    구성
+      · 섀시(chassis)            : 본체 박스, free joint 로 평면 주행
+      · 구동 바퀴(wheel_left/right): hinge joint(축 = y) + velocity actuator
+      · 캐스터(caster_front/rear) : 저마찰 구(sphere) 안내륜, 앞뒤 1개씩
+      · LiDAR                    : 섀시 상단 회전 하우징 + lidar_site (스캔 원점)
+      · IMU                      : 섀시 중심 imu_site (gyro / accelerometer)
+    좌표 규약
+      · 로봇 정면 = +x, 좌측 = +y, 상단 = +z (ROS2 REP-103 과 동일)
+      · yaw = z축 기준 회전(반시계 +), 단위 deg(compiler angle="degree")
+    형상 파라미터는 sim/mujoco_sim.py 가 모델에서 직접 읽어 쓰므로,
+    바퀴 반지름/윤거를 여기서 바꾸면 시뮬레이터 운동학도 같이 따라간다.
+  -->
+  <compiler angle="degree" autolimits="true"/>
+
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10"
+          gravity="0 0 -9.81" density="0" viscosity="0"/>
+
+  <visual>
+    <global azimuth="150" elevation="-25" offwidth="1280" offheight="720"/>
+    <headlight ambient="0.35 0.35 0.35" diffuse="0.5 0.5 0.5" specular="0.1 0.1 0.1"/>
+    <quality shadowsize="2048" offsamples="4"/>
+  </visual>
+
+  <default>
+    <!-- 로봇 본체 파트 공통 물성 -->
+    <default class="robot">
+      <geom condim="4" friction="1.0 0.02 0.002" solref="0.005 1" solimp="0.95 0.99 0.001"
+            material="body_mat"/>
+      <joint damping="0.02" armature="0.002" frictionloss="0.0"/>
+    </default>
+
+    <!-- 구동 바퀴: 원기둥 축을 y 로 눕혀 x 방향으로 구르게 한다.
+         · condim=3 (마찰 2축만). 기본값 condim=4 는 접촉점 "비틀림 마찰"까지 넣는데,
+           제자리 회전에서 바퀴가 지면 위에서 피봇하려는 것을 막아 회전량을 20 % 넘게
+           깎아먹는다(실제 하드 휠은 접지면이 작아 거의 자유롭게 피봇한다).
+         · 폭 12 mm 로 얇게 둔다. 폭이 넓으면 한 바퀴에 바깥/안쪽 접촉점이 동시에 생기고,
+           회전 시 두 점의 필요 구름속도가 달라 서로 싸우며 미끄러진다. -->
+    <default class="wheel">
+      <geom type="cylinder" size="0.06 0.006" quat="0.7071068 0.7071068 0 0"
+            condim="3" friction="1.4 0.02 0.002" solref="0.004 1" solimp="0.95 0.99 0.001"
+            material="wheel_mat"/>
+      <joint type="hinge" axis="0 1 0" damping="0.01" armature="0.002" frictionloss="0.0"/>
+    </default>
+
+    <!-- 캐스터: 수직 하중만 받고 옆으로는 미끄러지도록 마찰을 아주 낮게 -->
+    <default class="caster">
+      <geom type="sphere" size="0.03" condim="3" friction="0.05 0.005 0.0001"
+            solref="0.004 1" solimp="0.9 0.98 0.002" material="caster_mat"/>
+    </default>
+
+    <!-- 월드 장애물 -->
+    <default class="obstacle">
+      <geom type="box" condim="3" friction="0.9 0.02 0.002" material="obstacle_mat"/>
+    </default>
+  </default>
+
+  <asset>
+    <material name="body_mat"     rgba="0.16 0.18 0.24 1"/>
+    <material name="wheel_mat"    rgba="0.08 0.08 0.09 1"/>
+    <material name="caster_mat"   rgba="0.70 0.72 0.75 1"/>
+    <material name="sensor_mat"   rgba="0.15 0.55 0.75 1"/>
+    <material name="ground_mat"   rgba="0.62 0.64 0.66 1"/>
+    <material name="obstacle_mat" rgba="0.82 0.44 0.22 1"/>
+  </asset>
+
+  <worldbody>
+    <light name="key_light" pos="0 0 3" dir="0 0 -1" directional="true"
+           diffuse="0.7 0.7 0.7" specular="0.1 0.1 0.1"/>
+
+    <!-- 바닥 -->
+    <geom name="floor" type="plane" size="8 8 0.05" pos="0 0 0"
+          material="ground_mat" friction="0.9 0.02 0.002" condim="3"/>
+
+    <!-- 테스트 월드 장애물 (LiDAR / 회피 시나리오용 고정 지형) -->
+    <geom name="obs_wall_east"    pos="2.00  0.00 0.30" size="0.05 1.20 0.30" class="obstacle"/>
+    <geom name="obs_pillar_north" pos="0.90  0.75 0.25" size="0.12 0.12 0.25" class="obstacle"/>
+    <geom name="obs_pillar_south" pos="1.20 -0.85 0.20" size="0.10 0.10 0.20" class="obstacle"/>
+    <geom name="obs_step_west"    pos="-0.80 0.90 0.04" size="0.30 0.30 0.04" class="obstacle"/>
+
+    <!--
+      높이 튜닝 메모: 바퀴(반지름 0.06)와 캐스터(반지름 0.03)의 접지면이 모두 z=0 에 정확히
+      맞닿도록 두면 접촉이 "간신히" 걸려 솔버가 바퀴를 살짝 띄우는 구간이 생기고,
+      그 순간 구동 바퀴가 헛돌아 주행거리가 1/4 토막 난다.
+      그래서 본체를 4 mm 낮춰(0.056) 바퀴가 상시 하중을 받게 하고, 캐스터는 2 mm 띄워
+      피치가 생길 때만 지지하게 한다.
+    -->
+    <body name="robot" pos="0 0 0.056">
+      <freejoint name="base_freejoint"/>
+
+      <!-- 섀시: 바퀴 접지(반지름 0.06)가 하중을 받도록 살짝 낮춰 배치 -->
+      <geom name="chassis" type="box" pos="0 0 0.045" size="0.11 0.10 0.035"
+            mass="3.0" class="robot"/>
+      <!-- 상판(전장 박스) -->
+      <geom name="deck" type="box" pos="0 0 0.088" size="0.085 0.075 0.008"
+            mass="0.4" class="robot"/>
+
+      <!-- 캐스터 휠: 앞/뒤 각 1개, 바닥 접지 높이에 맞춰 배치 -->
+      <geom name="caster_front" pos=" 0.095 0 -0.024" class="caster"/>
+      <geom name="caster_rear"  pos="-0.095 0 -0.024" class="caster"/>
+
+      <!-- 구동 바퀴 -->
+      <body name="wheel_left" pos="0 0.105 0">
+        <joint name="wheel_left_joint" class="wheel"/>
+        <geom name="wheel_left" class="wheel"/>
+      </body>
+      <body name="wheel_right" pos="0 -0.105 0">
+        <joint name="wheel_right_joint" class="wheel"/>
+        <geom name="wheel_right" class="wheel"/>
+      </body>
+
+      <!-- IMU: 섀시 중심 -->
+      <site name="imu_site" pos="0 0 0.045" size="0.008" rgba="0.9 0.2 0.2 1"/>
+
+      <!-- LiDAR: 상판 위 회전 하우징, 스캔 원점은 하우징 상단(z=0.192) -->
+      <body name="lidar" pos="0 0 0.096">
+        <geom name="lidar_housing" type="cylinder" size="0.035 0.018" pos="0 0 0.018"
+              mass="0.15" material="sensor_mat" contype="0" conaffinity="0"/>
+        <site name="lidar_site" pos="0 0 0.045" size="0.006" rgba="0.2 0.8 1.0 1"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- 바퀴 각속도 제어(rad/s). 선속도 명령은 시뮬레이터가 v/r 로 환산해 넣는다. -->
+    <velocity name="wheel_left_actuator"  joint="wheel_left_joint"
+              kv="20" ctrlrange="-25 25" ctrllimited="true" forcerange="-8 8" forcelimited="true"/>
+    <velocity name="wheel_right_actuator" joint="wheel_right_joint"
+              kv="20" ctrlrange="-25 25" ctrllimited="true" forcerange="-8 8" forcelimited="true"/>
+  </actuator>
+
+  <sensor>
+    <!-- IMU -->
+    <gyro          name="imu_gyro"      site="imu_site"/>
+    <accelerometer name="imu_accel"     site="imu_site"/>
+    <!-- 기준값(Ground Truth): 궤적 비교 시 오도메트리와 대조한다 -->
+    <framepos      name="base_position" objtype="body" objname="robot"/>
+    <framequat     name="base_quat"     objtype="body" objname="robot"/>
+    <velocimeter   name="base_vel_body" site="imu_site"/>
+    <gyro          name="base_gyro"     site="imu_site"/>
+    <!-- 바퀴 회전(오도메트리 계산용) -->
+    <jointpos      name="wheel_left_pos"  joint="wheel_left_joint"/>
+    <jointvel      name="wheel_left_vel"  joint="wheel_left_joint"/>
+    <jointpos      name="wheel_right_pos" joint="wheel_right_joint"/>
+    <jointvel      name="wheel_right_vel" joint="wheel_right_joint"/>
+  </sensor>
+</mujoco>
