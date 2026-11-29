@@ -346,7 +346,11 @@ class HeadlessDiffDriveSim:
         return out
 
     def get_scan(self) -> np.ndarray:
-        """수평 2D LiDAR 스캔 [m]. 빔 순서는 좌(+fov/2) → 우(-fov/2) 대칭."""
+        """수평 2D LiDAR 스캔 [m]. 빔 순서는 angle_min(우, -fov/2) → angle_max(좌, +fov/2).
+
+        인덱스가 커질수록 반시계(+y) 방향이므로 ROS sensor_msgs/LaserScan 규약과 같다.
+        (Day 2 표기였던 "좌 → 우" 는 실제 배열과 반대여서 Day 3 테스트로 바로잡았다.)
+        """
         mujoco = self._mujoco
         pnt = np.array(self.data.site_xpos[self._lidar_site], dtype=float)
         _, _, yaw = self.pose
@@ -457,7 +461,7 @@ def _print_report(sim: HeadlessDiffDriveSim, samples: Sequence[SimSample], demo:
     scan = sim.get_scan()
     print(
         f"  scan   : {scan.size} beams, min={scan.min():.3f} m, "
-        f"front={scan[scan.size // 2]:.3f} m, left={scan[0]:.3f} m, right={scan[-1]:.3f} m"
+        f"front={scan[scan.size // 2]:.3f} m, left={scan[-1]:.3f} m, right={scan[0]:.3f} m"
     )
 
 
