@@ -838,6 +838,61 @@ def to_ros_bool(frame: EstopFrame) -> "BoolMsg":
     return BoolMsg(data=frame.active)
 
 
+def to_ros_twist(cmd: Twist) -> "TwistMsg":
+    _require_ros2()
+    msg = TwistMsg()
+    msg.linear.x = cmd.linear_x
+    msg.angular.z = cmd.angular_z
+    return msg
+
+
+# ── 역변환(ROS 메시지 → 내부 프레임) ──────────────────────────────
+# Day 4 장애 주입 프록시는 토픽을 가로채 값을 망가뜨린 뒤 다시 발행해야 하므로,
+# 정방향(to_ros_*)의 반대 경로가 필요하다. 아래 함수들은 rclpy 타입을 참조하지 않고
+# 속성만 읽으므로(덕 타이핑) ROS2 가 없는 환경에서도 스텁 메시지로 검증할 수 있다.
+
+def _stamp_to_float(stamp: object) -> float:
+    return float(stamp.sec) + float(stamp.nanosec) * 1e-9  # type: ignore[attr-defined]
+
+
+def from_ros_odom(msg: object) -> OdometryFrame:
+    """nav_msgs/Odometry → `OdometryFrame` (roll·pitch = 0 가정의 평면 요).
+
+    정답 자세(truth_*)는 ROS 메시지에 없는 정보라 채우지 않는다. 그래서 프록시를 거친
+    /odom 은 위치 추정값만 가지며, 드리프트 측정은 시뮬레이터 쪽 정답과 비교해 얻는다.
+    """
+    q = msg.pose.pose.orientation  # type: ignore[attr-defined]
+    p = msg.pose.pose.position  # type: ignore[attr-defined]
+    tw = msg.twist.twist  # type: ignore[attr-defined]
+    yaw = _wrap_to_pi(2.0 * math.atan2(float(q.z), float(q.w)))
+    return OdometryFrame(
+        stamp=_stamp_to_float(msg.header.stamp),  # type: ignore[attr-defined]
+        x=float(p.x),
+        y=float(p.y),
+        yaw=yaw,
+        vx=float(tw.linear.x),
+        wz=float(tw.angular.z),
+        frame_id=str(getattr(msg.header, "frame_id", "odom")),  # type: ignore[attr-defined]
+        child_frame_id=str(getattr(msg, "child_frame_id", "base_link")),
+    )
+
+
+def from_ros_scan(msg: object) -> LaserScanFrame:
+    """/sensor_msgs/LaserScan → `LaserScanFrame`."""
+    return LaserScanFrame(
+        stamp=_stamp_to_float(msg.header.stamp),  # type: ignore[attr-defined]
+        angle_min=float(msg.angle_min),  # type: ignore[attr-defined]
+        angle_max=float(msg.angle_max),  # type: ignore[attr-defined]
+        angle_increment=float(msg.angle_increment),  # type: ignore[attr-defined]
+        ranges=tuple(float(r) for r in msg.ranges),  # type: ignore[attr-defined]
+        range_min=float(msg.range_min),  # type: ignore[attr-defined]
+        range_max=float(msg.range_max),  # type: ignore[attr-defined]
+        time_increment=float(getattr(msg, "time_increment", 0.0)),
+        scan_time=float(getattr(msg, "scan_time", 0.0)),
+        frame_id=str(getattr(msg.header, "frame_id", "lidar_link")),  # type: ignore[attr-defined]
+    )
+
+
 def run_node(sim: "HeadlessDiffDriveSim", config: BridgeConfig = BridgeConfig(), node_name: str = "robot_sim_bridge") -> None:
     """ROS2 노드를 띄우고 Ctrl-C 까지 spin 한다."""
     _require_ros2()

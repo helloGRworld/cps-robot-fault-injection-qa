@@ -59,16 +59,28 @@ import json
 import math
 import random
 import statistics
-import time
 from dataclasses import dataclass, field, replace
 from typing import Deque, Dict, List, Optional, Protocol, Sequence, Tuple
 
 from sim.ros2_bridge import (  # stdlib 만 쓰는 모듈 — rclpy·MuJoCo 없이 임포트된다
+    ROS2_AVAILABLE,
+    ROS2_IMPORT_ERROR,
+    BridgeConfig,
+    BridgeTickResult,
     EstopFrame,
+    InMemoryTransport,
     LaserScanFrame,
     OdometryFrame,
+    SimBridgeRunner,
     Twist,
+    _require_ros2,
     _wrap_to_pi,
+    from_ros_odom,
+    from_ros_scan,
+    summarize,
+    to_ros_odom,
+    to_ros_scan,
+    to_ros_twist,
 )
 
 _EPS = 1e-9
@@ -153,6 +165,9 @@ class FaultConfig:
     cmd: LinkFault = LinkFault()
     odom: LinkFault = LinkFault()
     scan: LinkFault = LinkFault()
+    # 안전 채널용 설정. 기본값은 "깨끗함"이고, 주입은 FaultInjector(allow_safety_faults=True)
+    # 로 명시적으로 켜야만 적용된다(가드레일은 코어에 있고, 값은 여기서 준비만 한다).
+    safety: LinkFault = LinkFault()
     noise: NoiseConfig = NoiseConfig()
 
     def link(self, channel: str) -> LinkFault:
@@ -162,11 +177,19 @@ class FaultConfig:
             return self.odom
         if channel == "scan":
             return self.scan
-        raise KeyError(f"장애 주입 대상이 아닌 채널입니다: {channel!r} (가능: {FAULTABLE_CHANNELS})")
+        if channel in SAFETY_CHANNELS:
+            return self.safety
+        raise KeyError(f"알 수 없는 채널입니다: {channel!r} (가능: {ALL_CHANNELS})")
 
     @property
     def is_clean(self) -> bool:
-        return self.cmd.is_clean and self.odom.is_clean and self.scan.is_clean and self.noise.is_clean
+        return (
+            self.cmd.is_clean
+            and self.odom.is_clean
+            and self.scan.is_clean
+            and self.safety.is_clean
+            and self.noise.is_clean
+        )
 
     def as_dict(self) -> Dict[str, object]:
         return {
@@ -174,6 +197,7 @@ class FaultConfig:
             "cmd": self.cmd.as_dict(),
             "odom": self.odom.as_dict(),
             "scan": self.scan.as_dict(),
+            "safety": self.safety.as_dict(),
             "noise": self.noise.as_dict(),
         }
 
@@ -272,10 +296,16 @@ class ChannelStats:
     dropped: int = 0
     delivered: int = 0
     reordered: int = 0          # 도착 순서가 송신 순서와 뒤바뀐 횟수(지터의 부작용)
-    delays: List[float] = field(default_factory=list)  # 실제 큐 체류 시간 [s]
+    delays: List[float] = field(default_factory=list)   # 실제 큐 체류 시간 [s] (수신 시점 측정)
+    arrivals: List[float] = field(default_factory=list)  # 도착 시각 [s] — 간격 통계용
+
+    def gaps(self) -> List[float]:
+        """도착 간격 [s]. Watchdog 이 실제로 보는 값이다(지연 크기가 아니라 간격)."""
+        return [b - a for a, b in zip(self.arrivals, self.arrivals[1:])]
 
     def as_dict(self, *, pending: int = 0) -> Dict[str, object]:
         delays_ms = [d * 1000.0 for d in self.delays]
+        gaps_ms = [g * 1000.0 for g in self.gaps()]
         return {
             "sent": self.sent,
             "dropped": self.dropped,
@@ -287,6 +317,10 @@ class ChannelStats:
                 "mean": round(statistics.fmean(delays_ms), 3) if delays_ms else None,
                 "p95": _round(_percentile(delays_ms, 0.95)),
                 "max": round(max(delays_ms), 3) if delays_ms else None,
+            },
+            "arrival_gap_ms": {
+                "mean": round(statistics.fmean(gaps_ms), 3) if gaps_ms else None,
+                "max": round(max(gaps_ms), 3) if gaps_ms else None,
             },
         }
 
@@ -323,7 +357,7 @@ class FaultInjector:
         self.seed = config.seed
         self.stats: Dict[str, ChannelStats] = {channel: ChannelStats() for channel in ALL_CHANNELS}
         self._rngs: Dict[Tuple[str, str], random.Random] = {}
-        self._queues: Dict[str, List[Tuple[float, int, object]]] = {
+        self._queues: Dict[str, List[Tuple[float, int, object, float]]] = {
             channel: [] for channel in ALL_CHANNELS
         }
         self._last_seq: Dict[str, int] = {channel: -1 for channel in ALL_CHANNELS}
@@ -348,7 +382,7 @@ class FaultInjector:
         st.sent += 1
 
         if channel in SAFETY_CHANNELS and not self.allow_safety_faults:
-            self._push(channel, payload, now, 0.0)
+            self._push(channel, payload, now, now)
             return True
 
         if self.profile.should_drop(channel, now, self._rng(channel, "drop")):
@@ -357,14 +391,12 @@ class FaultInjector:
 
         payload = self.profile.corrupt(channel, payload, self._rng(channel, "noise"))
         delay = max(0.0, float(self.profile.delay_s(channel, now, self._rng(channel, "delay"))))
-        self._push(channel, payload, now + delay, delay)
+        self._push(channel, payload, now, now + delay)
         return True
 
-    def _push(self, channel: str, payload: object, due: float, delay: float) -> None:
+    def _push(self, channel: str, payload: object, sent: float, due: float) -> None:
         self._seq += 1
-        if delay > 0.0:
-            self.stats[channel].delays.append(delay)
-        heapq.heappush(self._queues[channel], (due, self._seq, payload))
+        heapq.heappush(self._queues[channel], (due, self._seq, payload, sent))
 
     # ── 수신 ───────────────────────────────────────────────────
     def receive(self, channel: str, now: float) -> List[object]:
@@ -373,11 +405,13 @@ class FaultInjector:
         out: List[object] = []
         st = self.stats[channel]
         while queue and queue[0][0] <= now + _EPS:
-            _, seq, payload = heapq.heappop(queue)
+            due, seq, payload, sent = heapq.heappop(queue)
             if seq < self._last_seq[channel]:
                 st.reordered += 1      # 지터로 늦게 도착한 옛 패킷이 새 패킷을 덮어쓰는 상황
             self._last_seq[channel] = max(self._last_seq[channel], seq)
             st.delivered += 1
+            st.delays.append(due - sent)   # 설정값이 아니라 실제 체류 시간을 기록한다
+            st.arrivals.append(now)
             out.append(payload)
         return out
 
@@ -406,3 +440,652 @@ class FaultInjector:
                 "reordered": sum(st["reordered"] for st in channels.values()),  # type: ignore[index]
             },
         }
+
+
+# ────────────────────────────── 인메모리 전송 프록시 ──────────────────────────────
+class FaultInjectingTransport:
+    """Day 3 `InMemoryTransport` 를 감싸 장애를 주입하는 전송 shim.
+
+    `SimBridgeRunner` 가 보는 다섯 메서드(`poll_cmd_vel`·`poll_estop`·`publish_odom`·
+    `publish_scan`·`publish_estop_state`)를 그대로 구현하므로 러너·코어는 한 줄도 바뀌지
+    않는다. 이것이 "로봇 코드를 고치지 않고 전송 계층만 개입한다"는 원칙의 실체다.
+
+    방향
+        상향(제어기 → 로봇) : `send_cmd_vel` → 주입기 → `poll_cmd_vel`
+        하향(로봇 → 제어기) : `publish_*` → 주입기 → `inner.publish_*`
+
+    시계
+        `clock` 은 필수다. 시뮬레이션에서는 `lambda: sim.time` 을 넘겨 결정론을 얻고,
+        실시간 소스에서는 `time.monotonic` 을 넘긴다. 기본값을 숨겨 두면 지연 큐가
+        시계 없이 영원히 차 있는 사고가 나므로 의도적으로 인자를 강제했다.
+    """
+
+    def __init__(self, inner: object, injector: FaultInjector, clock) -> None:
+        self.inner = inner
+        self.injector = injector
+        self.clock = clock
+        self._ready: Dict[str, Deque[object]] = {"cmd_vel": Deque(), "estop": Deque()}
+
+    def now(self) -> float:
+        return float(self.clock())
+
+    # ── 상향: 제어기 → 로봇 ────────────────────────────────────
+    def send_cmd_vel(self, cmd: Twist) -> None:
+        self.injector.transmit("cmd_vel", cmd, self.now())
+
+    def send_estop(self, active: bool) -> None:
+        self.injector.transmit("estop", bool(active), self.now())
+
+    def poll_cmd_vel(self) -> Optional[Twist]:
+        self.pump()
+        ready = self._ready["cmd_vel"]
+        return ready.popleft() if ready else None  # type: ignore[return-value]
+
+    def poll_estop(self) -> Optional[bool]:
+        self.pump()
+        ready = self._ready["estop"]
+        return ready.popleft() if ready else None  # type: ignore[return-value]
+
+    # ── 하향: 로봇 → 제어기 ────────────────────────────────────
+    def publish_odom(self, frame: OdometryFrame) -> None:
+        self._emit("odom", frame)
+
+    def publish_scan(self, frame: LaserScanFrame) -> None:
+        self._emit("scan", frame)
+
+    def publish_estop_state(self, frame: EstopFrame) -> None:
+        self._emit("estop_state", frame)
+
+    def publish_ground_truth(self, frame: OdometryFrame) -> None:
+        # 정답 자세는 지표 비교용 내부 채널이다 — 지연·유실을 주입하면 측정 기준이 흔들린다
+        self.inner.publish_ground_truth(frame)  # type: ignore[attr-defined]
+
+    def _emit(self, channel: str, payload: object) -> None:
+        now = self.now()
+        self.injector.transmit(channel, payload, now)
+        # 지연 0 인 프레임은 같은 제어 주기에 내보낸다. 다음 틱까지 미루면 지연 측정에
+        # 20 ms 파이프라인 오차가 섞여 "0 ms 설정 = 0 ms 도착"이 성립하지 않는다.
+        self.pump(now)
+
+    # ── 큐 배출 ────────────────────────────────────────────────
+    def pump(self, now: Optional[float] = None) -> None:
+        """도착 예정 시각이 지난 패킷을 목적지로 내보낸다(제어 주기마다 호출)."""
+        t = self.now() if now is None else now
+        for channel, sink in (
+            ("odom", self.inner.publish_odom),          # type: ignore[attr-defined]
+            ("scan", self.inner.publish_scan),          # type: ignore[attr-defined]
+            ("estop_state", self.inner.publish_estop_state),  # type: ignore[attr-defined]
+        ):
+            for payload in self.injector.receive(channel, t):
+                sink(payload)
+        for channel, ready in self._ready.items():
+            ready.extend(self.injector.receive(channel, t))
+
+
+# ────────────────────────────── ROS2 프록시 노드 ──────────────────────────────
+if ROS2_AVAILABLE:  # rclpy 가 있는 환경에서만 실제 노드로 정의된다
+    import rclpy
+    from geometry_msgs.msg import Twist as TwistMsg
+    from nav_msgs.msg import Odometry as OdometryMsg
+    from rclpy.node import Node
+    from sensor_msgs.msg import LaserScan as LaserScanMsg
+
+    class FaultProxyNode(Node):  # type: ignore[misc]
+        """ROS2 토픽 중간에서 지연·지터·유실·잡음을 주입하는 프록시 노드.
+
+        구독 → 발행
+            /cmd_vel_in → [명령 지연·지터·유실·잡음] → /cmd_vel
+            /odom       → [텔레메트리 유실·위치잡음]   → /odom_faulty
+            /scan       → [텔레메트리 유실·거리잡음]   → /scan_faulty
+
+        브리지(`ROS2BridgeNode` 는 /cmd_vel 을 구독하고 /odom·/scan 을 발행한다)를 그대로
+        두고 remap 또는 이 프록시의 기본 토픽명으로 사이에 끼운다. 인메모리 경로와 같은
+        `FaultInjector` 를 쓰므로 시드가 같으면 같은 확률·같은 잡음 실현값이 나온다.
+
+        시각은 노드 시계를 쓴다. `use_sim_time` 을 켜면 시뮬레이션 시계를 따라가고,
+        끄면 벽시계 기준으로 지연을 잰다(둘 다 허용 — 다만 재현 비교에는 sim time 권장).
+        """
+
+        def __init__(
+            self,
+            config: FaultConfig = FaultConfig(),
+            *,
+            profile: Optional[FaultProfile] = None,
+            node_name: str = "fault_proxy",
+            cmd_vel_in: str = "/cmd_vel_in",
+            cmd_vel_out: str = "/cmd_vel",
+            odom_in: str = "/odom",
+            odom_out: str = "/odom_faulty",
+            scan_in: str = "/scan",
+            scan_out: str = "/scan_faulty",
+            flush_rate_hz: float = 100.0,
+            log_period_s: float = 5.0,
+        ) -> None:
+            super().__init__(node_name)
+            self.injector = FaultInjector(config, profile)
+            self.pub_cmd = self.create_publisher(TwistMsg, cmd_vel_out, 10)
+            self.pub_odom = self.create_publisher(OdometryMsg, odom_out, 10)
+            self.pub_scan = self.create_publisher(LaserScanMsg, scan_out, 10)
+            self.create_subscription(TwistMsg, cmd_vel_in, self._on_cmd_vel, 10)
+            self.create_subscription(OdometryMsg, odom_in, self._on_odom, 10)
+            self.create_subscription(LaserScanMsg, scan_in, self._on_scan, 10)
+            self._log_period_s = max(1e-3, log_period_s)
+            self._last_log_t = 0.0
+            # 수신 콜백은 큐에 넣기만 하고, 지연 만료분은 이 타이머가 내보낸다.
+            # 콜백에서 바로 publish 하면 지연이 0 이 되어 주입이 사라진다.
+            self.flush_timer = self.create_timer(1.0 / flush_rate_hz, self._flush)
+            self.get_logger().info(
+                f"fault proxy up: {cmd_vel_in}->{cmd_vel_out}, {odom_in}->{odom_out}, "
+                f"{scan_in}->{scan_out} | " + _describe_faults(config)
+            )
+
+        # ── 시각 ───────────────────────────────────────────────
+        def now(self) -> float:
+            return self.get_clock().now().nanoseconds / 1e9
+
+        # ── 구독 콜백: 큐 적재 ─────────────────────────────────
+        def _on_cmd_vel(self, msg: object) -> None:
+            self.injector.transmit("cmd_vel", Twist.from_ros(msg), self.now())
+
+        def _on_odom(self, msg: object) -> None:
+            self.injector.transmit("odom", from_ros_odom(msg), self.now())
+
+        def _on_scan(self, msg: object) -> None:
+            self.injector.transmit("scan", from_ros_scan(msg), self.now())
+
+        # ── 타이머: 지연 만료분 발행 ───────────────────────────
+        def _flush(self) -> None:
+            t = self.now()
+            for payload in self.injector.receive("cmd_vel", t):
+                self.pub_cmd.publish(to_ros_twist(payload))  # type: ignore[arg-type]
+            for payload in self.injector.receive("odom", t):
+                self.pub_odom.publish(to_ros_odom(payload))  # type: ignore[arg-type]
+            for payload in self.injector.receive("scan", t):
+                self.pub_scan.publish(to_ros_scan(payload))  # type: ignore[arg-type]
+            if t - self._last_log_t >= self._log_period_s:
+                self._last_log_t = t
+                totals = self.injector.report()["totals"]
+                self.get_logger().info(
+                    f"proxy: sent={totals['sent']} delivered={totals['delivered']} "
+                    f"dropped={totals['dropped']} ({totals['loss_pct']:.1f}%) "
+                    f"reordered={totals['reordered']}"
+                )
+
+        def report(self) -> Dict[str, object]:
+            return self.injector.report()
+
+else:  # 헤드리스 컨테이너·CI: 존재만 하고 쓰면 명확한 힌트와 함께 실패한다
+
+    class FaultProxyNode:  # type: ignore[no-redef]  # pragma: no cover - ROS2 미설치 환경
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            _require_ros2()
+
+
+def run_proxy_node(
+    config: FaultConfig = FaultConfig(),
+    *,
+    profile: Optional[FaultProfile] = None,
+    node_name: str = "fault_proxy",
+    **topic_kwargs: object,
+) -> None:
+    """ROS2 프록시 노드를 띄우고 Ctrl-C 까지 spin 한다."""
+    _require_ros2()
+    rclpy.init()
+    node = FaultProxyNode(config, profile=profile, node_name=node_name, **topic_kwargs)  # type: ignore[arg-type]
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:  # pragma: no cover - 대화형 종료
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+def _describe_faults(config: FaultConfig) -> str:
+    """로그 한 줄용 장애 요약."""
+    parts: List[str] = []
+    for channel in FAULTABLE_CHANNELS:
+        link = config.link(channel)
+        if link.is_clean:
+            continue
+        parts.append(
+            f"{channel}: {link.latency_s * 1000:.0f}ms±{link.jitter_s * 1000:.0f} "
+            f"loss {link.drop_rate * 100:.0f}%"
+        )
+    noise = config.noise
+    for name in ("cmd_linear_mps", "odom_xy_m", "scan_range_m"):
+        value = getattr(noise, name)
+        if value:
+            parts.append(f"noise {name}={value:.3f}")
+    return " | ".join(parts) if parts else "no faults (pass-through)"
+
+
+# ────────────────────────────── 헤드리스 케이스 실행 ──────────────────────────────
+def _load_sim_classes() -> Tuple[type, type]:
+    """MuJoCo 의존 클래스는 데모 진입 시점에만 가져온다(주입기 코어는 stdlib 만 쓴다)."""
+    try:
+        from sim.mujoco_sim import HeadlessDiffDriveSim, LidarConfig
+    except ImportError as exc:  # pragma: no cover - 환경 의존
+        raise ModuleNotFoundError(
+            "MuJoCo 데모를 돌리려면 `pip install -r requirements.txt` 또는 Docker 환경이 필요합니다. "
+            "주입기 코어(FaultInjector)와 ROS2 프록시는 MuJoCo 없이도 동작합니다."
+        ) from exc
+    return HeadlessDiffDriveSim, LidarConfig
+
+
+def _hold_commands(
+    t0: float, t1: float, cmd: Twist, period: float
+) -> List[Tuple[float, str, object]]:
+    """t0 ~ t1 동안 period 마다 같은 명령을 다시 보내는 하트비트 스크립트."""
+    out: List[Tuple[float, str, object]] = []
+    t = t0
+    while t < t1 - _EPS:
+        out.append((round(t, 4), "cmd_vel", cmd))
+        t += period
+    return out
+
+
+def build_demo_script(
+    kind: str, *, duration: float, linear: float, cmd_period: float
+) -> List[Tuple[float, str, object]]:
+    """데모 스크립트 2종.
+
+    hold : 끝까지 명령을 계속 보낸다 — 잡음·지연이 "따라가는 동안" 어떻게 보이는지 본다
+    cut  : 40 % 지점에서 제어기가 명령을 끊는다 — Watchdog 자동 정지까지의 거리를 잰다
+    """
+    if kind == "hold":
+        return _hold_commands(0.0, duration, Twist(linear, 0.0), cmd_period)
+    if kind == "cut":
+        return _hold_commands(0.0, duration * 0.4, Twist(linear, 0.0), cmd_period)
+    raise ValueError(f"알 수 없는 스크립트: {kind!r} (가능: hold, cut)")
+
+
+def _first_command_t(results: Sequence[BridgeTickResult]) -> Optional[float]:
+    """로봇이 처음으로 0 이 아닌 명령을 받아 적용한 틱의 시각."""
+    for r in results:
+        if not r.command.is_zero:
+            return round(r.t, 4)
+    return None
+
+
+def _stop_reaction_s(results: Sequence[BridgeTickResult], t_cut: float) -> Optional[float]:
+    """제어기가 명령을 끊은 시각 → 브리지가 명령을 0 으로 만든 시각 [s].
+
+    "정지 반응 = 링크 지연 + Watchdog 타임아웃"이라는 사실을 한 숫자로 보여준다.
+    기준선은 watchdog_timeout 그 자체이고, 지연을 주입하면 그만큼 늦어진다.
+    """
+    start = next((i for i, r in enumerate(results) if r.t >= t_cut - _EPS), None)
+    if start is None:
+        return None
+    for r in results[start:]:
+        if r.command.is_zero:
+            return round(r.t - t_cut, 4)
+    return None
+
+
+def _travel_after(results: Sequence[BridgeTickResult], t_cut: float) -> Optional[float]:
+    """제어기가 명령을 끊은 자세에서 실제로 멈출 때까지 더 나아간 거리 [m].
+
+    총 주행 거리로는 지연의 위험을 볼 수 없다 — 늦게 출발한 만큼 덜 가고 늦게 멈춘 만큼
+    더 가서 상쇄되기 때문이다. 안전 지표는 "끊은 뒤에도 얼마나 더 갔는가"다.
+    """
+    start = next((i for i, r in enumerate(results) if r.t >= t_cut - _EPS), None)
+    if start is None:
+        return None
+    p0 = results[start].sample
+    return round(
+        max(math.hypot(r.sample.x - p0.x, r.sample.y - p0.y) for r in results[start:]), 5
+    )
+
+
+def _rms(values: Sequence[float]) -> float:
+    return math.sqrt(sum(v * v for v in values) / len(values)) if values else 0.0
+
+
+def _odom_noise_metrics(
+    clean: Sequence[Optional[OdometryFrame]], faulty: Sequence[OdometryFrame]
+) -> Dict[str, object]:
+    """같은 stamp 의 정상/잡음 프레임을 짝지어 위치 오차 분포를 잰다."""
+    by_stamp = {round(f.stamp, 6): f for f in faulty}
+    deltas = [
+        math.hypot(c.x - f.x, c.y - f.y)
+        for c in clean
+        if c is not None and (f := by_stamp.get(round(c.stamp, 6))) is not None
+    ]
+    if not deltas:
+        return {"samples": 0, "rms_m": None, "max_m": None}
+    return {
+        "samples": len(deltas),
+        "rms_m": round(_rms(deltas), 5),
+        "max_m": round(max(deltas), 5),
+    }
+
+
+def _scan_noise_metrics(
+    clean: Sequence[Optional[LaserScanFrame]], faulty: Sequence[LaserScanFrame]
+) -> Dict[str, object]:
+    """빔 단위 거리 오차 — 잡음 주입이 실제로 σ 만큼 흔들었는지 확인한다."""
+    by_stamp = {round(f.stamp, 6): f for f in faulty}
+    diffs: List[float] = []
+    unclamped: List[float] = []
+    matched = 0
+    for c in clean:
+        if c is None:
+            continue
+        f = by_stamp.get(round(c.stamp, 6))
+        if f is None or len(f.ranges) != len(c.ranges):
+            continue
+        matched += 1
+        for cr, fr in zip(c.ranges, f.ranges):
+            diffs.append(fr - cr)
+            # 포화된 빔(최대 거리 = 무반사)은 잡음이 잘리므로 σ 추정에서 뺀다
+            if f.range_min < fr < f.range_max:
+                unclamped.append(fr - cr)
+    if not diffs:
+        return {"frames": 0, "beams": 0, "rms_m": None, "rms_unclamped_m": None, "max_m": None}
+    return {
+        "frames": matched,
+        "beams": len(diffs),
+        "rms_m": round(_rms(diffs), 5),
+        "rms_unclamped_m": round(_rms(unclamped), 5),
+        "max_m": round(max(abs(d) for d in diffs), 5),
+    }
+
+
+def run_case(
+    label: str,
+    fault: FaultConfig = FaultConfig(),
+    *,
+    duration: float = 4.0,
+    linear: float = 0.3,
+    cmd_period: float = 0.1,
+    watchdog_timeout: float = 0.5,
+    script: str = "cut",
+    beams: int = 181,
+    control_period: float = 0.02,
+) -> Dict[str, object]:
+    """장애 설정 1개로 시뮬 폐루프를 돌리고 지표를 모은다(CLI·테스트 공용)."""
+    HeadlessDiffDriveSim, LidarConfig = _load_sim_classes()
+    sim = HeadlessDiffDriveSim(control_period=control_period, lidar=LidarConfig(beams=beams))
+    injector = FaultInjector(fault)
+    inner = InMemoryTransport()
+    transport = FaultInjectingTransport(inner, injector, clock=lambda: sim.time)
+    runner = SimBridgeRunner(sim, transport, BridgeConfig(watchdog_timeout_s=watchdog_timeout))
+    events = build_demo_script(script, duration=duration, linear=linear, cmd_period=cmd_period)
+    results = runner.run(duration, events)
+    summary = summarize(runner, results, label)
+
+    commands = [r.command.linear_x for r in results if not r.command.is_zero]
+    safety = summary.get("safety") or {}
+    t_cut = duration * 0.4 if script == "cut" else None
+    metrics: Dict[str, object] = {
+        "first_command_t": _first_command_t(results),
+        "distance_m": summary["distance_m"],
+        "final_x_m": round(results[-1].sample.x, 6),
+        "watchdog_trips": summary["stats"]["watchdog_trips"],  # type: ignore[index]
+        "odom_error_max_m": summary["odom_error_max_m"],
+        "stop_distance_m": safety.get("stop_distance_m"),
+        "command_zero_latency_s": safety.get("command_zero_latency_s"),
+        "full_stop_latency_s": safety.get("full_stop_latency_s"),
+        "stop_reaction_s": _stop_reaction_s(results, t_cut) if t_cut is not None else None,
+        "cut_travel_m": _travel_after(results, t_cut) if t_cut is not None else None,
+        "applied_cmd_mean_mps": round(statistics.fmean(commands), 5) if commands else None,
+        "applied_cmd_std_mps": round(statistics.pstdev(commands), 5) if len(commands) > 1 else None,
+        "odom_noise": _odom_noise_metrics([r.odom for r in results], inner.odom),
+        "scan_noise": _scan_noise_metrics([r.scan for r in results], inner.scan),
+    }
+    return {
+        "label": label,
+        "config": fault.as_dict(),
+        "metrics": metrics,
+        "summary": summary,
+        "proxy": injector.report(),
+        # 원자료(분석·테스트용). CLI JSON 에는 _compact() 로 걸러서 내보낸다.
+        "results": results,
+        "inner": inner,
+    }
+
+
+def _compact(case: Dict[str, object]) -> Dict[str, object]:
+    """프레임 원자료를 뺀 JSON 안전 사본."""
+    return {key: value for key, value in case.items() if key not in ("results", "inner")}
+
+
+# ────────────────────────────── 데모 ──────────────────────────────
+DEMOS = ("baseline", "latency", "jitter", "drop", "noise", "sweep")
+
+SWEEP_DROP_RATES = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
+
+
+def _config_from_args(args: object) -> FaultConfig:
+    """CLI 인자 → `FaultConfig` (데모별 기본값은 데모 함수가 덮어쓴다)."""
+    return FaultConfig(
+        seed=args.seed,  # type: ignore[attr-defined]
+        cmd=LinkFault(
+            latency_s=args.latency_ms / 1000.0,  # type: ignore[attr-defined]
+            jitter_s=args.jitter_ms / 1000.0,  # type: ignore[attr-defined]
+            drop_rate=args.drop_rate,  # type: ignore[attr-defined]
+        ),
+        odom=LinkFault(latency_s=args.odom_latency_ms / 1000.0, drop_rate=args.odom_drop_rate),  # type: ignore[attr-defined]
+        scan=LinkFault(drop_rate=args.scan_drop_rate),  # type: ignore[attr-defined]
+        noise=NoiseConfig(
+            cmd_linear_mps=args.cmd_noise_mps,  # type: ignore[attr-defined]
+            odom_xy_m=args.odom_noise_mm / 1000.0,  # type: ignore[attr-defined]
+            scan_range_m=args.scan_noise_mm / 1000.0,  # type: ignore[attr-defined]
+        ),
+    )
+
+
+def _run_demo(args: object) -> Dict[str, object]:
+    """데모 이름별 실행 + 비교 payload.
+
+    모든 데모가 **기준선(장애 0)** 을 함께 돌린다. "장애를 넣었더니 나빠졌다"만으로는
+    증적이 되지 않고, "같은 시드의 기준선 대비 이만큼 달라졌다"가 판정 근거가 된다.
+    """
+    common = dict(
+        duration=args.duration,  # type: ignore[attr-defined]
+        linear=args.linear,  # type: ignore[attr-defined]
+        cmd_period=args.cmd_period,  # type: ignore[attr-defined]
+        watchdog_timeout=args.watchdog_timeout,  # type: ignore[attr-defined]
+        beams=args.beams,  # type: ignore[attr-defined]
+        control_period=args.control_period,  # type: ignore[attr-defined]
+    )
+    clean = FaultConfig(seed=args.seed)  # type: ignore[attr-defined]
+
+    if args.demo == "baseline":  # type: ignore[attr-defined]
+        case = run_case("baseline", clean, script="cut", **common)
+        return {"demo": "baseline", "cases": {"baseline": _compact(case)}}
+
+    if args.demo == "sweep":  # type: ignore[attr-defined]
+        rows = []
+        for rate in SWEEP_DROP_RATES:
+            fault = FaultConfig(
+                seed=args.seed,  # type: ignore[attr-defined]
+                cmd=LinkFault(drop_rate=rate),
+            )
+            case = run_case(f"drop {rate:.0%}", fault, script="cut", **common)
+            m = case["metrics"]
+            rows.append(
+                {
+                    "drop_rate": rate,
+                    "watchdog_trips": m["watchdog_trips"],
+                    "first_command_t": m["first_command_t"],
+                    "stop_distance_m": m["stop_distance_m"],
+                    "stop_reaction_s": m["stop_reaction_s"],
+                    "cut_travel_m": m["cut_travel_m"],
+                    "distance_m": m["distance_m"],
+                    "delivered": case["proxy"]["channels"]["cmd_vel"]["delivered"],  # type: ignore[index]
+                    "sent": case["proxy"]["channels"]["cmd_vel"]["sent"],  # type: ignore[index]
+                    "pending": case["proxy"]["channels"]["cmd_vel"]["pending"],  # type: ignore[index]
+                    "loss_pct": case["proxy"]["channels"]["cmd_vel"]["loss_pct"],  # type: ignore[index]
+                }
+            )
+        return {"demo": "sweep", "sweep": rows}
+
+    fault = _config_from_args(args)
+    # jitter 는 "보내는 쪽은 멀쩡한데 Watchdog 이 우는가"(오탐)를 보려고 명령을 계속 보낸다.
+    # latency·drop 은 "끊은 뒤 얼마나 더 가는가"(반응 지연)를 보려고 40 %에서 끊는다.
+    script = "hold" if args.demo in ("noise", "jitter") else "cut"  # type: ignore[attr-defined]
+    baseline = run_case("baseline", clean, script=script, **common)
+    faulty = run_case(args.demo, fault, script=script, **common)  # type: ignore[attr-defined]
+    return {
+        "demo": args.demo,  # type: ignore[dict-item]
+        "cases": {"baseline": _compact(baseline), "faulty": _compact(faulty)},
+    }
+
+
+def _fmt_s(value: Optional[float]) -> str:
+    return "-" if value is None else f"{value:.2f}s"
+
+
+def _fmt_mm(value: Optional[float]) -> str:
+    return "-" if value is None else f"{value * 1000:.1f} mm"
+
+
+def _case_line(name: str, case: Dict[str, object]) -> str:
+    m = case["metrics"]
+    proxy = case["proxy"]["channels"]  # type: ignore[index]
+    cmd = proxy["cmd_vel"]  # type: ignore[index]
+    delay = cmd["delay_ms"]  # type: ignore[index]
+    delay_txt = "-" if delay["mean"] is None else f"{delay['mean']:.0f}/{delay['p95']:.0f} ms"
+    return (
+        f"  {name:<9} first_cmd={_fmt_s(m['first_command_t']):>6}  "  # type: ignore[index]
+        f"trips={m['watchdog_trips']}  "  # type: ignore[index]
+        f"react={_fmt_s(m['stop_reaction_s']):>6}  "  # type: ignore[index]
+        f"cut_travel={_fmt_mm(m['cut_travel_m']):>9}  "  # type: ignore[index]
+        f"dist={m['distance_m']:.3f} m  odom_err={_fmt_mm(m['odom_error_max_m']):>9}  "  # type: ignore[index]
+        f"cmd {cmd['delivered']}/{cmd['sent']}+{cmd['pending']}  delay {delay_txt}  "
+        f"reord={cmd['reordered']}"
+    )
+
+
+def _noise_line(case: Dict[str, object]) -> str:
+    m = case["metrics"]
+    odom = m["odom_noise"]  # type: ignore[index]
+    scan = m["scan_noise"]  # type: ignore[index]
+    return (
+        f"  noise    : odom rms/max={_fmt_mm(odom['rms_m'])}/{_fmt_mm(odom['max_m'])} "
+        f"({odom['samples']} frames) · scan rms/max={_fmt_mm(scan['rms_m'])}/{_fmt_mm(scan['max_m'])} "
+        f"({scan['beams']} beams)"
+    )
+
+
+def _print_demo(payload: Dict[str, object], args: object) -> None:
+    demo = payload["demo"]
+    if demo == "sweep":
+        rows = payload["sweep"]  # type: ignore[assignment]
+        print(
+            f"[sweep] /cmd_vel 유실률 → Watchdog (seed={args.seed}, heartbeat={args.cmd_period:.2f}s, "
+            f"watchdog={args.watchdog_timeout:.2f}s, cut at {args.duration * 0.4:.1f}s)"
+        )
+        print("  drop   delivered/sent(+inflight)  trips  first_cmd  react   cut_travel   distance")
+        for row in rows:  # type: ignore[union-attr]
+            print(
+                f"  {row['drop_rate']:>4.0%}   {row['delivered']:>4}/{row['sent']:<4}(+{row['pending']:<2})       "
+                f"{row['watchdog_trips']:>3}   {_fmt_s(row['first_command_t']):>8}  "
+                f"{_fmt_s(row['stop_reaction_s']):>6}  {_fmt_mm(row['cut_travel_m']):>10}  "
+                f"{row['distance_m']:.3f} m"
+            )
+        return
+
+    cases = payload["cases"]  # type: ignore[assignment]
+    baseline = cases["baseline"]  # type: ignore[index]
+    print(
+        f"[{demo}] seed={args.seed} · {args.duration:.1f} s · watchdog={args.watchdog_timeout:.2f} s · "
+        + _describe_faults(_config_from_args(args))
+    )
+    print(_case_line("baseline", baseline))
+    if "faulty" in cases:  # type: ignore[operator]
+        faulty = cases["faulty"]  # type: ignore[index]
+        print(_case_line(str(demo), faulty))
+        base_first = baseline["metrics"]["first_command_t"]  # type: ignore[index]
+        fault_first = faulty["metrics"]["first_command_t"]  # type: ignore[index]
+        if base_first is not None and fault_first is not None:
+            print(f"  Δ first_cmd: +{(fault_first - base_first) * 1000:.0f} ms")
+        if demo == "noise":
+            print(_noise_line(faulty))
+            same_physics = baseline["metrics"]["final_x_m"] == faulty["metrics"]["final_x_m"]  # type: ignore[index]
+            print(f"  physics identical to baseline: {same_physics}")
+        if demo == "jitter":
+            cmd = faulty["proxy"]["channels"]["cmd_vel"]  # type: ignore[index]
+            gap = cmd["arrival_gap_ms"]  # type: ignore[index]
+            print(
+                f"  gap      : 최대 도착 간격 {gap['max']:.0f} ms (watchdog {args.watchdog_timeout * 1000:.0f} ms) · "
+                f"재정렬 {cmd['reordered']}건 — 지터 단독으로는 재정렬 버퍼가 간격을 평탄화해 "
+                f"안전정지가 나지 않고, 대신 오래된 명령이 새 명령을 덮어쓴다"
+            )
+
+
+# ────────────────────────────── CLI ──────────────────────────────
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="ROS2 토픽 지연·지터·유실·잡음 주입 프록시")
+    parser.add_argument("--mode", choices=("headless", "ros2"), default="headless")
+    parser.add_argument("--demo", choices=DEMOS, default="baseline")
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--duration", type=float, default=4.0, help="[s] 시뮬레이션 시간")
+    parser.add_argument("--linear", type=float, default=0.3, help="[m/s] 데모 선속도")
+    parser.add_argument("--cmd-period", type=float, default=0.1, help="[s] /cmd_vel 하트비트")
+    parser.add_argument("--watchdog-timeout", type=float, default=0.5, help="[s]")
+    parser.add_argument("--latency-ms", type=float, default=0.0, help="[ms] /cmd_vel 고정 지연")
+    parser.add_argument("--jitter-ms", type=float, default=0.0, help="[ms] /cmd_vel 지연 지터 ±")
+    parser.add_argument("--drop-rate", type=float, default=0.0, help="/cmd_vel 유실 확률")
+    parser.add_argument("--odom-latency-ms", type=float, default=0.0, help="[ms] /odom 지연")
+    parser.add_argument("--odom-drop-rate", type=float, default=0.0, help="/odom 유실 확률")
+    parser.add_argument("--scan-drop-rate", type=float, default=0.0, help="/scan 유실 확률")
+    parser.add_argument("--cmd-noise-mps", type=float, default=0.0, help="[m/s] 명령 선속도 잡음 σ")
+    parser.add_argument("--odom-noise-mm", type=float, default=0.0, help="[mm] /odom 위치 잡음 σ")
+    parser.add_argument("--scan-noise-mm", type=float, default=0.0, help="[mm] /scan 거리 잡음 σ")
+    parser.add_argument("--beams", type=int, default=181)
+    parser.add_argument("--control-period", type=float, default=0.02)
+    parser.add_argument("--node-name", default="fault_proxy")
+    parser.add_argument("--cmd-vel-in", default="/cmd_vel_in")
+    parser.add_argument("--cmd-vel-out", default="/cmd_vel")
+    parser.add_argument("--odom-in", default="/odom")
+    parser.add_argument("--odom-out", default="/odom_faulty")
+    parser.add_argument("--scan-in", default="/scan")
+    parser.add_argument("--scan-out", default="/scan_faulty")
+    parser.add_argument("--json", action="store_true", help="결과를 JSON 으로 출력")
+    args = parser.parse_args(argv)
+    config = _config_from_args(args)
+
+    if args.mode == "ros2":
+        if not ROS2_AVAILABLE:
+            print(f"ROS2 모드를 쓸 수 없습니다 — {ROS2_IMPORT_ERROR}")
+            print("힌트: docker compose -f docker/docker-compose.yml run --rm ros2-sim bash")
+            return 2
+        print(f"장애 주입 프록시 기동: {args.node_name} (Ctrl-C 로 종료)")
+        run_proxy_node(
+            config,
+            node_name=args.node_name,
+            cmd_vel_in=args.cmd_vel_in,
+            cmd_vel_out=args.cmd_vel_out,
+            odom_in=args.odom_in,
+            odom_out=args.odom_out,
+            scan_in=args.scan_in,
+            scan_out=args.scan_out,
+        )
+        return 0
+
+    payload = _run_demo(args)
+    payload.update(
+        {
+            "seed": args.seed,
+            "duration_s": args.duration,
+            "cmd_period_s": args.cmd_period,
+            "watchdog_timeout_s": args.watchdog_timeout,
+            "cmd_vel_latency_ms": args.latency_ms,
+            "cmd_vel_jitter_ms": args.jitter_ms,
+            "cmd_vel_drop_rate": args.drop_rate,
+        }
+    )
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        _print_demo(payload, args)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
