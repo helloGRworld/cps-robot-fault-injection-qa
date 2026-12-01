@@ -1,4 +1,4 @@
-"""통신·센서 장애 주입 프록시 — 지연 · 지터 · 유실 · 잡음 (Day 4).
+"""통신·센서 장애 주입 프록시 — 지연 · 지터 · 유실 · 잡음 (Day 4) + 시간 의존 프로파일 (Day 5).
 
 로봇 코드는 한 줄도 고치지 않는다. 대신 **로봇과 제어기 사이의 토픽 경로**에 끼어들어
 패킷을 늦추고, 버리고, 망가뜨린다. README 의 원칙 ②("주입기는 ③을 고치지 않는다")를
@@ -36,6 +36,22 @@
   Watchdog 을 울리지 않는다 — 대신 로봇이 늦은 명령을 계속 따르게 된다. 지터·유실만이 간격을
   벌려 안전정지를 부른다. 이 차이가 Day 4 의 핵심 검증 결과다(`--demo latency` vs `--demo jitter`).
 
+## Day 5 — 시간 의존 프로파일 (`fault_injector/profiles.py`)
+
+이 파일은 `FaultProfile` 계약(=`delay_s`/`should_drop`/`corrupt`)과 코어·전송·ROS2 경로를
+소유하고, **시간 위에서 모양을 갖는 장애**(핸드오버 스파이크 · RF 간섭 버스트 · 센서
+드리프트)는 `profiles.py` 가 구현한다. `_profile_from_args()` 가 그 둘을 연결하는 한 곳이며,
+헤드리스 데모와 ROS2 노드가 같은 함수를 쓴다(CLI 로 맞춘 수치가 컨테이너에서도 같다).
+
+    --demo handover  # 끊겼다 붙는 동안 도착이 멈추고, 재결합 순간 몰려 온다  → 링크는 살아 있는데 오탐 정지
+    --demo burst     # 짧은 간섭 구간에 연속 유실 → 같은 유실률의 균일 유실보다 위험하다
+    --demo drift     # 프레임 시각에 비례하는 바이어스 → 물리는 그대로고 위치 추정만 틀어진다
+
+이 세 데모가 쓰는 지표는 Day 4 에서 이미 계측한 것들이다(`arrival_gap_ms` = Watchdog 이
+보는 값, `trips` = 안전정지 횟수, `odom_noise` = 정상 대비 오차). Day 5 에 추가한 것은
+`ChannelStats.max_drop_streak`(버스트의 연속 길이) 과 `max_batch`(재결합 직후 몰려 온
+프레임 수) 다 — 버스트 위험은 유실률이 아니라 연속 길이로 결정되기 때문이다.
+
 ## 사용 예 (헤드리스)
 
     python3 -m fault_injector.proxy_node --demo baseline
@@ -44,6 +60,9 @@
     python3 -m fault_injector.proxy_node --demo drop --drop-rate 0.2
     python3 -m fault_injector.proxy_node --demo noise --odom-noise-mm 30 --scan-noise-mm 50
     python3 -m fault_injector.proxy_node --demo sweep          # 유실률 → Watchdog 트리거 전이표
+    python3 -m fault_injector.proxy_node --demo handover        # Day 5: 핸드오버 스파이크
+    python3 -m fault_injector.proxy_node --demo burst --json    # Day 5: RF 간섭 버스트 유실
+    python3 -m fault_injector.proxy_node --demo drift --drift-mmps 30   # Day 5: 센서 드리프트
 
 ## 사용 예 (ROS2)
 
@@ -81,6 +100,14 @@ from sim.ros2_bridge import (  # stdlib 만 쓰는 모듈 — rclpy·MuJoCo 없�
     to_ros_odom,
     to_ros_scan,
     to_ros_twist,
+)
+from .profiles import (  # 시간 의존 프로파일(Day 5) — 이 모듈은 코어만 소유한다
+    BurstLossProfile,
+    HandoverSpikeProfile,
+    LayeredProfile,
+    SensorDriftProfile,
+    describe_profile,
+    layered,
 )
 
 _EPS = 1e-9
@@ -277,6 +304,10 @@ class UniformFaultProfile:
 
         return payload  # estop 계열: 잡음 없음
 
+    def describe(self) -> str:
+        """로그·리포트 한 줄용 요약(깨끗한 설정이면 빈 문자열 — 합성 설명에서 생략된다)."""
+        return "" if self.config.is_clean else _describe_faults(self.config)
+
 
 # ────────────────────────────── 지표 ──────────────────────────────
 def _percentile(values: Sequence[float], q: float) -> Optional[float]:
@@ -296,6 +327,9 @@ class ChannelStats:
     dropped: int = 0
     delivered: int = 0
     reordered: int = 0          # 도착 순서가 송신 순서와 뒤바뀐 횟수(지터의 부작용)
+    drop_streak: int = 0        # 현재 연속 유실 길이(프레임 수)
+    max_drop_streak: int = 0    # 최대 연속 유실 길이 — 버스트 간섭의 실제 지표(Day 5)
+    max_batch: int = 0          # 한 번의 receive 에서 나온 최대 프레임 수 — 핸드오버 flush 지표(Day 5)
     delays: List[float] = field(default_factory=list)   # 실제 큐 체류 시간 [s] (수신 시점 측정)
     arrivals: List[float] = field(default_factory=list)  # 도착 시각 [s] — 간격 통계용
 
@@ -312,6 +346,8 @@ class ChannelStats:
             "delivered": self.delivered,
             "pending": pending,
             "reordered": self.reordered,
+            "max_drop_streak": self.max_drop_streak,
+            "max_batch": self.max_batch,
             "loss_pct": round(100.0 * self.dropped / self.sent, 2) if self.sent else 0.0,
             "delay_ms": {
                 "mean": round(statistics.fmean(delays_ms), 3) if delays_ms else None,
@@ -387,8 +423,11 @@ class FaultInjector:
 
         if self.profile.should_drop(channel, now, self._rng(channel, "drop")):
             st.dropped += 1
+            st.drop_streak += 1
+            st.max_drop_streak = max(st.max_drop_streak, st.drop_streak)
             return False
 
+        st.drop_streak = 0        # 유실이 끊겼다 — 버스트 길이 계측용
         payload = self.profile.corrupt(channel, payload, self._rng(channel, "noise"))
         delay = max(0.0, float(self.profile.delay_s(channel, now, self._rng(channel, "delay"))))
         self._push(channel, payload, now, now + delay)
@@ -413,6 +452,8 @@ class FaultInjector:
             st.delays.append(due - sent)   # 설정값이 아니라 실제 체류 시간을 기록한다
             st.arrivals.append(now)
             out.append(payload)
+        if len(out) > st.max_batch:
+            st.max_batch = len(out)    # 핸드오버 재결합 직후의 '몰림' 크기
         return out
 
     def pending(self, channel: str) -> int:
@@ -576,7 +617,7 @@ if ROS2_AVAILABLE:  # rclpy 가 있는 환경에서만 실제 노드로 정의�
             self.flush_timer = self.create_timer(1.0 / flush_rate_hz, self._flush)
             self.get_logger().info(
                 f"fault proxy up: {cmd_vel_in}->{cmd_vel_out}, {odom_in}->{odom_out}, "
-                f"{scan_in}->{scan_out} | " + _describe_faults(config)
+                f"{scan_in}->{scan_out} | " + _describe_faults(config, profile)
             )
 
         # ── 시각 ───────────────────────────────────────────────
@@ -641,8 +682,11 @@ def run_proxy_node(
         rclpy.shutdown()
 
 
-def _describe_faults(config: FaultConfig) -> str:
-    """로그 한 줄용 장애 요약."""
+def _describe_faults(config: FaultConfig, profile: Optional[FaultProfile] = None) -> str:
+    """로그 한 줄용 장애 요약 — 프로파일이 있으면 그쪽 설명을 그대로 쓴다."""
+    from_profile = describe_profile(profile)
+    if from_profile:
+        return from_profile
     parts: List[str] = []
     for channel in FAULTABLE_CHANNELS:
         link = config.link(channel)
@@ -796,6 +840,7 @@ def run_case(
     label: str,
     fault: FaultConfig = FaultConfig(),
     *,
+    profile: Optional[FaultProfile] = None,
     duration: float = 4.0,
     linear: float = 0.3,
     cmd_period: float = 0.1,
@@ -804,10 +849,14 @@ def run_case(
     beams: int = 181,
     control_period: float = 0.02,
 ) -> Dict[str, object]:
-    """장애 설정 1개로 시뮬 폐루프를 돌리고 지표를 모은다(CLI·테스트 공용)."""
+    """장애 설정 1개로 시뮬 폐루프를 돌리고 지표를 모은다(CLI·테스트 공용).
+
+    `profile` 을 주면`FaultConfig` 의 고정 파라미터 대신 그 프로파일이 주입을 결정한다(Day 5).
+    `fault` 는 리포트에 실리는 설정 사본으로 남는다.
+    """
     HeadlessDiffDriveSim, LidarConfig = _load_sim_classes()
     sim = HeadlessDiffDriveSim(control_period=control_period, lidar=LidarConfig(beams=beams))
-    injector = FaultInjector(fault)
+    injector = FaultInjector(fault, profile)
     inner = InMemoryTransport()
     transport = FaultInjectingTransport(inner, injector, clock=lambda: sim.time)
     runner = SimBridgeRunner(sim, transport, BridgeConfig(watchdog_timeout_s=watchdog_timeout))
@@ -852,7 +901,20 @@ def _compact(case: Dict[str, object]) -> Dict[str, object]:
 
 
 # ────────────────────────────── 데모 ──────────────────────────────
-DEMOS = ("baseline", "latency", "jitter", "drop", "noise", "sweep")
+DEMOS = (
+    "baseline",
+    "latency",
+    "jitter",
+    "drop",
+    "noise",
+    "sweep",
+    "handover",   # Day 5: Wi-Fi 핸드오버 스파이크
+    "burst",      # Day 5: RF 간섭 버스트 유실
+    "drift",      # Day 5: 센서 드리프트
+)
+
+PROFILE_DEMOS: Tuple[str, ...] = ("handover", "burst", "drift")
+"""고정 파라미터(`FaultConfig`)가 아니라 시간 의존 프로파일(`profiles.py`)로 주입하는 데모."""
 
 SWEEP_DROP_RATES = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
 
@@ -874,6 +936,49 @@ def _config_from_args(args: object) -> FaultConfig:
             scan_range_m=args.scan_noise_mm / 1000.0,  # type: ignore[attr-defined]
         ),
     )
+
+
+def _profile_from_args(args: object, config: Optional[FaultConfig] = None) -> Optional[FaultProfile]:
+    """데모 이름 → 시간 의존 프로파일 (해당 없으면 None).
+
+    헤드리스 데모와 ROS2 노드가 **같은 함수**로 프로파일을 만들게 해서, CLI 로 수치를 맞춘
+    조건이 컨테이너의 실 ROS2 스택에서도 같은 모양으로 재현되게 한다. 고정 파라미터는
+    `UniformFaultProfile` 로 앞에 깔아 `--latency-ms` 같은 기존 인자와 자연스럽게 겹친다.
+    """
+    base = UniformFaultProfile(config if config is not None else _config_from_args(args))
+    demo = getattr(args, "demo", "baseline")
+    if demo == "handover":
+        spike = HandoverSpikeProfile(
+            period_s=args.spike_period,  # type: ignore[attr-defined]
+            duration_s=args.spike_duration,  # type: ignore[attr-defined]
+            first_s=args.spike_first,  # type: ignore[attr-defined]
+            residual_latency_s=args.spike_residual_ms / 1000.0,  # type: ignore[attr-defined]
+            loss_rate=args.spike_loss,  # type: ignore[attr-defined]
+            period_jitter_s=args.window_jitter,  # type: ignore[attr-defined]
+            seed=args.seed,  # type: ignore[attr-defined]
+        )
+        return layered(base, spike)
+    if demo == "burst":
+        burst = BurstLossProfile(
+            period_s=args.burst_period,  # type: ignore[attr-defined]
+            burst_s=args.burst_length,  # type: ignore[attr-defined]
+            first_s=args.burst_first,  # type: ignore[attr-defined]
+            loss_rate=args.burst_loss,  # type: ignore[attr-defined]
+            extra_latency_s=args.burst_latency_ms / 1000.0,  # type: ignore[attr-defined]
+            period_jitter_s=args.window_jitter,  # type: ignore[attr-defined]
+            seed=args.seed,  # type: ignore[attr-defined]
+        )
+        return layered(base, burst)
+    if demo == "drift":
+        drift = SensorDriftProfile(
+            odom_drift_mps=args.drift_mmps / 1000.0,  # type: ignore[attr-defined]
+            yaw_drift_radps=args.drift_yaw_mradps / 1000.0,  # type: ignore[attr-defined]
+            scan_drift_mps=args.drift_scan_mmps / 1000.0,  # type: ignore[attr-defined]
+            heading_rad=math.radians(args.drift_heading_deg),  # type: ignore[attr-defined]
+            start_s=args.drift_start,  # type: ignore[attr-defined]
+        )
+        return layered(base, drift)
+    return None
 
 
 def _run_demo(args: object) -> Dict[str, object]:
@@ -923,15 +1028,20 @@ def _run_demo(args: object) -> Dict[str, object]:
         return {"demo": "sweep", "sweep": rows}
 
     fault = _config_from_args(args)
-    # jitter 는 "보내는 쪽은 멀쩡한데 Watchdog 이 우는가"(오탐)를 보려고 명령을 계속 보낸다.
-    # latency·drop 은 "끊은 뒤 얼마나 더 가는가"(반응 지연)를 보려고 40 %에서 끊는다.
-    script = "hold" if args.demo in ("noise", "jitter") else "cut"  # type: ignore[attr-defined]
+    # jitter·핸드오버·버스트는 "보내는 쪽은 멀쩡한데 Watchdog 이 우는가"(오탐)를 보려고 명령을
+    # 계속 보낸다. latency·drop 은 "끊은 뒤 얼마나 더 가는가"(반응 지연)를 보려고 40 %에서 끊는다.
+    # 드리프트는 물리를 바꾸지 않으므로 주행 중에 오차가 자라는 모습을 보려고 계속 보낸다.
+    script = "hold" if args.demo in ("noise", "jitter") + PROFILE_DEMOS else "cut"  # type: ignore[attr-defined]
+    profile = _profile_from_args(args, fault)
     baseline = run_case("baseline", clean, script=script, **common)
-    faulty = run_case(args.demo, fault, script=script, **common)  # type: ignore[attr-defined]
-    return {
+    faulty = run_case(args.demo, fault, profile=profile, script=script, **common)  # type: ignore[arg-type]
+    payload: Dict[str, object] = {
         "demo": args.demo,  # type: ignore[dict-item]
         "cases": {"baseline": _compact(baseline), "faulty": _compact(faulty)},
     }
+    if profile is not None:
+        payload["profile"] = describe_profile(profile)
+    return payload
 
 
 def _fmt_s(value: Optional[float]) -> str:
@@ -990,9 +1100,10 @@ def _print_demo(payload: Dict[str, object], args: object) -> None:
 
     cases = payload["cases"]  # type: ignore[assignment]
     baseline = cases["baseline"]  # type: ignore[index]
+    detail = payload.get("profile") or _describe_faults(_config_from_args(args))
     print(
         f"[{demo}] seed={args.seed} · {args.duration:.1f} s · watchdog={args.watchdog_timeout:.2f} s · "
-        + _describe_faults(_config_from_args(args))
+        + str(detail)
     )
     print(_case_line("baseline", baseline))
     if "faulty" in cases:  # type: ignore[operator]
@@ -1002,10 +1113,34 @@ def _print_demo(payload: Dict[str, object], args: object) -> None:
         fault_first = faulty["metrics"]["first_command_t"]  # type: ignore[index]
         if base_first is not None and fault_first is not None:
             print(f"  Δ first_cmd: +{(fault_first - base_first) * 1000:.0f} ms")
-        if demo == "noise":
+        if demo in PROFILE_DEMOS:
+            seq = " → ".join(faulty["summary"]["state_sequence"])  # type: ignore[index]
+            print(f"  states   : {seq}")
+        if demo == "handover":
+            cmd = faulty["proxy"]["channels"]["cmd_vel"]  # type: ignore[index]
+            gap = cmd["arrival_gap_ms"]  # type: ignore[index]
+            print(
+                f"  flush    : 최대 도착 간격 {gap['max']:.0f} ms · 한 번에 몰려 도착 "
+                f"{cmd['max_batch']}프레임 (연속 유실 {cmd['max_drop_streak']}, 옛 명령 덮어쓰기 {cmd['reordered']}건) — "
+                f"제어기는 내내 명령을 보냈지만 링크가 끊겼다 붙으며 도착이 멈춘 뒤 한꺼번에 돌아온다"
+            )
+        if demo == "burst":
+            cmd = faulty["proxy"]["channels"]["cmd_vel"]  # type: ignore[index]
+            gap = cmd["arrival_gap_ms"]  # type: ignore[index]
+            print(
+                f"  burst    : 최대 연속 유실 {cmd['max_drop_streak']}프레임 "
+                f"(전체 유실 {cmd['loss_pct']:.0f}%) · 최대 도착 간격 {gap['max']:.0f} ms "
+                f"(watchdog {args.watchdog_timeout * 1000:.0f} ms) — 유실률이 아니라 연속 길이가 정지 여부를 가른다"
+            )
+        if demo == "noise" or demo == "drift":
             print(_noise_line(faulty))
             same_physics = baseline["metrics"]["final_x_m"] == faulty["metrics"]["final_x_m"]  # type: ignore[index]
             print(f"  physics identical to baseline: {same_physics}")
+            if demo == "drift":
+                print(
+                    "  note     : 위 odom_err 열은 프록시 앞단(바퀴 엔코더) 값이라 주입과 무관하다 — "
+                    "주입 드리프트는 noise 줄의 '정답 대비 오차'로 읽는다"
+                )
         if demo == "jitter":
             cmd = faulty["proxy"]["channels"]["cmd_vel"]  # type: ignore[index]
             gap = cmd["arrival_gap_ms"]  # type: ignore[index]
@@ -1037,6 +1172,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--cmd-noise-mps", type=float, default=0.0, help="[m/s] 명령 선속도 잡음 σ")
     parser.add_argument("--odom-noise-mm", type=float, default=0.0, help="[mm] /odom 위치 잡음 σ")
     parser.add_argument("--scan-noise-mm", type=float, default=0.0, help="[mm] /scan 거리 잡음 σ")
+    # ── Day 5: 시간 의존 프로파일 ────────────────────────────────
+    parser.add_argument("--window-jitter", type=float, default=0.0, help="[s] 스파이크·버스트 시작 시각 흔들림 ±")
+    parser.add_argument("--spike-period", type=float, default=3.0, help="[s] 핸드오버 주기")
+    parser.add_argument("--spike-duration", type=float, default=0.8, help="[s] 링크가 끊긴 채로 있는 시간")
+    parser.add_argument("--spike-first", type=float, default=1.0, help="[s] 첫 핸드오버 시각")
+    parser.add_argument("--spike-residual-ms", type=float, default=20.0, help="[ms] 재결합 후 남는 지연")
+    parser.add_argument("--spike-loss", type=float, default=0.0, help="핸드오버 구간 유실률")
+    parser.add_argument("--burst-period", type=float, default=1.5, help="[s] 간섭 버스트 주기")
+    parser.add_argument("--burst-length", type=float, default=0.6, help="[s] 버스트 길이(연속 유실 구간)")
+    parser.add_argument("--burst-first", type=float, default=0.5, help="[s] 첫 버스트 시각")
+    parser.add_argument("--burst-loss", type=float, default=1.0, help="버스트 구간 유실률")
+    parser.add_argument("--burst-latency-ms", type=float, default=0.0, help="[ms] 버스트 중 재전송 지연")
+    parser.add_argument("--drift-mmps", type=float, default=20.0, help="[mm/s] /odom 위치 드리프트율")
+    parser.add_argument("--drift-yaw-mradps", type=float, default=10.0, help="[mrad/s] /odom yaw 드리프트율")
+    parser.add_argument("--drift-scan-mmps", type=float, default=0.0, help="[mm/s] /scan 거리 드리프트율")
+    parser.add_argument("--drift-heading-deg", type=float, default=0.0, help="[deg] 위치 드리프트 방향")
+    parser.add_argument("--drift-start", type=float, default=0.0, help="[s] 드리프트 시작 시각")
     parser.add_argument("--beams", type=int, default=181)
     parser.add_argument("--control-period", type=float, default=0.02)
     parser.add_argument("--node-name", default="fault_proxy")
@@ -1058,6 +1210,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"장애 주입 프록시 기동: {args.node_name} (Ctrl-C 로 종료)")
         run_proxy_node(
             config,
+            profile=_profile_from_args(args, config),
             node_name=args.node_name,
             cmd_vel_in=args.cmd_vel_in,
             cmd_vel_out=args.cmd_vel_out,
