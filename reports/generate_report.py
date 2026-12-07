@@ -634,7 +634,7 @@ def _lost_distance(data: ReportData) -> str:
     hand_m = summary_row(handover)["distance_m"]
     if base_m is None or hand_m is None:
         return "정지한 시간만큼의 거리"
-    return f"{(float(base_m) - float(hand_m)) * 1000:.0f} mm (같은 4 초 기준선 대비)"
+    return f"{(float(base_m) - float(hand_m)) * 1000:.0f} mm"
 
 
 def render_markdown(data: ReportData, images: Optional[Dict[str, str]] = None) -> str:
@@ -676,7 +676,7 @@ def render_markdown(data: ReportData, images: Optional[Dict[str, str]] = None) -
         _trajectory_numbers(data),
         "",
         f"세 실행 모두 제어기는 같은 명령(0.3 m/s · 4 s)을 보냈다. 차이는 링크와 센서가 만든 것이다. "
-        f"핸드오버는 오탐 정지로 {_lost_distance(data)} 를 잃고, 드리프트는 물리적으로는 기준선과 같지만 "
+        f"핸드오버는 오탐 정지로 같은 4 초 기준선보다 {_lost_distance(data)} 덜 갔고, 드리프트는 물리적으로는 기준선과 같지만 "
         f"`/odom` 이 지도 위에서 앞서 나간다 — 같은 시간에 로봇이 두 곳에 있는 셈이다.",
         "",
         "## 2. 지연 분포 — 오탐은 어디서 갈리는가",
