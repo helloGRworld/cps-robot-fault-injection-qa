@@ -35,6 +35,11 @@ junit.xml
 selenium-screenshot-*.png
 reports/output/
 reports/plots/
+reports/gate/
+reports/s2_x_s3/
+reports/replay/
+reports/mutation/
+reports/day8/
 
 # ── MuJoCo / 시뮬레이션 산출물 ──────────────────────────
 .mujoco/
