@@ -506,6 +506,16 @@ class RobotSimLibrary:
     def __init__(self) -> None:
         self._session: Optional[RobotSimSession] = None
 
+    @property
+    def session(self) -> Optional[RobotSimSession]:
+        """현재 세션 — 시계열(틱별 궤적·프레임 지연)을 읽는 쪽(리포트 생성기)을 위한 통로.
+
+        키워드는 지표(`Get Metric`)와 상태만 노출한다. 그림을 그리려면 틱 단위 원자료가 필요한데,
+        시나리오가 쓰는 것과 **같은** 실행에서 읽어야 지표와 그림이 어긋나지 않는다.
+        실행 중이 아니면 None(새 세션은 `Start Robot Sim`).
+        """
+        return self._session
+
     # ── 세션 수명 ──────────────────────────────────────────────
     @_keyword("Start Robot Sim")
     def start_robot_sim(
