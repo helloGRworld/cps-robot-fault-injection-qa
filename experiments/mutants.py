@@ -35,10 +35,10 @@ OUT = ROOT / "reports" / "mutation"
 # 행동 스위트만 돈다 — `test_experiments.py` 같은 메타 테스트는 '뮤턴트가 심어졌다'는 사실
 # 자체를 실패로 읽으므로, 끼워 두면 모든 뮤턴트가 엉뚱한 이유로 죽는다.
 BEHAVIOUR_TESTS = [
-    "tests/test_ros2_bridge.py",
-    "tests/test_fault_proxy.py",
-    "tests/test_profiles.py",
-    "tests/test_keywords.py",
+    "tests/unit/test_ros2_bridge.py",
+    "tests/unit/test_fault_proxy.py",
+    "tests/unit/test_profiles.py",
+    "tests/unit/test_keywords.py",
 ]
 _COPY_IGNORE = shutil.ignore_patterns(
     ".git", "__pycache__", ".pytest_cache", "*.pyc", "reports", ".mujoco"

@@ -18,7 +18,7 @@ ROS2(rclpy)·MuJoCo 없이도 돌아가는 코어 테스트와, 헤드리스 MuJ
    지표로 드러난다.
 5. 센서 잡음은 물리를 바꾸지 않고 관측만 흐린다(궤적 비트 동일, odom 오차만 증가).
 
-    pytest -q tests/test_fault_proxy.py
+    pytest -q tests/unit/test_fault_proxy.py
 """
 
 from __future__ import annotations

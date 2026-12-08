@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 # Robot Framework 가 라이브러리를 임포트하는 방식과 같게: 라이브러리 디렉터리를 경로에 둔다.
-_KEYWORDS_DIR = Path(__file__).resolve().parent / "keywords"
+_KEYWORDS_DIR = Path(__file__).resolve().parents[1] / "keywords"
 if str(_KEYWORDS_DIR) not in sys.path:
     sys.path.insert(0, str(_KEYWORDS_DIR))
 

@@ -15,7 +15,7 @@ Documentation       Day 7 · 시나리오 01 — 정상 주행 기준선(nominal
 ...                 의미를 갖는다(꺼진 경보기의 0회는 통과가 아니다).
 ...
 ...                 수치는 CLI 데모(`python3 -m fault_injector.proxy_node --demo baseline`)와 같은
-...                 부품·같은 시간 규칙에서 나온 값이다(Day 6 `tests/test_keywords.py` 가 고정).
+...                 부품·같은 시간 규칙에서 나온 값이다(Day 6 `tests/unit/test_keywords.py` 가 고정).
 Resource            ../resources/common.resource
 
 Suite Setup         Start Simulation

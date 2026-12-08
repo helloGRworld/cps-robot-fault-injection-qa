@@ -22,7 +22,7 @@ rclpy·MuJoCo 없이 돌고, 통합 테스트는 Day 4 의 `run_case` 지표(`ar
 5. **겹쳐도 결정론은 유지된다.** 지연은 합, 유실은 OR, 잡음은 고정 순서로 체이닝 — 프로파일
    객체는 상태가 없어 같은 인스턴스를 두 번 돌려도 결과가 같다.
 
-    pytest -q tests/test_profiles.py
+    pytest -q tests/unit/test_profiles.py
 """
 
 from __future__ import annotations

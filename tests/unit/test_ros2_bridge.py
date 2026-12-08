@@ -7,7 +7,7 @@ ROS2(rclpy)가 없는 환경에서도 브리지의 **안전 거동(Watchdog · E
 MuJoCo 물리 모델이 필요한 테스트는 `HeadlessDiffDriveSim` 을 쓰므로
 `pip install -r requirements.txt` 또는 Docker 컨테이너에서 실행한다.
 
-    pytest -q tests/test_ros2_bridge.py
+    pytest -q tests/unit/test_ros2_bridge.py
 """
 
 from __future__ import annotations

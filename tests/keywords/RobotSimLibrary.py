@@ -24,7 +24,7 @@ Day 8 리포트·Day 9 CI 가 소비한다. 라이브러리에 판정 임계값�
 명령 스케줄은 `SimBridgeRunner.run()` 과 **같은 규칙**으로 적용된다 — 틱 시작 시각이 예약 시각
 이상이면 그 틱에서 전송한다. 그래서 같은 시나리오를 다시 돌리면 지표가 비트 단위로 같고,
 CLI 데모(`python3 -m fault_injector.proxy_node --demo handover`)와 같은 숫자가 나온다
-(`tests/test_keywords.py::test_hold_matches_cli_baseline` 이 이를 고정한다).
+(`tests/unit/test_keywords.py::test_hold_matches_cli_baseline` 이 이를 고정한다).
 
 `Hold Velocity` 는 하트비트(기본 100 ms)로 같은 명령을 다시 보내며 시간을 진행한다. 실제
 제어기가 `/cmd_vel` 을 주기적으로 재전송하는 것과 같은 모양이라, Watchdog 이 보는 **도착 간격**이
