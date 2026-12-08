@@ -1,13 +1,14 @@
 """Day 4 — `fault_injector/proxy_node.py` 검증.
 
-ROS2(rclpy)·MuJoCo 없이도 돌아가는 코어 테스트와, 헤드리스 MuJoCo 폐루프로 "장애가 실제
-로봇 거동을 어떻게 바꾸는가"를 재는 통합 테스트를 함께 둔다. Day 3 의 `safety_response` ·
+ROS2(rclpy)·MuJoCo 없이도 도는 주입기 코어 테스트는 `tests/unit/test_fault_injector.py` 로
+분리했고, 여기에는 **헤드리스 MuJoCo 폐루프에 앉혔을 때** "장애가 실제 로봇 거동을 어떻게
+바꾸는가"를 재는 통합 테스트만 둔다. Day 3 의 `safety_response` ·
 `summarize` 를 그대로 재사용하므로, 장애 주입 결과를 안전정지 지표와 같은 자로 비교한다.
+이렇게 나눠 두면 폐루프 검증이 깨졌을 때 "코어가 틀렸나, 조립이 틀렸나"를 먼저 가를 수 있다.
 
 이 파일이 고정하는 주장(포트폴리오의 근거)
 
-1. 같은 시드·같은 스크립트는 비트 단위로 재현된다. 채널·목적별 RNG 스트림이 분리되어
-   있어 지연을 바꿔도 잡음 실현값은 변하지 않는다.
+1. 같은 시드·같은 스크립트는 비트 단위로 재현된다.
 2. **일정 지연은 Watchdog 을 울리지 않는다.** Watchdog 이 보는 것은 명령의 나이가 아니라
    도착 간격이기 때문이다. 대신 끊은 뒤 더 오래 간다(반응 지연 = 링크 지연 + 타임아웃).
 3. **간격을 벌리는 장애만 안전정지를 부른다.** 지연이 계단식으로 튀는 순간(핸드오버
@@ -85,136 +86,6 @@ class StepDelayProfile(UniformFaultProfile):
         if channel == "cmd_vel" and 1.0 <= now < 2.0:
             return base + 0.9
         return base
-
-
-# ────────────────────────────── 코어: 지연 ──────────────────────────────
-def test_delay_queue_delivers_on_due_time_in_send_order():
-    injector = FaultInjector(FaultConfig(seed=0, cmd=LinkFault(latency_s=0.1)))
-    injector.transmit("cmd_vel", Twist(0.1, 0.0), 0.0)
-    injector.transmit("cmd_vel", Twist(0.2, 0.0), 0.02)
-
-    assert injector.receive("cmd_vel", 0.099) == []          # 아직 도착 전
-    assert [c.linear_x for c in injector.receive("cmd_vel", 0.1)] == [0.1]
-    assert injector.pending("cmd_vel") == 1
-    assert [c.linear_x for c in injector.receive("cmd_vel", 0.12)] == [0.2]
-    assert injector.pending("cmd_vel") == 0
-
-
-def test_delay_statistics_are_measured_from_actual_residence():
-    """리포트의 지연은 설정값 복사가 아니라 큐 체류 시간이어야 한다."""
-    config = FaultConfig(seed=5, cmd=LinkFault(latency_s=0.1, jitter_s=0.05))
-    injector = FaultInjector(config)
-    for i in range(200):
-        injector.transmit("cmd_vel", Twist(0.3, 0.0), round(i * 0.01, 4))
-    injector.receive("cmd_vel", 10.0)
-
-    stats = _ch(injector.report(), "cmd_vel")
-    measured = stats["delay_ms"]
-    assert stats["delivered"] == 200
-    assert 45.0 <= measured["mean"] <= 155.0        # 0.1 ± 0.05 범위 안
-    assert measured["max"] <= 150.0 + 1e-6
-    assert measured["p95"] <= measured["max"]
-    # 도착 간격은 지연 자체보다 훨씬 고르다(재정렬 버퍼가 간격을 평탄화한다)
-    assert stats["arrival_gap_ms"]["max"] < measured["max"]
-
-
-def test_zero_delay_keeps_frames_bit_identical():
-    injector = FaultInjector(FaultConfig(seed=0))
-    payload = Twist(0.25, -0.5)
-    injector.transmit("cmd_vel", payload, 0.0)
-    assert injector.receive("cmd_vel", 0.0) == [payload]
-
-
-# ────────────────────────────── 코어: 결정론 ──────────────────────────────
-def _run_stream(seed: int, *, latency_s: float = 0.05) -> list:
-    """패킷 i 를 angular_z=i 로 표식하고, 잡음이 실린 linear_x 를 i 순으로 모은다.
-
-    도착 순서는 지연·지터에 따라 달라지므로(그게 정상이다) 패킷 식별자로 정렬해
-    "같은 패킷이 같은 잡음값을 받았는가"만 비교한다.
-    """
-    config = FaultConfig(
-        seed=seed,
-        cmd=LinkFault(latency_s=latency_s, jitter_s=0.05, drop_rate=0.3),
-        noise=NoiseConfig(cmd_linear_mps=0.02),
-    )
-    injector = FaultInjector(config)
-    for i in range(200):
-        injector.transmit("cmd_vel", Twist(0.3, float(i)), round(i * 0.01, 4))
-    delivered = injector.receive("cmd_vel", 10.0)
-    return [(int(c.angular_z), round(c.linear_x, 12)) for c in sorted(delivered, key=lambda c: c.angular_z)]
-
-
-def test_same_seed_reproduces_and_other_seed_differs():
-    assert _run_stream(7) == _run_stream(7)
-    assert _run_stream(7) != _run_stream(8)
-
-
-def test_noise_realisation_is_independent_of_latency_setting():
-    """스트림을 채널·목적별로 나눈 이유 — 지연만 바꿨을 때 잡음 실현값이 밀리면 안 된다."""
-    assert _run_stream(11, latency_s=0.0) == _run_stream(11, latency_s=0.25)
-
-
-def test_drop_rate_matches_configuration():
-    def dropped(rate: float, seed: int = 3) -> int:
-        injector = FaultInjector(FaultConfig(seed=seed, cmd=LinkFault(drop_rate=rate)))
-        for i in range(2000):
-            injector.transmit("cmd_vel", Twist(0.3, 0.0), i * 0.01)
-        return injector.stats["cmd_vel"].dropped
-
-    assert dropped(0.0) == 0
-    assert dropped(1.0) == 2000
-    rate = dropped(0.3) / 2000
-    assert 0.25 <= rate <= 0.35, f"유실률 {rate:.3f} 가 설정 0.30 과 너무 다르다"
-    assert dropped(0.3) == dropped(0.3)  # 같은 시드는 같은 유실 패턴
-
-
-def test_jitter_causes_reordering_within_bounds():
-    config = FaultConfig(seed=2, cmd=LinkFault(latency_s=0.1, jitter_s=0.3))
-    injector = FaultInjector(config)
-    for i in range(200):
-        injector.transmit("cmd_vel", Twist(float(i), 0.0), round(i * 0.05, 4))
-    injector.receive("cmd_vel", 20.0)
-
-    stats = injector.stats["cmd_vel"]
-    assert stats.reordered > 0, "지터가 있는데 재정렬이 한 번도 없었다"
-    assert all(0.0 <= d <= 0.4 + 1e-9 for d in stats.delays)
-
-
-# ────────────────────────────── 코어: 안전 채널 우회 ──────────────────────────────
-def test_safety_channels_bypass_every_fault():
-    injector = FaultInjector(
-        FaultConfig(
-            seed=0,
-            cmd=LinkFault(latency_s=0.5, drop_rate=1.0),
-            noise=NoiseConfig(cmd_linear_mps=0.1),
-        )
-    )
-    injector.transmit("estop", True, 0.0)
-    injector.transmit("estop_state", "state", 0.0)
-    assert injector.receive("estop", 0.0) == [True]
-    assert injector.receive("estop_state", 0.0) == ["state"]
-    assert injector.stats["estop"].dropped == 0
-
-
-def test_safety_faults_only_when_explicitly_enabled():
-    injector = FaultInjector(
-        FaultConfig(seed=0, safety=LinkFault(drop_rate=1.0)), allow_safety_faults=True
-    )
-    injector.transmit("estop", True, 0.0)
-    assert injector.receive("estop", 0.0) == []
-    assert injector.stats["estop"].dropped == 1
-
-
-def test_config_validation_rejects_nonsense():
-    with pytest.raises(ValueError):
-        LinkFault(drop_rate=1.5)
-    with pytest.raises(ValueError):
-        LinkFault(latency_s=-0.1)
-    with pytest.raises(ValueError):
-        NoiseConfig(odom_xy_m=-1.0)
-    with pytest.raises(KeyError):
-        FaultConfig().link("bogus")
-    assert FaultConfig().link("estop").is_clean  # 안전 채널 기본값은 무손실
 
 
 # ────────────────────────────── 전송 shim ──────────────────────────────

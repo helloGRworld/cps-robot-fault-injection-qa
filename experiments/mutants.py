@@ -35,6 +35,7 @@ OUT = ROOT / "reports" / "mutation"
 # 행동 스위트만 돈다 — `test_experiments.py` 같은 메타 테스트는 '뮤턴트가 심어졌다'는 사실
 # 자체를 실패로 읽으므로, 끼워 두면 모든 뮤턴트가 엉뚱한 이유로 죽는다.
 BEHAVIOUR_TESTS = [
+    "tests/unit/test_watchdog.py",      # Watchdog 코어의 시간 판정은 이 파일이 지킨다
     "tests/unit/test_ros2_bridge.py",
     "tests/unit/test_fault_proxy.py",
     "tests/unit/test_profiles.py",

@@ -1,8 +1,12 @@
 """Day 3 — `sim/ros2_bridge.py` 헤드리스 검증.
 
-ROS2(rclpy)가 없는 환경에서도 브리지의 **안전 거동(Watchdog · E-Stop)** 과
+ROS2(rclpy)가 없는 환경에서도 브리지의 **안전 거동(E-Stop)** 과
 **토픽 발행(/odom · /scan)** 을 검증한다. 이게 이중 실행 모드 설계의 목적이다 —
 같은 코어를 ROS2 유무와 무관하게 CI 에서 돌릴 수 있어야 한다.
+
+Watchdog 의 시간 판정(경계·복귀·비정상 명령)만 떼어 낸 단위 테스트는
+`tests/unit/test_watchdog.py` 에 있다. 여기서는 시뮬레이터 폐루프 안에서 같은 안전정지가
+실제 로봇 거동을 멈추는지를 본다.
 
 MuJoCo 물리 모델이 필요한 테스트는 `HeadlessDiffDriveSim` 을 쓰므로
 `pip install -r requirements.txt` 또는 Docker 컨테이너에서 실행한다.
@@ -60,62 +64,6 @@ def runner(sim_factory):
     transport = InMemoryTransport()
     runner = SimBridgeRunner(sim_factory(), transport, BridgeConfig())
     return runner, transport
-
-
-# ────────────────────────────── 코어: Watchdog ──────────────────────────────
-def test_watchdog_holds_command_then_trips_exactly_at_timeout():
-    core = ROS2BridgeCore(BridgeConfig(watchdog_timeout_s=0.25))
-    core.on_cmd_vel(Twist(0.3, 0.1), 0.0)
-
-    # 타임아웃 직전까지는 마지막 명령을 그대로 유지한다
-    assert core.tick(0.24) == Twist(0.3, 0.1)
-    assert core.state is SafetyState.NOMINAL
-
-    # 타임아웃 경계에서 자동 정지(fail-safe)
-    assert core.tick(0.25) == Twist()
-    assert core.state is SafetyState.WATCHDOG_STOP
-    assert core.stats.watchdog_trips == 1
-
-    # 이후 틱이 반복돼도 트리거는 1회만 기록된다(로그 폭주 방지)
-    for i in range(1, 10):
-        assert core.tick(0.25 + i * DT).is_zero
-    assert core.stats.watchdog_trips == 1
-
-
-def test_watchdog_recovers_on_new_command_only():
-    core = ROS2BridgeCore(BridgeConfig(watchdog_timeout_s=0.2))
-    core.on_cmd_vel(Twist(0.3, 0.0), 0.0)
-    core.tick(0.2)
-    assert core.state is SafetyState.WATCHDOG_STOP
-
-    # 정지 상태를 유지하는 틱이 지나가도 스스로 복귀하지 않는다
-    assert core.tick(0.22).is_zero
-    assert core.state is SafetyState.WATCHDOG_STOP
-
-    core.on_cmd_vel(Twist(0.2, 0.0), 0.24)
-    assert core.state is SafetyState.NOMINAL
-    assert core.stats.watchdog_recoveries == 1
-    assert core.tick(0.24) == Twist(0.2, 0.0)
-
-
-def test_invalid_command_does_not_refresh_watchdog():
-    """NaN 이 계속 흐르면 마지막 정상 명령이 영원히 살아남는 사고가 난다 — 재현 방지."""
-    core = ROS2BridgeCore(BridgeConfig(watchdog_timeout_s=0.2))
-    core.on_cmd_vel(Twist(0.3, 0.0), 0.0)
-    for i in range(1, 11):
-        t = i * DT
-        core.on_cmd_vel(Twist(float("nan"), 0.0), t)
-        core.tick(t)
-    assert core.stats.cmd_vel_invalid == 10
-    assert core.state is SafetyState.WATCHDOG_STOP
-    assert core.tick(0.22).is_zero
-
-
-def test_command_saturation_at_bridge_limits():
-    core = ROS2BridgeCore(BridgeConfig(max_linear_speed=0.5, max_angular_speed=2.0))
-    core.on_cmd_vel(Twist(9.9, -9.9), 0.0)
-    assert core.last_cmd == Twist(0.5, -2.0)
-    assert core.stats.cmd_vel_clamped == 1
 
 
 # ────────────────────────────── 코어: E-Stop ──────────────────────────────
