@@ -10,6 +10,8 @@
 | `gate.py` | 그 확률을 CI 의 통과/실패로 바꾸면 어느 커밋이 빨간불인가 | `reports/gate/gate.xml`(JUnit) · `gate.json` |
 | `replay.py` | 게이트가 빨간불을 켠 시드에서 **무슨 일이** 있었나 | `reports/replay/seed<N>/` (JSON·CSV·PNG) |
 | `mutants.py` | 안전 코어의 한 줄을 망가뜨리면 스위트가 잡는가 | `reports/mutation/matrix.json` |
+| `suite_cost.py` | 남길 테스트를 '방어당 비용'으로 정렬하면 스위트를 얼마나 줄일 수 있고, 줄이면 무엇을 잃는가 | `reports/suite/suite_plan.json` · `suite_reduce.json` |
+| `defense_gate.py` | 그 최소 세트가 이름으로 남아 있고 여전히 뮤턴트를 죽이는가 | `reports/suite/gate.json` |
 
 ## 1. 반복 실행 — 확률로 재기
 
