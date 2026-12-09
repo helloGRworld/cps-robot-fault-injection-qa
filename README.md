@@ -98,6 +98,11 @@ cps-robot-fault-injection-qa/
 ├── sim/                      # MuJoCo 모델(MJCF), 로봇 ROS2 노드, 월드
 ├── fault_injector/           # 지연/유실/파티션/노드 제어 주입기
 ├── tests/                    # Robot Framework 스위트 + 시나리오 YAML
+│   ├── unit/                 # pytest — 코어 단위(주입기·Watchdog) + 폐루프
+│   ├── smoke/ · scenarios/   # RF 시나리오 (스모크 3 + 5대 시나리오 19)
+│   └── keywords/ · resources/
+├── experiments/              # 게이트·리플레이·뮤테이션·반복 실험 스크립트
+├── .github/workflows/ci.yml  # PR 게이트 + 야간 증명 (pytest · robot · gate)
 └── reports/                  # output.xml, log.html, report.html, 플롯 (git 제외)
 ```
 
@@ -134,7 +139,24 @@ ros2 topic list
 - [ ] Day 4 — Robot Framework 시나리오 S1·S2 자동화, report.html 산출
 - [ ] Day 5 — S3~S5 + 조합 시나리오, CI 게이트(JUnit) 연동
 
-## 8. 참고
+## 8. CI — 통과/실패로 바뀌는 두 개의 문
+
+`.github/workflows/ci.yml` 은 같은 스위트를 두 예산으로 돌린다.
+
+| 문 | 트리거 | 도는 것 | 시간 |
+|---|---|---|---|
+| **회귀** | `push`·`pull_request`(main) | `pytest`(128) → `robot tests`(22) → 게이트 25런(`--seeds-scale 0.25 --rule point`) | 약 1분 |
+| **야간 증명** | `schedule`(KST 04:00)·`workflow_dispatch` | 게이트 232런(`--seeds-scale certify --rule bound`) — Wilson 95 % 구간 전체가 기준을 통과해야 함 | 약 1.5분 |
+
+- 증적은 `reports/ci/` 에만 쓰고(gitignore) `actions/upload-artifact@v4`(v4, `if: always()`)로 14/30일 보관한다:
+  `pytest-junit.xml` · `robot/output.xml` · `gate.xml`(`gate.json`) · `gate-certify.xml`
+- `experiments/ci_summary.py` 가 그 XML 을 Job Summary 표로 접는다 — 아티팩트를 내려받지 않고도
+  검사별 값과 신뢰구간을 Actions 화면에서 본다.
+- 야간 잡은 **시드 고정 블록**이라 결과가 결정론적이다. 초록이면 내일도 초록이고, 빨강이 되면
+  그건 안전 코어가 실제로 바뀌였다는 뜻이다(플레이키 알람이 아니다).
+- `MUJOCO_GL` 은 잡지 않는다 — 시뮬은 렌더링 없이 물리와 `mj_ray` 만 쓰고, matplotlib 은 `MPLBACKEND=Agg` 로 파일만 쓴다.
+
+## 9. 참고
 
 - ROS2 Humble Hawksbill — <https://docs.ros.org/en/humble/>
 - MuJoCo — <https://mujoco.readthedocs.io/>

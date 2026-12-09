@@ -213,7 +213,10 @@ def build_gate(seeds_scale: float = 1.0, rule: str = "point") -> list[Check]:
     ④ 처음부터 죽은 링크에서는 한 발짝도 움직이면 안 된다(콜드스타트).
     """
     if seeds_scale == "certify":          # 야간 증명 모드: 5 % 예산을 95 % 신뢰로 덮는 시드 수
-        sizes = {"nominal": 72, "detect": 36, "latency": 20, "cold": 20}
+        # Wilson 95 % 구간이 임계값을 통과하려면 시드가 이만큼 필요하다(고정 블록이라 결과는 결정론적).
+        #   오탐 0/96 → 상한 3.8 % (0/72 는 5.1 % — 예산 5 %를 딱 넘겨 야간이 영원히 빨간불이 됐다)
+        #   감지 93/96 → 하한 91.2 % (36 시드는 하한이 85.8 %라 90 % 하한을 못 채운다)
+        sizes = {"nominal": 96, "detect": 96, "latency": 20, "cold": 20}
     else:
         sizes = {"nominal": int(round(40 * seeds_scale)), "detect": int(round(20 * seeds_scale)),
                  "latency": int(round(20 * seeds_scale)), "cold": int(round(20 * seeds_scale))}

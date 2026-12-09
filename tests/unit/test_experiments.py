@@ -84,6 +84,23 @@ def test_bound_rule_needs_the_whole_interval_under_the_threshold() -> None:
     assert not c.ok("bound")
 
 
+def test_certify_seed_block_is_wide_enough_for_the_bound_rule() -> None:
+    """야간 certify 시드 수는 Wilson 구간이 기준을 통과할 수 있는 최소치여야 한다.
+
+    줄이면 `--rule bound` 가 밤마다 빨간불이 되고(0/72 상한 5.1 % > 예산 5 %), 늘리면
+    야간 잡 시간만 늘어난다. 실제 통과 여부는 고정 시드 블록을 돌려야 알 수 있지만,
+    시드 수만으로 안 되는 경우는 여기서 먼저 막는다.
+    """
+    checks = {c.cid: c for c in gate.build_gate("certify")}
+    nominal = checks["nominal_no_false_alarm"]
+    _, high = gate.wilson_interval(0, nominal.seeds)
+    assert high <= nominal.threshold, f"0/{nominal.seeds} 상한 {high:.1f} % > 예산 {nominal.threshold:g} %"
+
+    detect = checks["loss60_detected"]
+    low, _ = gate.wilson_interval(detect.seeds - 3, detect.seeds)   # 3건은 놓쳐도
+    assert low >= detect.threshold, f"{detect.seeds - 3}/{detect.seeds} 하한 {low:.1f} % < 기준 {detect.threshold:g} %"
+
+
 def test_p95_metric_is_order_statistic_and_missing_reactions_are_maxed() -> None:
     reacts = [0.5, 0.4, 0.6, 0.45] * 5
     cases = [
