@@ -121,3 +121,12 @@ jobs:
       - name: Summarize
         if: always()
         run: python experiments/ci_summary.py reports/ci >> "$GITHUB_STEP_SUMMARY"
+  e2e:
+    name: ros2 docker e2e smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run ROS2 E2E smoke in Docker
+        run: docker compose -f docker/docker-compose.yml --profile e2e run --rm e2e
