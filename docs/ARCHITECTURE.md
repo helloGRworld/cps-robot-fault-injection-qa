@@ -237,7 +237,7 @@ History 는 **이력이 미래를 바꾸지 않는다**는 성질(안전 코어�
 
 | 문 | 트리거 | 도는 것 | 실측 |
 |---|---|---|---|
-| 회귀 | `push`·`pull_request` | `pytest`(174) → `robot tests`(27) → 게이트 25런(`--seeds-scale 0.25 --rule point`) | 로컬 22 s · CI 런 43 s(설치 포함) |
+| 회귀 | `push`·`pull_request` | `pytest`(174) → `robot tests`(27) → 게이트 25런(`--seeds-scale 0.25 --rule point`) | 로컬 pytest 25 s + robot 9 s + gate 10 s · CI 런 43~67 s(설치 포함) |
 | 야간 증명 | `schedule`(KST 04:00)·`workflow_dispatch` | 게이트 232런(`--seeds-scale certify --rule bound`) — Wilson 95 % 구간 전체가 기준 통과 | 4/4 · 88.3 s(로컬) · CI 1m48s |
 
 - 증적은 `reports/ci/`(gitignore) → `actions/upload-artifact@v4`(`if: always()`) →
