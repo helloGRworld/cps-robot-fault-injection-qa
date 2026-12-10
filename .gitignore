@@ -42,6 +42,7 @@ reports/replay/
 reports/mutation/
 reports/suite/
 reports/day8/
+reports/pokeworld/
 
 # ── MuJoCo / 시뮬레이션 산출물 ──────────────────────────
 .mujoco/

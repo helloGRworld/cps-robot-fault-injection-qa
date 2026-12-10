@@ -12,6 +12,7 @@
 | `mutants.py` | 안전 코어의 한 줄을 망가뜨리면 스위트가 잡는가 | `reports/mutation/matrix.json` |
 | `suite_cost.py` | 남길 테스트를 '방어당 비용'으로 정렬하면 스위트를 얼마나 줄일 수 있고, 줄이면 무엇을 잃는가 | `reports/suite/suite_plan.json` · `suite_reduce.json` |
 | `defense_gate.py` | 그 최소 세트가 이름으로 남아 있고 여전히 뮤턴트를 죽이는가 | `reports/suite/gate.json` |
+| `history_pairs.py` | 가림·단절 뒤에도 안전 상태·자세·목표가 남는가, **같은 자세·다른 과거**의 두 세계가 같은 미래를 갖는가, 끝난 안전정지가 되살아나는가 | `reports/pokeworld/history_pairs.json` |
 
 ## 1. 반복 실행 — 확률로 재기
 
@@ -85,3 +86,23 @@ JUnit XML 을 읽어 **어느 테스트가 죽였는지**까지 남긴다.
 - 시간은 시뮬레이션 시계만 쓴다(벽시계 없음) — 같은 커밋·같은 시드면 숫자가 같다.
 - 산출물은 `reports/<실험>/` 에만 쓰고 `.gitignore` 로 제외한다(바이너리를 커밋하지 않는다).
 - 그림의 축 레이블은 ASCII 로 둔다 — CJK 폰트가 없는 CI 컨테이너에서도 같은 그림이 나오도록.
+
+## 5. PokéWorld — Persistence · Paired History · No replay
+
+```bash
+python3 experiments/history_pairs.py                        # 세 실험 · 요약 표
+python3 experiments/history_pairs.py persistence --seeds 3  # k/3
+python3 experiments/history_pairs.py stale                   # 진단 vs 가드
+python3 experiments/history_pairs.py all --json --write      # reports/pokeworld/history_pairs.json
+```
+
+시나리오 06 은 **한 번**을 고정하고, 이 스크립트는 그 성질이 **우연이 아님**을 잰다.
+
+| 실험 | 구성 | 실측 (2026-12-10) |
+|---|---|---|
+| Persistence | 단절 0.8 s(1.0~1.8) · E-Stop 1.2 · 해제 2.4 · odom/scan 코루션 σ20 mm · 시드 3 | **k/3 = 3/3** · 정지 중 인가 **0.000 m/s** · E-Stop 래치 유지 · 자세 최대 점프 **6.1 mm** · 복귀 후 **0.248 m** 재주행 · 주행 0.606 m(기준선 0.989 m, **−384 mm**) · odom 오차 rms **38.3~41.3 mm**(시드별) |
+| No replay | 제어기 1.0 s 사망 · 해제 1.5 s · 단절에 갇힌 명령이 1.6 s 도착 | 가드 없음 **묵은 명령 1건(0.72 s 묵음) 인가 → 해제 후 0.163 m 재출발** / 가드 **0건 · 0.007 m**(차단 2건) |
+| Paired History | 같은 자세·시각(1.6 s)에 도달한 정상 / E-Stop / Watchdog 이력 | 분기 자세차 **0.000 m** · 이후 1 s 궤적 **비트 동일(최대 편차 0.000 mm)** · 이력은 실제로 다름 |
+
+가드는 `AuditedTransport`(전송 shim)에만 있고 기본값은 꺼져 있다 — Day 7~9 의 기준선 수치를
+건드리지 않는다. 진단(재생 1건)과 최소 개입(0건)을 같은 표에 남기는 것이 목적이다.

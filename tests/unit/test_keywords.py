@@ -70,6 +70,8 @@ def test_required_keywords_exist() -> None:
         "log_metrics_and_stop",
         "engage_emergency_stop",
         "release_emergency_stop",
+        "advance_simulation_time",
+        "run_pokeworld_probe",
     }
     missing = {name for name in required if not callable(getattr(RobotSimLibrary, name, None))}
     assert not missing, f"키워드 누락: {sorted(missing)}"
@@ -148,6 +150,27 @@ def test_wait_timeout_reports_state_history(library: RobotSimLibrary) -> None:
     assert "ESTOP" in message and "NOMINAL" in message and "이력" in message
     with pytest.raises(AssertionError, match="알 수 없는 안전 상태"):
         library.wait_until_safety_state("LANDED", timeout=0.2)
+
+
+def test_advance_simulation_time_sends_nothing(library: RobotSimLibrary) -> None:
+    """무명령 구간이 필요하다 — `Hold Velocity 0` 은 새 명령을 계속 보내므로 "재생 없음" 증명이 안 된다."""
+    library.start_robot_sim()
+    library.hold_velocity(0.3, 0.5)
+    sent_before = library.get_metric("cmd_vel.sent")
+    ticks = library.advance_simulation_time(0.6)
+    assert ticks == 30
+    assert library.get_metric("cmd_vel.sent") == sent_before, "명령을 보냈다"
+    assert library.get_safety_state() == "WATCHDOG_STOP"
+
+
+def test_pokeworld_probe_returns_facts_without_judging(library: RobotSimLibrary) -> None:
+    """실험 계층을 키워드로 부를 수 있고, 판정은 돌려주지 않는다(사실만)."""
+    facts = library.run_pokeworld_probe(seeds=1)
+    assert facts["persistence_pass"] == "1/1"
+    assert facts["persistence_all_passed"] is True
+    assert facts["paired"]["identical_futures"] is True
+    assert facts["replay"]["unguarded_frames"] > 0
+    assert "verdict" not in facts
 
 
 def test_estop_blocks_commands_until_release(library: RobotSimLibrary) -> None:

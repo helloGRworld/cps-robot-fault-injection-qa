@@ -38,6 +38,7 @@ CLI 데모(`python3 -m fault_injector.proxy_node --demo handover`)와 같은 숫
 | `Stop Robot Sim` | 실행을 확정하고 지표 스냅샷을 돌려준다(여러 번 불러도 안전) | 지표 dict |
 | `Send Velocity Command` | 지금 시각에 `/cmd_vel` 1건 | - |
 | `Hold Velocity` | `duration` 동안 하트비트로 명령을 계속 보낸다 | 보낸 프레임 수 |
+| `Advance Simulation Time` | 명령을 보내지 않고 시간만 진행한다(해제 후 무명령 구간) | 진행 틱 수 |
 | `Inject Handover Spike` | Wi-Fi 핸드오버 스파이크(끊겼다 붙으며 몰려 옴) | 설명 문자열 |
 | `Inject Burst Loss` | RF 간섭 버스트(짧게 연속 유실) | 설명 문자열 |
 | `Inject Sensor Drift` | 센서 드리프트(시간 비례 바이어스) | 설명 문자열 |
@@ -45,6 +46,7 @@ CLI 데모(`python3 -m fault_injector.proxy_node --demo handover`)와 같은 숫
 | `Wait Until Safety State` | 그 상태가 될 때까지 틱을 진행(초과 시 실패) | 걸린 시간 [s] |
 | `Get Safety State` / `Get State Sequence` | 현재 상태 / `NOMINAL → WATCHDOG_STOP → NOMINAL` | 문자열 |
 | `Get Metric` | 지표 하나(점 표기 경로 + 짧은 별칭) | 숫자·문자열 |
+| `Run PokéWorld Probe` | Persistence·Paired History·No replay 실험을 돌려 사실 묶음을 돌려준다 | dict |
 | `Log Metrics` | 지표 요약을 RF 로그에 남긴다(report.html 증적) | 요약 문자열 |
 | `Log Metrics And Stop` | 요약을 남기고 정지 — 공용 Teardown 용 | 요약 문자열 |
 | `Engage Emergency Stop` / `Release Emergency Stop` | `/estop` 인가·해제 | - |
@@ -500,7 +502,7 @@ class RobotSimLibrary:
     """
 
     ROBOT_LIBRARY_SCOPE = "SUITE"
-    ROBOT_LIBRARY_VERSION = "0.6.0"
+    ROBOT_LIBRARY_VERSION = "0.7.0"
     ROBOT_LIBRARY_DOC_FORMAT = "ROBOT"
 
     def __init__(self) -> None:
@@ -591,6 +593,18 @@ class RobotSimLibrary:
             f"angular={angular}, period={period or session.heartbeat:.2f}s)"
         )
         return sent
+
+    @_keyword("Advance Simulation Time")
+    def advance_simulation_time(self, seconds: float) -> int:
+        """명령을 한 건도 보내지 않고 `seconds` 만큼 시간만 진행한다.
+
+        "해제 후에도 새 명령이 없으면 움직이지 않는다"를 확인하려면 **무명령 구간**이 필요하다 —
+        `Hold Velocity 0` 은 새 명령을 계속 보내는 것이라 그 증명이 되지 않는다. 반환값은 진행 틱 수.
+        """
+        session = self._require_session()
+        ticks = session.advance(seconds)
+        _log_info(f"[sim] 명령 없이 {seconds:.2f}s 진행 — {ticks} ticks @ t={session.sim_time:.2f}s")
+        return ticks
 
     @_keyword("Engage Emergency Stop")
     def engage_emergency_stop(self) -> None:
@@ -772,6 +786,30 @@ class RobotSimLibrary:
         text = self._session.metrics_text()
         self.stop_robot_sim()
         return text
+
+    @_keyword("Run PokéWorld Probe")
+    def run_pokeworld_probe(self, seeds: int = 3) -> Dict[str, object]:
+        """PokéWorld 검증(Persistence · Paired History · No replay)을 돌려 **사실 묶음**을 돌려준다.
+
+        이 키워드도 판정을 하지 않는다 — 세 실험을 독립 세션에서 돌려 숫자만 돌려주고, 합격/불합격은
+        시나리오(`tests/scenarios/06_...robot`)의 `Should Be ...` 가 정한다. 스위트 세션(Sim)과
+        섞이지 않도록 별도 세계를 쓰므로 이 키워드는 시작/정지 순서와 무관하다.
+
+        `seeds` 는 k/3 의 k 다(기본 3). 실험 코드는 `experiments/history_pairs.py` 에 있다.
+        """
+        from experiments.history_pairs import DEFAULT_SEEDS, probe
+
+        chosen = DEFAULT_SEEDS[: max(1, int(seeds))]
+        facts = probe(chosen)
+        _log_info(
+            "[pokeworld] "
+            f"persistence={facts['persistence_pass']} · "
+            f"replay unguarded/guarded={facts['replay']['unguarded_frames']}/"
+            f"{facts['replay']['guarded_frames']} · "
+            f"paired identical={facts['paired']['identical_futures']} "
+            f"histories_differ={facts['paired']['histories_differ']}"
+        )
+        return facts
 
     # ── 내부 ───────────────────────────────────────────────────
     def _require_session(self) -> RobotSimSession:
