@@ -25,3 +25,23 @@ services:
     stdin_open: true
     tty: true
     command: bash
+
+  # ── Day 10: 실환경 ROS2 E2E 스모크 ──────────────────────────────
+  #   docker compose -f docker/docker-compose.yml [--profile e2e] run --rm e2e
+  #   브리지·프록시·모니터를 같은 컨테이너(같은 DDS 도메인)에 띄워 4개 토픽 흐름을 확인한다.
+  #   ROS_DOMAIN_ID 43 으로 개발 셸(42)과 분리해, 열어 둔 개발 컨테이너의 토픽과 섞이지 않는다.
+  e2e:
+    profiles: ["e2e"]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: cps-robot-fault-injection-qa:day10
+    container_name: ros2-e2e
+    environment:
+      MUJOCO_GL: osmesa
+      ROS_DOMAIN_ID: "43"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ..:/workspace
+    working_dir: /workspace
+    command: ["bash", "docker/e2e/run_e2e.sh"]

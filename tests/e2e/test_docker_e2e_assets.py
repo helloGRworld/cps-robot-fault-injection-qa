@@ -1,0 +1,107 @@
+"""Day 10 — Docker E2E 자산이 서로 맞물리는지 정적으로 검사한다.
+
+실제 컨테이너 실행은 `docker compose ... run --rm e2e` 가 한다. 여기서는 **자산이 조용히
+어긋나는 것**을 막는다: 이미지 이름·DOMAIN_ID·스크립트 경로·전달 인자·fallback 분기. 스크립트는
+`bash -n` 과 `--print-plan` 을 실제로 실행해 확인한다(rclpy 가 없는 이 환경이 곧 fallback 경로의 증거다).
+"""
+
+from __future__ import annotations
+
+import json
+import py_compile
+import subprocess
+from pathlib import Path
+
+import yaml
+
+from tests.e2e.stub_ros2 import REPO_ROOT
+
+DOCKERFILE = REPO_ROOT / "docker" / "Dockerfile"
+COMPOSE = REPO_ROOT / "docker" / "docker-compose.yml"
+RUN_SCRIPT = REPO_ROOT / "docker" / "e2e" / "run_e2e.sh"
+PROBE = REPO_ROOT / "docker" / "e2e" / "ros2_e2e_probe.py"
+
+
+# ────────────────────────────── Dockerfile ──────────────────────────────
+def test_dockerfile_targets_the_ros2_runtime_the_nodes_need():
+    text = DOCKERFILE.read_text(encoding="utf-8")
+    assert "FROM ros:humble-ros-base" in text, "rclpy·ROS2 메시지 패키지가 없는 베이스 이미지다"
+    assert "MUJOCO_GL=osmesa" in text, "헤드리스 렌더링 설정이 빠졌다(디스플레이 없는 CI)"
+    assert "requirements.txt" in text and "pip install" in text
+    assert "ROS_DOMAIN_ID=42" in text
+
+
+# ────────────────────────────── compose ──────────────────────────────
+def test_compose_defines_a_separate_e2e_service_on_its_own_domain():
+    config = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
+    services = config["services"]
+    assert "ros2-sim" in services and "e2e" in services
+
+    dev = services["ros2-sim"]["environment"]
+    e2e = services["e2e"]["environment"]
+    assert dev["ROS_DOMAIN_ID"] == "42"
+    assert e2e["ROS_DOMAIN_ID"] == "43", "E2E 가 개발 셸과 같은 도메인을 쓰면 서로의 토픽을 본다"
+    assert e2e["MUJOCO_GL"] == "osmesa"
+    assert services["e2e"]["command"] == ["bash", "docker/e2e/run_e2e.sh"]
+    assert services["e2e"]["working_dir"] == "/workspace"
+    assert any(str(volume).startswith("..:/workspace") for volume in services["e2e"]["volumes"])
+    assert services["e2e"].get("profiles") == ["e2e"], "프로필이 없으면 `up` 이 E2E 를 함께 띄운다"
+
+
+# ────────────────────────────── 스크립트 ──────────────────────────────
+def test_run_script_has_valid_syntax_and_is_executable():
+    assert RUN_SCRIPT.stat().st_mode & 0o111, "실행 비트가 없으면 compose command 가 깨진다"
+    result = subprocess.run(["bash", "-n", str(RUN_SCRIPT)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
+def test_run_script_plan_reports_both_branches():
+    result = subprocess.run(
+        ["bash", str(RUN_SCRIPT), "--print-plan"], capture_output=True, text=True, cwd=REPO_ROOT
+    )
+    assert result.returncode == 0, result.stderr
+    assert "repo = " in result.stdout and "rclpy = " in result.stdout
+    if "rclpy = 0" in result.stdout:
+        assert "pytest -q tests/e2e" in result.stdout, "rclpy 없을 때 계약 테스트로 대체하지 않는다"
+    else:
+        assert "ros2_e2e_probe.py" in result.stdout
+
+
+def test_run_script_refuses_ros2_only_when_rclpy_is_missing():
+    """이 환경(rclpy 없음)에서 실제로 fallback 이 도는지 — pytest 를 부르는지만 본다."""
+    probe = subprocess.run(
+        ["python3", "-c", "import rclpy"], capture_output=True, text=True
+    )
+    if probe.returncode == 0:
+        return  # 컨테이너 안에서는 이 분기가 의미 없다
+    result = subprocess.run(
+        ["bash", str(RUN_SCRIPT), "--print-plan"], capture_output=True, text=True, cwd=REPO_ROOT
+    )
+    assert "pytest -q tests/e2e" in result.stdout
+    forced = subprocess.run(
+        ["bash", str(RUN_SCRIPT), "--ros2-only"], capture_output=True, text=True, cwd=REPO_ROOT
+    )
+    assert forced.returncode == 3, "--ros2-only 는 rclpy 가 없으면 조용히 통과하면 안 된다"
+    assert "rclpy" in forced.stderr
+
+
+# ────────────────────────────── 프로브 ──────────────────────────────
+def test_probe_compiles_and_covers_the_four_topics():
+    py_compile.compile(str(PROBE), doraise=True)
+    text = PROBE.read_text(encoding="utf-8")
+    for topic in ("/cmd_vel_in", "/cmd_vel", "/odom_faulty", "/scan_faulty", "/estop", "/estop_state"):
+        assert topic in text, f"프로브가 {topic} 을 확인하지 않는다"
+    assert "MultiThreadedExecutor" in text, "노드 3개를 동시에 돌리려면 멀티스레드 실행기가 필요하다"
+
+
+def test_probe_without_rclpy_exits_with_a_clear_code():
+    result = subprocess.run(
+        ["python3", str(PROBE), "--json"], capture_output=True, text=True, cwd=REPO_ROOT
+    )
+    assert result.returncode == 3, "rclpy 가 없는데 0(성공)으로 끝나면 CI 가 거짓 초록이 된다"
+    payload = None
+    for line in result.stdout.splitlines():
+        line = line.strip()
+        if line.startswith("{"):
+            payload = json.loads(line)
+    assert payload is None or payload.get("ok") is False
