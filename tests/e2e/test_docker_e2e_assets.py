@@ -8,8 +8,10 @@
 from __future__ import annotations
 
 import json
+import os
 import py_compile
 import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -29,6 +31,37 @@ def test_dockerfile_targets_the_ros2_runtime_the_nodes_need():
     assert "MUJOCO_GL=osmesa" in text, "헤드리스 렌더링 설정이 빠졌다(디스플레이 없는 CI)"
     assert "requirements.txt" in text and "pip install" in text
     assert "ROS_DOMAIN_ID=42" in text
+
+
+def test_the_import_path_reaches_the_qa_packages_from_the_e2e_directory():
+    """프로브는 `python3 docker/e2e/ros2_e2e_probe.py` 로 **파일 경로** 실행된다.
+
+    그러면 sys.path[0] 이 docker/e2e 가 되어 저장소 루트의 `fault_injector`·`sim` 이 사라진다
+    (a9b8621 의 CI e2e 잡: `ModuleNotFoundError: No module named 'fault_injector'`).
+    컨테이너는 Dockerfile 의 ENV 로, 호스트는 run_e2e.sh 의 export 로 같은 자리를 메운다.
+    """
+    dockerfile = DOCKERFILE.read_text(encoding="utf-8")
+    assert "PYTHONPATH=/workspace" in dockerfile, "컨테이너의 파이썬이 저장소 루트를 못 본다"
+
+    script = RUN_SCRIPT.read_text(encoding="utf-8")
+    assert "export PYTHONPATH" in script, "run_e2e.sh 가 루트를 import 경로에 넣지 않는다"
+
+    # 동작까지 본다: cwd 를 docker/e2e 로 두는 것이 프로브 실행과 같은 조건이다.
+    code = "import fault_injector.proxy_node, sim.mujoco_sim, sim.ros2_bridge"
+    base = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
+    without = subprocess.run(
+        [sys.executable, "-c", code], cwd=PROBE.parent, capture_output=True, text=True, env=base
+    )
+    if without.returncode != 0:  # 저장소가 패키지로 설치된 환경에서는 이 재현이 서지 않는다
+        assert "fault_injector" in (without.stderr or ""), without.stderr
+    fixed = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=PROBE.parent,
+        capture_output=True,
+        text=True,
+        env={**base, "PYTHONPATH": str(REPO_ROOT)},
+    )
+    assert fixed.returncode == 0, f"루트를 넣어도 임포트가 깨진다: {fixed.stderr}"
 
 
 # ────────────────────────────── compose ──────────────────────────────

@@ -20,6 +20,15 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${HERE}/../.." && pwd)"
 cd "${ROOT}"
 
+# 저장소 루트를 import 경로에 둔다.
+#   프로브를 `python3 docker/e2e/ros2_e2e_probe.py` 로 파일 경로 실행하면 sys.path[0] 이
+#   docker/e2e 가 되어 `fault_injector`·`sim` 이 보이지 않는다(ModuleNotFoundError). 이미
+#   들어 있으면 건너뜀 — 컨테이너(Dockerfile ENV)·로컬 어느 쪽에서 돌려도 한 번은 든다.
+case ":${PYTHONPATH:-}:" in
+  *":${ROOT}:"*) ;;
+  *) export PYTHONPATH="${ROOT}${PYTHONPATH:+:${PYTHONPATH}}" ;;
+esac
+
 MODE="auto"
 FORWARD=()
 for arg in "$@"; do

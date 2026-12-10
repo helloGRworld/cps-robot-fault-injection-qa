@@ -12,8 +12,15 @@ LABEL org.opencontainers.image.title="cps-robot-fault-injection-qa" \
       org.opencontainers.image.description="ROS2 + MuJoCo + Robot Framework fault-injection QA environment" \
       org.opencontainers.image.base.name="ros:humble-ros-base"
 
+# PYTHONPATH=/workspace — 저장소 루트를 파이썬 import 경로에 둔다.
+#   노드는 `python3 docker/e2e/ros2_e2e_probe.py` 처럼 **파일 경로로** 실행되고, 그러면
+#   sys.path[0] 이 스크립트 디렉터리(docker/e2e)가 되어 저장소 루트가 빠진다. 결과가
+#   `ModuleNotFoundError: No module named 'fault_injector'` 였다(CI e2e 잡, a9b8621 실패).
+#   pytest.ini 의 `pythonpath = .` 과 같은 뜻을 컨테이너의 모든 파이썬 실행(exec 셸 포함)에 준다.
+#   `-m pytest` 로 돌릴 때도 같은 이유로 필요하다.
 ENV DEBIAN_FRONTEND=noninteractive \
     MUJOCO_GL=osmesa \
+    PYTHONPATH=/workspace \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     ROS_DOMAIN_ID=42
