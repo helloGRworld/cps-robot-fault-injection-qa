@@ -125,21 +125,25 @@ class Bundle:
 
     # ────────────────────────────── 마무리 ──────────────────────────────
     def finalize(self, passed: bool) -> dict[str, Any]:
-        """매니페스트를 쓰고, 통과한 실행이면 보존 규칙대로 지운다."""
+        """매니페스트를 쓰고, 통과한 실행이면 보존 규칙대로 지운다.
+
+        지운 파일도 목록에 `pruned: true` 로 남긴다 — "이 실행은 로그가 없나"가 아니라
+        "로그가 있었고 얼마였는데 정책이 지웠나"를 나중에 답할 수 있어야 한다.
+        """
         full_bytes = self._total
         if passed:
             keep = set(self.policy.keep_on_pass)
-            for entry in list(self.files):
+            for entry in self.files:
                 if entry["name"] in keep:
                     continue
                 target = self.root / entry["name"]
                 if target.is_file():
                     target.unlink()
-                    self.deleted.append(entry["name"])
-            kept = [e for e in self.files if e["name"] in keep]
-            total = sum(e["bytes"] for e in kept)
+                entry["pruned"] = True
+                self.deleted.append(entry["name"])
+            total = sum(e["bytes"] for e in self.files if not e.get("pruned"))
         else:
-            kept, total = self.files, self._total
+            total = self._total
 
         manifest = {
             "run_id": self.run_id,
@@ -150,7 +154,7 @@ class Bundle:
                 "max_bundle_bytes": self.policy.max_bundle_bytes,
                 "keep_on_pass": list(self.policy.keep_on_pass),
             },
-            "files": kept,
+            "files": self.files,
             "total_bytes": total,
             "pre_retention_bytes": full_bytes,
             "deleted_on_pass": self.deleted,
