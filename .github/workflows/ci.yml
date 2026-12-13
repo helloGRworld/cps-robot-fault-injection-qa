@@ -130,3 +130,73 @@ jobs:
 
       - name: Run ROS2 E2E smoke in Docker
         run: docker compose -f docker/docker-compose.yml --profile e2e run --rm e2e
+
+  # ── 14편: 컨테이너 E2E 를 판정으로 승격 ─────────────────────────────────
+  # 스모크(위 e2e)는 "고리가 닫혔는가"를 한 번 본다. 이 문은 같은 고리를 5회 돌려
+  #   · 실행마다 증적(컨테이너 로그·토픽 덤프·프로브 JSON·타임라인)을 남기고
+  #   · 실패를 '결정적(회귀)'과 '간헐(오탐)'로 갈라
+  #   · 시간 문턱을 이 러너에서 실제로 잰 스케줄링 흔들림으로 계산한다
+  # 통과한 실행의 로그는 게이트가 보존 규칙으로 지우므로 아티팩트가 작다(실패한 실행만 크다).
+  nightly-e2e-gate:
+    name: nightly e2e regression gate (5 runs · adjudicated)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Measure scheduling jitter (threshold input)
+        run: python experiments/jitter_probe.py --duration 5 --json-out reports/jitter/jitter.json
+
+      - name: Build the e2e image
+        run: docker compose -f docker/docker-compose.yml --profile e2e build
+
+      - name: E2E regression gate (5 runs)
+        run: |
+          mkdir -p reports/nightly
+          python experiments/nightly_gate.py --source docker --repeats 5 --label nightly \
+            --jitter reports/jitter/jitter.json \
+            --out reports/nightly/nightly.xml --json-out reports/nightly/nightly.json
+
+      # 실패한 실행의 증적은 절대 지우지 않는다 — 이 업로드가 야간 빨간불의 유일한 현장이다.
+      - name: Upload evidence (pruned on pass by the gate's retention policy)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-e2e-evidence
+          path: reports/nightly/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Summarize
+        if: always()
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, pathlib
+          p = pathlib.Path("reports/nightly/nightly.json")
+          if not p.is_file():
+              print("게이트가 결과 JSON 을 남기지 않았다 — 앞 단계 로그를 본다")
+              raise SystemExit(0)
+          d = json.loads(p.read_text(encoding="utf-8"))
+          v, t, a = d["verdict"], d["timing"], d["artifacts"]
+          print(f"### 야간 E2E 게이트 — **{v['outcome']}** ({v['passes']}/{v['runs']} 통과)")
+          print(f"- {v['reason']}")
+          for name, n in list(v["flaky_checks"].items())[:5]:
+              print(f"- 간헐 {n}/{v['runs']}: `{name}`")
+          for name in v["deterministic_failures"][:5]:
+              print(f"- 결정적: `{name}`")
+          print(f"- 시간 문턱 {t['threshold_s']} s (웜 {t['warm_median_s']} + 콜드 {t['cold_penalty_s']} + 흔들림 {t['jitter_margin_s']})")
+          print(f"- 증적 {a['kept_bytes']:,} B 보관 / 전체 {a['full_bytes_if_kept']:,} B ({a['shrink_pct']}% 절감)")
+          PY
