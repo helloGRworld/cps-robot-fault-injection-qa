@@ -45,6 +45,8 @@ reports/day8/
 reports/pokeworld/
 reports/wireless-day8/
 reports/wireless-day9/
+reports/jitter/
+reports/nightly/
 
 # ── MuJoCo / 시뮬레이션 산출물 ──────────────────────────
 .mujoco/

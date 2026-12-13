@@ -7,6 +7,8 @@
 #   docker/e2e/run_e2e.sh --ros2-only     # rclpy 없으면 실패 (컨테이너 검증용)
 #   docker/e2e/run_e2e.sh --print-plan    # 무엇이 돌지 출력만
 #   docker/e2e/run_e2e.sh --json --duration 6   # 남는 인자는 프로브로 전달
+#   docker/e2e/run_e2e.sh --ros2-only --artifacts-dir reports/nightly/run1
+#                                             # 증적 4종(probe·timeline·topics·env)을 남긴다
 #
 # 왜 두 갈래인가: 이 저장소는 rclpy 없이도 안전 코어·시나리오·CI 가 전부 돌아야 하고
 # (README §1), 동시에 "실제 ROS2 토픽으로도 돈다"는 증거가 필요하다. 그래서 같은 진입점이
@@ -31,6 +33,8 @@ esac
 
 MODE="auto"
 FORWARD=()
+ARTIFACTS_DIR=""
+prev=""
 for arg in "$@"; do
   case "${arg}" in
     --contract-only) MODE="contract" ;;
@@ -38,6 +42,8 @@ for arg in "$@"; do
     --print-plan)    MODE="plan" ;;
     *)               FORWARD+=("${arg}") ;;
   esac
+  if [ "${prev}" = "--artifacts-dir" ]; then ARTIFACTS_DIR="${arg}"; fi
+  prev="${arg}"
 done
 
 if python3 -c 'import rclpy' >/dev/null 2>&1; then
@@ -49,6 +55,7 @@ fi
 if [ "${MODE}" = "plan" ]; then
   echo "[e2e] repo = ${ROOT}"
   echo "[e2e] rclpy = ${HAVE_ROS2}"
+  echo "[e2e] artifacts = ${ARTIFACTS_DIR:-none}"
   if [ "${HAVE_ROS2}" = "1" ]; then
     echo "[e2e] plan = docker/e2e/ros2_e2e_probe.py (실제 ROS2 노드 3개: bridge · proxy · monitor)"
   else

@@ -13,6 +13,9 @@
 | `suite_cost.py` | 남길 테스트를 '방어당 비용'으로 정렬하면 스위트를 얼마나 줄일 수 있고, 줄이면 무엇을 잃는가 | `reports/suite/suite_plan.json` · `suite_reduce.json` |
 | `defense_gate.py` | 그 최소 세트가 이름으로 남아 있고 여전히 뮤턴트를 죽이는가 | `reports/suite/gate.json` |
 | `history_pairs.py` | 가림·단절 뒤에도 안전 상태·자세·목표가 남는가, **같은 자세·다른 과거**의 두 세계가 같은 미래를 갖는가, 끝난 안전정지가 되살아나는가 | `reports/pokeworld/history_pairs.json` |
+| `jitter_probe.py` | 주기적으로 깨어나야 하는 스레드가 실제로 몇 ms 늦는가(부하·CPU 고정별) | `reports/jitter/jitter.json` |
+| `nightly_gate.py` | 컨테이너 E2E를 5회 돌려 실패를 회귀/오탐으로 가르고, 시간 문턱을 측정값으로 만든다 | `reports/nightly/nightly.xml`(JUnit) · `nightly.json` · 실행별 증적 |
+| `e2e_artifacts.py` | 실패한 실행에서 무엇이 남아야 하고, 통과한 실행은 얼마나 지워도 되는가 | 실행별 `manifest.json` |
 
 ## 1. 반복 실행 — 확률로 재기
 
@@ -106,3 +109,28 @@ python3 experiments/history_pairs.py all --json --write      # reports/pokeworld
 
 가드는 `AuditedTransport`(전송 shim)에만 있고 기본값은 꺼져 있다 — Day 7~9 의 기준선 수치를
 건드리지 않는다. 진단(재생 1건)과 최소 개입(0건)을 같은 표에 남기는 것이 목적이다.
+
+## 6. 야간 E2E 게이트 — 스모크를 판정으로 승격
+
+```bash
+python3 experiments/jitter_probe.py --duration 5                    # 문턱 재료(이 호스트의 흔들림)
+python3 experiments/nightly_gate.py --source contract --repeats 5    # rclpy 없는 대체 경로로 절차 확인
+python3 experiments/nightly_gate.py --source docker --repeats 5      # 컨테이너 프로브 5회(CI 야간)
+python3 experiments/nightly_gate.py --source contract --repeats 3 --mutants   # 검출력까지
+```
+
+컨테이너 스모크(13편)는 "고리가 닫혔는가"를 한 번 본다. 야간 문에 세우면 세 가지가 더 필요하다.
+
+| 축 | 하는 일 | 실측 (2026-12-14 로컬) |
+|---|---|---|
+| 증적 | 실행마다 `stdout/stderr · junit · probe.json · timeline.jsonl · topics.json · env.json` 을 묶고, 크기·해시를 매니페스트에 남긴다 | 실패 묶음 5,802 B · 통과 묶음 요약 221 B(정책 적용 후 5회 합계 **18,300 → 1,105 B, 94 % 절감**) |
+| 문턱 | `웜 중앙값 + 실측 콜드 페널티 + 흔들림 p99×3 + 손수 여유` 로 실행 시간 문턱을 만든다 | 웜 1.577 s + 콜드 0.021 s + 흔들림 0.009 s + 0.5 s = **2.108 s** (실측 최대 1.615 s) |
+| 판정 | 검사별 실패 횟수로 **모든 실행 실패 = 회귀(exit 1)**, **일부만 실패 = 오탐 후보(exit 2)** | 5/5 초록이어도 실패율 95 % 상한은 **43.4 %** — 5 % 를 말하려면 0/73 이 필요하다 |
+
+뮤턴트 캠페인(`--mutants`)은 저장소 사본에 실제 결함을 심어 게이트의 검출력을 잰다. 계약 E2E가
+`bridge-odom-topic` · `proxy-cmd-out` · `estop-qos-volatile` · `scan-frame-id` 는 4/4 실행에서
+잡았고, `watchdog-default-750`(기본 정지 시간 0.75 s)은 **한 번도 잡지 못했다** — 기본값을
+고정하는 검사가 없다는 뜻이고, 그 구멍이 다음 편의 숙제다.
+
+`--source contract` 는 컨테이너 데몬이 없는 환경에서 게이트 **절차**를 돌리기 위한 대체 경로다.
+판정 대상은 스텁 계약 E2E(24개)이고, 결과 JSON 의 `source` 에 어느 쪽을 돌렸는지 남는다.

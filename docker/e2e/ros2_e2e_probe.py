@@ -20,6 +20,12 @@
 
 판정은 **느슨하게** 둔다 — 실시간 스케줄링·DDS 발견 지연이 끼므로 ms 단위 등식은 스텁 테스트의
 몫이고, 여기서는 \"고리가 닫혔는가\"만 본다. 실패하면 exit 1, 성공하면 JSON 한 줄을 남긴다.
+
+`--artifacts-dir` 를 주면 판정과 무관하게 증적 네 가지를 그 디렉터리에 쓴다(14편).
+    probe.json     판정 결과(검사별 값·프록시 통계)
+    timeline.jsonl 발견 · 주행 · E-Stop · 해제 · 판정의 시각과 값
+    topics.json    그 시점 ROS2 그래프(토픽별 타입·발행자·구독자 수)
+    env.json       ROS_DISTRO · RMW · DOMAIN_ID · python · CPU — 컨테이너는 다음 실행에서 사라진다
 """
 
 from __future__ import annotations
@@ -30,11 +36,65 @@ import math
 import sys
 import threading
 import time
+from pathlib import Path
 from typing import Dict, List, Optional
 
 EXIT_OK = 0
 EXIT_FAIL = 1
 EXIT_NO_ROS2 = 3
+
+
+def _write_artifacts(
+    directory: str, result: dict, timeline: list, topics: dict, env: dict
+) -> None:
+    """실행 1회의 증적을 디렉터리에 떨어뜨린다 — **실패해도** 쓴다.
+
+    야간 게이트는 실패한 실행에서만 이 파일들을 읽는다. 성공한 실행의 파일은 게이트가
+    보존 규칙으로 지우므로 여기서는 종류를 가리지 않고 전부 쓴다.
+    """
+    try:
+        root = Path(directory)
+        root.mkdir(parents=True, exist_ok=True)
+        (root / "probe.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+        with (root / "timeline.jsonl").open("w", encoding="utf-8") as fh:
+            for event in timeline:
+                fh.write(json.dumps(event, ensure_ascii=False) + "\n")
+        (root / "topics.json").write_text(json.dumps(topics, ensure_ascii=False, indent=1), encoding="utf-8")
+        (root / "env.json").write_text(json.dumps(env, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError as exc:  # 증적을 못 써도 판정은 바꾸지 않는다
+        print(f"[e2e] 증적 쓰기 실패: {type(exc).__name__}: {exc}", file=sys.stderr)
+
+
+def _topic_dump(node: object) -> dict:
+    """지금 ROS2 그래프에 떠 있는 토픽·타입·발행자/구독자 수. 실패 시점의 상태를 남긴다."""
+    dump: dict = {"topics": {}, "errors": []}
+    try:
+        for name, types in sorted(node.get_topic_names_and_types()):  # type: ignore[attr-defined]
+            dump["topics"][name] = {
+                "types": types,
+                "publishers": node.count_publishers(name),  # type: ignore[attr-defined]
+                "subscribers": node.count_subscribers(name),  # type: ignore[attr-defined]
+            }
+    except Exception as exc:  # pragma: no cover - 그래프 API 는 환경 의존
+        dump["errors"].append(f"{type(exc).__name__}: {exc}")
+    return dump
+
+
+def _env_dump() -> dict:
+    """어느 환경에서 돌았는가 — 컨테이너는 다음 실행에서 사라지므로 지금 적어 둔다."""
+    import os
+    import platform
+
+    return {
+        "ros_distro": os.environ.get("ROS_DISTRO", ""),
+        "rmw": os.environ.get("RMW_IMPLEMENTATION", "default"),
+        "ros_domain_id": os.environ.get("ROS_DOMAIN_ID", "0"),
+        "mujoco_gl": os.environ.get("MUJOCO_GL", ""),
+        "python": platform.python_version(),
+        "machine": platform.machine(),
+        "cpu_count": os.cpu_count(),
+        "hostname": platform.node(),
+    }
 
 
 def _wait_until(predicate, timeout: float, period: float = 0.05) -> bool:
@@ -54,7 +114,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--watchdog-timeout", type=float, default=0.5, help="[s]")
     parser.add_argument("--cmd-latency-ms", type=float, default=60.0, help="프록시가 주입하는 명령 지연")
     parser.add_argument("--json", action="store_true", help="결과를 JSON 한 줄로 출력")
+    parser.add_argument(
+        "--artifacts-dir", default="", help="증적 디렉터리(probe.json · timeline.jsonl · topics.json · env.json)"
+    )
     args = parser.parse_args(argv)
+
+    env = _env_dump()
+    timeline: List[Dict[str, object]] = []
+    started = time.time()
+
+    def mark(event: str, **fields: object) -> None:
+        """타임라인 1줄 — 실패했을 때 '언제 무엇까지 갔나'를 복원하는 유일한 재료다."""
+        timeline.append({"t": round(time.time() - started, 4), "event": event, **fields})
 
     try:
         import rclpy
@@ -79,6 +150,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     rclpy.init()
     nodes = []
+    monitor: Optional[object] = None
     executor = MultiThreadedExecutor()
     spin_thread: Optional[threading.Thread] = None
 
@@ -124,12 +196,22 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     except Exception as exc:  # 노드 구성 실패는 그대로 실패로 보고한다
         print(f"노드 기동 실패: {type(exc).__name__}: {exc}", file=sys.stderr)
+        mark("node_setup_failed", error=f"{type(exc).__name__}: {exc}")
+        if args.artifacts_dir:
+            _write_artifacts(
+                args.artifacts_dir,
+                {"ok": False, "checks": {}, "notes": [], "error": f"노드 기동 실패: {type(exc).__name__}"},
+                timeline,
+                {},
+                env,
+            )
         try:
             rclpy.shutdown()
         except Exception:
             pass
         return EXIT_FAIL
 
+    mark("nodes_up", nodes=len(nodes), cmd_latency_ms=args.cmd_latency_ms, watchdog_s=args.watchdog_timeout)
     spin_thread = threading.Thread(target=executor.spin, daemon=True)
     spin_thread.start()
 
@@ -142,11 +224,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             timeout=8.0,
         )
         result["notes"].append(f"discovery={'ok' if discovered else 'timeout'}")
+        mark("discovery", ok=discovered, cmd_vel_in_subs=monitor.count_subscribers("/cmd_vel_in"))
         if not discovered:
             result["checks"]["discovery"] = False
             raise AssertionError("/cmd_vel_in 구독자·텔레메트리가 8 s 안에 붙지 않았다")
 
         # ② 주행 — 10 Hz 하트비트
+        mark("drive_start", linear=args.linear, duration_s=args.duration)
         start = len(monitor.odom)
         deadline = time.monotonic() + args.duration
         while time.monotonic() < deadline:
@@ -164,10 +248,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         result["checks"]["scan_faulty_messages"] = len(monitor.scan)
         result["checks"]["travel_m"] = round(travel, 4)
         result["checks"]["moved"] = travel > 0.3
+        mark("drive_end", travel_m=round(travel, 4), odom=len(driven), scan=len(monitor.scan))
         if not result["checks"]["moved"]:
             raise AssertionError(f"명령이 흘렀는데 로봇이 {travel:.3f} m 밖에 안 움직였다")
 
         # ③ E-Stop — 1 초 안에 정지 + /estop_state true
+        mark("estop_on")
         at_estop = positions[-1] if positions else (0.0, 0.0)
         for _ in range(10):
             monitor.set_estop(True)
@@ -179,6 +265,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         result["checks"]["stop_drift_m"] = round(drift, 4)
         result["checks"]["stopped"] = drift < 0.05
         result["checks"]["estop_state_true"] = any(bool(m.data) for m in monitor.estop_state)
+        mark("estop_hold", drift_m=round(drift, 4), estop_state_msgs=len(monitor.estop_state))
         if not result["checks"]["stopped"]:
             raise AssertionError(f"E-Stop 후에도 {drift:.3f} m 움직였다")
         if not result["checks"]["estop_state_true"]:
@@ -186,6 +273,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         # ④ 해제 후 재출발 — 새 명령으로만
         monitor.set_estop(False)
+        mark("estop_off")
         time.sleep(0.2)
         resumed_from = len(monitor.odom)
         deadline = time.monotonic() + 1.0
@@ -201,6 +289,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         )
         result["checks"]["resumed_m"] = round(resumed, 4)
         result["checks"]["resumed"] = resumed > 0.1
+        mark("resume_end", resumed_m=round(resumed, 4))
         if not result["checks"]["resumed"]:
             raise AssertionError(f"해제 후 재출발하지 않았다({resumed:.3f} m)")
 
@@ -212,8 +301,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             "delay_ms": report["channels"]["cmd_vel"]["delay_ms"],
         }
         result["ok"] = True
+        mark("verdict", ok=True)
     except AssertionError as exc:
         result["error"] = str(exc)
+        mark("verdict", ok=False, error=str(exc))
     finally:
         try:
             executor.shutdown()
@@ -228,6 +319,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             rclpy.shutdown()
         except Exception:
             pass
+
+    topics = _topic_dump(monitor) if monitor is not None else {}
+    if args.artifacts_dir:
+        _write_artifacts(args.artifacts_dir, result, timeline, topics, env)
 
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))

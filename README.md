@@ -79,7 +79,7 @@ Python 3.12 · MuJoCo 4.x · Robot Framework 7.5 · pytest 9 에서 검증했다
 ### 4.2 빠른 확인
 
 ```bash
-python3 -m pytest -q                                   # 단위·폐루프·실험·계약 E2E — 174 passed
+python3 -m pytest -q                                   # 단위·폐루프·실험·계약 E2E — 274 passed
 python3 -m robot tests                                 # 스모크 + 시나리오 — 27 passed
 python3 -m sim.ros2_bridge --demo watchdog             # Watchdog 자동 정지·복귀
 python3 -m fault_injector.proxy_node --demo handover   # 오탐 정지 재현 (기준선과 나란히 출력)
@@ -106,16 +106,26 @@ docker compose -f docker/docker-compose.yml --profile e2e run --rm e2e
 없으면 같은 4개 토픽 흐름을 스텁 프로토콜 계약(`tests/e2e`)으로 검사한다. `--print-plan` 으로
 무엇이 돌지 먼저 볼 수 있고, rclpy 가 없는데 `--ros2-only` 면 exit 3(거짓 초록 금지).
 
-### 4.4 CI — 두 개의 문
+프로브에 `--artifacts-dir` 를 주면 판정과 무관하게 증적 네 가지를 남긴다 —
+`probe.json`(판정 값) · `timeline.jsonl`(발견·주행·E-Stop·해제·판정의 시각) ·
+`topics.json`(그 시점 ROS2 그래프) · `env.json`(ROS_DISTRO·RMW·DOMAIN_ID·CPU).
+
+### 4.4 CI — 세 개의 문
 
 | 문 | 트리거 | 도는 것 | 실측 |
 |---|---|---|---|
-| 회귀 | `push`·`pull_request` | `pytest`(174) → `robot tests`(27) → 게이트 25런 | CI 런 **43 s** (설치 포함) |
+| 회귀 | `push`·`pull_request` | `pytest`(274) → `robot tests`(27) → 게이트 25런 | CI 런 **43 s** (설치 포함) |
+| 컨테이너 스모크 | `push`·`pull_request` | `docker compose --profile e2e` 프로브 1회 | 잡 **1 m 8 s** |
+| 야간 E2E 판정 | `schedule`(KST 04:00)·수동 | 흔들림 측정 → 컨테이너 프로브 **5회** → 판정·증적 | **PASS 5/5** · 뮤턴트 **4/5** 포착 |
 | 야간 증명 | `schedule`(KST 04:00)·수동 | 게이트 **232런** · Wilson 95 % 구간 전체가 기준 통과 | **4/4** · 88.3 s |
 
 증적(`pytest-junit.xml`·`robot/output.xml`·`gate.xml`)은 아티팩트로 올라가고,
 `experiments/ci_summary.py` 가 Job Summary 표로 접는다. 야간은 시드 고정 블록이라
 초록이면 내일도 초록이고, 빨강이면 안전 코어가 실제로 바뀐 것이다.
+
+야간 E2E 판정(`experiments/nightly_gate.py`)은 스모크와 다르게 **실패를 두 종류로 가른다** —
+모든 실행에서 실패한 검사는 회귀(exit 1), 일부 실행에서만 실패한 검사는 격리 대상(exit 2).
+실행마다 증적을 묶고, 통과한 실행은 요약만 남긴다(실측 18,300 → 1,105 bytes, 94 % 절감).
 
 ---
 
@@ -146,7 +156,7 @@ cps-robot-fault-injection-qa/
 │   ├── unit/                  pytest — 코어·폐루프·실험·PokéWorld (174건)
 │   ├── scenarios/             RF 시나리오 01~06 (24 테스트)
 │   ├── smoke/                 RF 스모크 (3)
-│   ├── e2e/                   rclpy 없는 프로토콜 계약 + Docker 자산 검사 (23)
+│   ├── e2e/                   rclpy 없는 프로토콜 계약 + Docker·야간 게이트 자산 검사 (33)
 │   ├── keywords/ · resources/ RF 커스텀 키워드 · 공용 변수
 ├── experiments/               게이트·리플레이·뮤턴트·비용·PokéWorld
 ├── reports/                   리포트 생성기 + 산출물(gitignore)
@@ -171,6 +181,7 @@ cps-robot-fault-injection-qa/
 | 8 | 리포트 생성기 (궤적·지연·요약) | 단일 HTML · 데이터에서 계산한 문장 |
 | 9 | pytest 유닛 정리 + GitHub Actions CI | 128 → 174 테스트 · PR 25런 / 야간 232런 |
 | 10 | ROS2 E2E(스텁 계약 + 컨테이너 프로브) · PokéWorld · 문서 | 23 E2E · 시나리오 06 · **묵은 명령 재생 결함 발견** |
+| 14 | 컨테이너 E2E → 야간 회귀 게이트(증적·지터 문턱·다회 판정) | 274 테스트 · 흔들림 p99 **2.95 ms** · 뮤턴트 **4/5** · 증적 **94 % 절감** |
 
 ---
 
