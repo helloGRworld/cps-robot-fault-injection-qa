@@ -1,0 +1,30 @@
+{
+ "_comment": "안전 기본값 계약 — 브리지가 아무 인자 없이 기동될 때(BridgeConfig()) 실제로 나가는 값. 값 하나를 바꾸려면 이 파일의 version 을 올리고 스펙과의 관계를 다시 계산해야 한다. defaults 는 sim/ros2_bridge.py 의 BridgeConfig 기본값과 같아야 하고(tests/unit/test_default_contract.py·test_safety_defaults_snapshot.py 가 고정한다), spec 은 기본값이 만족해야 하는 상위 조건이다.",
+ "version": 4,
+ "updated": "2026-12-16",
+ "owner": "qa.safety-contract",
+ "spec": {
+  "stop_budget_s": 0.75,
+  "cmd_resend_period_s": 0.1,
+  "cmd_lateness_p99_s": 0.005,
+  "control_period_s": 0.02,
+  "mechanical_linear_max_m_s": 0.6,
+  "demo_cruise_m_s": 0.3,
+  "lidar_rate_hz": 5.0,
+  "scan_cpu_budget_hz": 20.0,
+  "estop_missed_beats": 3,
+  "estop_detect_budget_s": 2.5,
+  "odom_control_loop_hz": 50.0,
+  "postmortem_events_min": 256
+ },
+ "defaults": {
+  "watchdog_timeout_s": 0.5,
+  "max_linear_speed": 0.5,
+  "max_angular_speed": 2.0,
+  "odom_rate_hz": 50.0,
+  "scan_rate_hz": 10.0,
+  "estop_state_rate_hz": 2.0,
+  "publish_ground_truth": false,
+  "event_log_limit": 512
+ }
+}

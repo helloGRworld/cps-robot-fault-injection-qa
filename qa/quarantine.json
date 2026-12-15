@@ -1,0 +1,14 @@
+{
+ "_comment": "격리 목록(quarantine manifest). 간헐 실패하는 검사를 지우지 않고 여기로 옮겨 매일 돌린다 — 지우면 그 검사가 지키던 경계가 조용히 사라지고, 무시하면 빨간불이 무의미해진다. 규칙: ①같은 검사가 window_nights 안에 auto_after 번 실패하면 자동 격리 ②격리 중에도 검사는 돌고 결과를 기록 ③한 밤에 전부 실패하면 격리여도 회귀로 승격 ④review_by 가 지나면 격리가 만료되어 게이트가 빨간불 ⑤promote_after_passes 연속 통과하면 자동 재승격 ⑥max_entries 를 넘으면 자동 격리 대신 빨간불(목록이 무덤이 되지 않게).",
+ "version": 1,
+ "updated": "2026-12-16",
+ "policy": {
+  "auto_after": 2,
+  "window_nights": 5,
+  "max_entries": 4,
+  "promote_after_passes": 5,
+  "review_days": 14,
+  "max_fail_rate": 0.5
+ },
+ "entries": []
+}

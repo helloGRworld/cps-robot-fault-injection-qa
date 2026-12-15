@@ -16,6 +16,8 @@
 | `jitter_probe.py` | 주기적으로 깨어나야 하는 스레드가 실제로 몇 ms 늦는가(부하·CPU 고정별) | `reports/jitter/jitter.json` |
 | `nightly_gate.py` | 컨테이너 E2E를 5회 돌려 실패를 회귀/오탐으로 가르고, 시간 문턱을 측정값으로 만든다 | `reports/nightly/nightly.xml`(JUnit) · `nightly.json` · 실행별 증적 |
 | `e2e_artifacts.py` | 실패한 실행에서 무엇이 남아야 하고, 통과한 실행은 얼마나 지워도 되는가 | 실행별 `manifest.json` |
+| `default_contract.py` | 기본값(`BridgeConfig()`)이 스펙 안에 있는가, 어떤 기본값 결함을 어느 검사가 잡는가 | `reports/contract/contract.json` · `matrix.json` |
+| `quarantine.py` | 간헐 실패를 격리 목록으로 분리하면 야간 게이트가 몇 밤을 덜 세우고, 회귀는 계속 잡는가 | `reports/quarantine/nights.jsonl` · `replay.json` |
 
 ## 1. 반복 실행 — 확률로 재기
 
@@ -134,3 +136,62 @@ python3 experiments/nightly_gate.py --source contract --repeats 3 --mutants   # 
 
 `--source contract` 는 컨테이너 데몬이 없는 환경에서 게이트 **절차**를 돌리기 위한 대체 경로다.
 판정 대상은 스텁 계약 E2E(24개)이고, 결과 JSON 의 `source` 에 어느 쪽을 돌렸는지 남는다.
+
+
+## 7. 안전 기본값 계약 — 행동이 아니라 '기동 기본값'을 본다
+
+```bash
+python3 experiments/default_contract.py --check          # 계약 검사 8개
+python3 experiments/default_contract.py --mutants        # 결함 8 + 대조군 3 × 스위트 3
+```
+
+14편의 야간 게이트는 **행동**을 봤다. 그래서 `BridgeConfig()` 의 기본 정지 시간이 0.5 s 에서
+0.75 s 로 바뀐 것은 24개 계약 검사를 전부 통과했다 — 기본값을 인자 없이 쓰는 곳이 없었기
+때문이다. 계약 검사는 두 겹으로 그 구멍을 막는다.
+
+| 겹 | 무엇을 보는가 | 실측 (2026-12-16 로컬) |
+|---|---|---|
+| `run_checks` 8개 | 기본값으로 **상태기계를 실제로 돌려** 정지 지연·포화·링버퍼를 재고, 발행 주기는 스펙 산술로 판정 | 정지 지연 **0.50 s**(예산 0.75) · 한 패킷 유실(0.205 s)에 정지 **0회** · 링버퍼 **512건** · 검사 8개 **0.06 s** |
+| `snapshot` 1개 | 안전 관련 기본값 8개를 `contracts/safety_defaults.json` 과 전부 대조 — 범위 안이어도 합의값이 아니면 멈춘다 | 불일치 시 실패(검토 신호) |
+
+허용 구간은 스펙에서 유도한다: 정지 시간은 `2×명령 주기 + 흔들림 = 0.205 s` 이상,
+`예산 − 제어 1주기 = 0.73 s` 이하. 그래서 0.75 s 는 두 이유로 걸린다 — 구간을 넘고, 실제
+정지 명령이 37.5번째 틱이 아니라 **38번째 틱(0.76 s)** 에 나가 예산을 넘는다.
+
+뮤턴트 행렬(결함 8 + 대조군 3):
+
+| 스위트 | 검출률 | 오탐률 | 검사 수 | 1회 |
+|---|---|---|---|---|
+| `tests/e2e` (13편 계약 E2E) | **25 %** (2/8) | 0 % | 33 | 1.73 s |
+| `run_checks` (기본값 계약) | **100 %** (8/8) | 0 % | 8 | 0.06 s |
+| `snapshot` | 100 % (8/8) | 100 % (3/3) | 1 | 0.06 s |
+
+e2e 가 살려둔 것: `watchdog-default-750` · `-1000` · `-100` · `linear-cap-700` · `event-log-64` ·
+`ground-truth-on`. 스냅샷의 100 % 오탐은 고장이 아니라 목적이다 — 안전 범위 안의 무해한 변경
+(`watchdog-default-350` · `event-log-1024` · `linear-cap-450`)도 멈춰 세워 사람이 계약 파일을
+같이 고치게 만든다. **검출은 계약 검사가, 검토는 스냅샷이** 맡는다.
+
+## 8. 간헐 실패 격리 — 지우지도, 무시하지도 않기
+
+```bash
+python3 experiments/quarantine.py --record --nights 14 --repeats 6   # 실제 밤을 돌려 기록(약 80 s)
+python3 experiments/quarantine.py --replay                            # 같은 기록에 정책을 두 번
+python3 experiments/quarantine.py --emit --repeats 6                  # 한 밤만 측정해 JSON 으로
+```
+
+timing 검사 2개(`50 Hz` · `100 Hz` p99 기상 지연 ≤ 0.2 ms)는 이 호스트에서 **태생적으로 간헐
+실패**한다(측정 1회당 약 12 %, 선점 스파이크). 정책 없이 14밤을 돌리면 빨간불이 **9밤**이다.
+
+격리 목록(`qa/quarantine.json`)은 검사를 지우지 않고 옮긴다. 여섯 규칙과 실측 결과:
+
+| 규칙 | 값 | 이 시리즈에서 |
+|---|---|---|
+| ① 자동 격리 | 5밤 안에 2번 실패 | `timing::wake_p99_50hz` 가 5·9밤에 실패해 격리 등록 |
+| ② 결정적 실패 | 격리 중이어도 한 밤 전부 실패면 회귀 | 11밤 `100 Hz` 6/6 → **빨간불 유지** |
+| ③ 만료 | `review_by` 경과 | 6밤 만료(exit 4) → 7밤 사람이 갱신 |
+| ④ 재승격 | 5연속 통과 | 이 시리즈에선 미발생(단위 테스트로 고정) |
+| ⑤ 정원 | 4개 | 최대 2개 — 미달 |
+| ⑥ 없는 검사 | 스위트에 없으면 정리 | `legacy::scan_frame_timing` 1밤에 retired |
+
+결과: 같은 14밤에서 빨간불 **9 → 4밤**, 흡수한 실패 **7건(6밤)**, 회귀 은폐 **0건**(9밤 회귀와
+11밤 승격은 그대로 빨간불), 목록 최대 2개. 남은 4밤은 첫 실패(1밤) · 만료(1밤) · 회귀 2밤이다.

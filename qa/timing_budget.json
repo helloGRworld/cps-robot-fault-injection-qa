@@ -1,0 +1,20 @@
+{
+ "_comment": "주기 측정 검사의 문턱. deadline_ms 는 이 워크스테이션(4 vCPU)에서 실측한 p99 분포의 약 3배(중앙값 0.07 ms)로 잡았다 — 즉 4번에 1번쯤은 넘는 값이고, 그래서 이 검사는 태생적으로 간헐 실패한다. 사람이 이 파일을 고치지 않고 코드로 문턱을 낮추면 그 순간 '회귀'가 된다.",
+ "version": 2,
+ "updated": "2026-12-16",
+ "host": "linux x86_64 · 4 vCPU · CPython 3.12",
+ "checks": {
+  "timing::wake_p99_50hz": {
+   "rate_hz": 50,
+   "duration_s": 0.5,
+   "statistic": "p99",
+   "deadline_ms": 0.2
+  },
+  "timing::wake_p99_100hz": {
+   "rate_hz": 100,
+   "duration_s": 0.5,
+   "statistic": "p99",
+   "deadline_ms": 0.2
+  }
+ }
+}
