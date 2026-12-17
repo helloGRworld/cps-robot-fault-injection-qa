@@ -74,36 +74,53 @@ def gate_section(path: Path) -> list[str]:
         return []
     props = {p.get("name"): p.get("value") for p in suite.findall("./properties/property")}
     rule = props.get("gate.rule", "?")
+    unified = rule == "unified"
     rows = [
         "",
-        f"**{path.name}** — rule `{rule}` · watchdog {props.get('gate.watchdog_ms', '?')} ms · "
+        f"**{path.name}** — rule `{rule}` · mode `{props.get('gate.mode', '?')}` · watchdog {props.get('gate.watchdog_ms', '?')} ms · "
         f"{props.get('gate.total_wall_s', '?')} s · seed 정책 {props.get('gate.seed_policy', '?')}",
         "",
-        "| check | 판정 | rule | 값 | CI95 |",
-        "|---|---|---|---|---|",
+        ("| check | verdict | 통과 | rule | 값 | CI95 |" if unified else "| check | 판정 | rule | 값 | CI95 |"),
+        ("|---|---|---|---|---|---|" if unified else "|---|---|---|---|---|"),
     ]
     for case in suite.findall("testcase"):
         cid = (case.get("name") or "").split(" ")[0]
         passed = case.find("failure") is None
         rule = props.get(f"check.{cid}.rule", "?")
         # 신뢰구간은 확률 지표에만 의미가 있다(반응 p95·이동 거리에는 붙이지 않는다)
-        interval = (
-            "{}~{} %".format(
-                props.get(f"check.{cid}.wilson95_low_pct", "?"),
-                props.get(f"check.{cid}.wilson95_high_pct", "?"),
+        if unified:
+            lo, hi = props.get(f"check.{cid}.verdict_low_pct", ""), props.get(f"check.{cid}.verdict_high_pct", "")
+            interval = "{}~{} %".format(lo, hi) if lo else "—"
+        else:
+            interval = (
+                "{}~{} %".format(
+                    props.get(f"check.{cid}.wilson95_low_pct", "?"),
+                    props.get(f"check.{cid}.wilson95_high_pct", "?"),
+                )
+                if "trip_rate" in rule
+                else "—"
             )
-            if "trip_rate" in rule
-            else "—"
-        )
-        rows.append(
-            "| `{}` | {} | `{}` | {} | {} |".format(
-                cid,
-                "PASS" if passed else "**FAIL**",
-                rule,
-                props.get(f"check.{cid}.value", "?"),
-                interval,
+        if unified:
+            rows.append(
+                "| `{}` | **{}** | {} | `{}` | {} | {} |".format(
+                    cid,
+                    props.get(f"check.{cid}.verdict", "?"),
+                    "PASS" if passed else "**FAIL**",
+                    rule,
+                    props.get(f"check.{cid}.value", "?"),
+                    interval,
+                )
             )
-        )
+        else:
+            rows.append(
+                "| `{}` | {} | `{}` | {} | {} |".format(
+                    cid,
+                    "PASS" if passed else "**FAIL**",
+                    rule,
+                    props.get(f"check.{cid}.value", "?"),
+                    interval,
+                )
+            )
     rows += [
         "",
         "기준: 오탐 ≤ {} %, 감지 ≥ {} %, 정지 반응 p95 ≤ {} s, 콜드스타트 이동 ≤ {} m (신뢰 {})".format(

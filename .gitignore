@@ -51,6 +51,7 @@ reports/jitter/
 reports/nightly/
 reports/contract/
 reports/quarantine/
+reports/verdict/
 
 # ── MuJoCo / 시뮬레이션 산출물 ──────────────────────────
 .mujoco/

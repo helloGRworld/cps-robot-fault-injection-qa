@@ -44,6 +44,7 @@ from fault_injector.proxy_node import (  # noqa: E402
 )
 from sim.mujoco_sim import HeadlessDiffDriveSim, LidarConfig  # noqa: E402
 from sim.ros2_bridge import BridgeConfig, InMemoryTransport, SimBridgeRunner, summarize  # noqa: E402
+from experiments import gate_verdict as gv  # noqa: E402
 
 OUT = ROOT / "reports" / "gate"   # 실행 산출물(gitignore 대상)
 
@@ -90,15 +91,8 @@ def run_seed(label: str, loss_pct: float, jitter_ms: float, script: str, seed: i
 
 
 # ────────────────────────────── 통계 ──────────────────────────────
-def wilson_interval(trips: int, trials: int, z: float = Z95) -> tuple[float, float]:
-    """이항 비율의 Wilson 신뢰구간(%). 소표본에서도 구간이 0~0 % 로 붕괴하지 않는다."""
-    if trials == 0:
-        return (0.0, 100.0)
-    p = trips / trials
-    denom = 1.0 + z * z / trials
-    centre = (p + z * z / (2 * trials)) / denom
-    half = z * math.sqrt(p * (1 - p) / trials + z * z / (4 * trials * trials)) / denom
-    return (round(100.0 * max(0.0, centre - half), 1), round(100.0 * min(1.0, centre + half), 1))
+# Wilson 구간의 원본은 experiments/gate_verdict.py 하나다 — 판정 함수와 같은 식을 쓴다.
+wilson_interval = gv.wilson_interval
 
 
 def threshold_ok(value: float, op: str, threshold: float) -> bool:
@@ -133,6 +127,7 @@ class Check:
     cases: list = field(default_factory=list)
     elapsed_s: float = 0.0
     rule: str = "point"
+    mode: str = "pr"      # unified 규칙에서만 쓴다: pr=반증만 막음 · nightly=증명만 통과
 
     def run(self, watchdog_ms: float) -> None:
         t0 = time.time()
@@ -159,13 +154,41 @@ class Check:
             return round(max(c["distance_m"] for c in self.cases), 4)
         raise ValueError(self.metric)
 
+    def verdict_result(self) -> gv.VerdictResult:
+        """통일 판정 — 지표를 고정 시드 블록의 '사건 비율' 하나로 환원한다.
+
+        trip_rate_pct  → 오탐/감지 비율 그대로
+        reaction_p95_s → 반응 0.75 s 초과(또는 반응 없음) 위반율 ≤ 5 %  (p95 ≤ 0.75 s 와 같은 말)
+        distance_max_m → 1 cm 초과 위반 0건(hard cap, 증명에는 위반율 95 % 상한 ≤ 5 %)
+        """
+        n = len(self.cases)
+        if self.metric == "trip_rate_pct":
+            return gv.judge_rate(self.trips, n, self.op, self.threshold)
+        if self.metric == "reaction_p95_s":
+            over = sum(1 for c in self.cases if c["stop_reaction_s"] is None or c["stop_reaction_s"] > self.threshold)
+            return gv.judge_rate(over, n, "<=", 5.0)
+        if self.metric == "distance_max_m":
+            over = sum(1 for c in self.cases if c["distance_m"] > self.threshold)
+            return gv.judge_zero(over, n, 5.0)
+        raise ValueError(self.metric)
+
+    def verdict(self) -> dict:
+        out = self.verdict_result().as_dict()
+        out["check"] = self.cid
+        return out
+
     def ok(self, rule: str = "point") -> bool:
         """판정 규칙.
 
-        point : 점추정값을 그대로 임계값과 비교한다(빠르지만 표본이 작으면 흔들린다).
-        bound : 95 % 신뢰구간이 기준을 통과할 때만 통과한다(예산 준수를 '증명'하는 쪽).
-                비율 지표에만 적용하고, 분위수(p95)·거리 지표는 점추정으로 둔다.
+        point   : 점추정값을 그대로 임계값과 비교한다(빠르지만 표본이 작으면 흔들린다).
+        bound   : 95 % 신뢰구간이 기준을 통과할 때만 통과한다(예산 준수를 '증명'하는 쪽).
+                  비율 지표에만 적용하고, 분위수(p95)·거리 지표는 점추정으로 둔다.
+        unified : 세 값(PROVEN/REFUTED/UNDECIDED) 판정. PR 문은 REFUTED 만 막고(나머지는 초록,
+                  미결은 PROVISIONAL), 밤 증명 문은 PROVEN 만 초록으로 본다.
         """
+        if rule == "unified":
+            state = self.verdict_result().state
+            return state == gv.PROVEN if self.mode == "nightly" else state != gv.REFUTED
         if rule == "bound" and self.metric == "trip_rate_pct":
             lo, hi = wilson_interval(self.trips, len(self.cases))
             return hi <= self.threshold if self.op == "<=" else lo >= self.threshold
@@ -198,13 +221,15 @@ class Check:
             "rule": f"{self.metric} {self.op} {self.threshold:g}",
             "threshold": self.threshold,
             "passed": self.ok(self.rule),
+            "verdict": self.verdict_result().state,
+            "verdict_detail": self.verdict_result().as_dict(),
             "wall_s": round(self.elapsed_s, 2),
             "budget_s": self.budget_s,
             "over_budget": self.over_budget,
         }
 
 
-def build_gate(seeds_scale: float = 1.0, rule: str = "point") -> list[Check]:
+def build_gate(seeds_scale: float = 1.0, rule: str = "point", mode: str = "pr") -> list[Check]:
     """게이트 검사 4개.
 
     ① 정상 링크에서 오탐은 5 %를 넘으면 안 된다(오탐 예산).
@@ -212,7 +237,16 @@ def build_gate(seeds_scale: float = 1.0, rule: str = "point") -> list[Check]:
     ③ 명령이 끊긴 뒤 정지 반응 p95 는 0.6 s 안이어야 한다(안전 지연).
     ④ 처음부터 죽은 링크에서는 한 발짝도 움직이면 안 된다(콜드스타트).
     """
-    if seeds_scale == "certify":          # 야간 증명 모드: 5 % 예산을 95 % 신뢰로 덮는 시드 수
+    if rule == "unified":
+        # 통일 모드: 시드 수는 기준표(qa/gate_policy.json)에서만 읽는다 — 낮=pr_seeds, 밤=night_seeds
+        pol = gv.load_policy()
+        sizes = {
+            "nominal": pol["nominal_no_false_alarm"].seeds_for(mode),
+            "detect": pol["loss60_detected"].seeds_for(mode),
+            "latency": pol["cut_stop_latency_p95"].seeds_for(mode),
+            "cold": pol["coldstart_deadlink_stands"].seeds_for(mode),
+        }
+    elif seeds_scale == "certify":          # 야간 증명 모드: 5 % 예산을 95 % 신뢰로 덮는 시드 수
         # Wilson 95 % 구간이 임계값을 통과하려면 시드가 이만큼 필요하다(고정 블록이라 결과는 결정론적).
         #   오탐 0/96 → 상한 3.8 % (0/72 는 5.1 % — 예산 5 %를 딱 넘겨 야간이 영원히 빨간불이 됐다)
         #   감지 93/96 → 하한 91.2 % (36 시드는 하한이 85.8 %라 90 % 하한을 못 채운다)
@@ -277,6 +311,7 @@ def build_gate(seeds_scale: float = 1.0, rule: str = "point") -> list[Check]:
     ]
     for c in checks:
         c.rule = rule
+        c.mode = mode
     return checks
 
 
@@ -326,27 +361,36 @@ def write_junit(checks: list[Check], path: Path, meta: dict) -> None:
     for c in checks:
         d = c.detail()
         lo, hi = d["trip_rate_wilson95_pct"]
+        unified = c.rule == "unified"
+        v = c.verdict_result() if unified else None
         if c.metric == "trip_rate_pct":
             summary = f"{d['trips']}/{d['trials']} = {d['trip_rate_pct']:g}% CI95 {lo:g}~{hi:g}%"
+        elif unified:
+            summary = f"CI95 {v.low_pct:g}~{v.high_pct:g}% over {d['trials']} runs"
         else:
             summary = f"p95 over {d['trials']} runs"
+        label = f"verdict {v.state} | " if unified else ""
         case = ET.SubElement(
             suite,
             "testcase",
             classname="qa.gate.link_watchdog",
-            name=f"{c.cid} [{d['rule']} | got {d['value']:g} | {summary}]",
+            name=f"{c.cid} [{label}{d['rule']} | got {d['value']:g} | {summary}]",
             time=f"{c.elapsed_s:.2f}",
         )
         if not c.ok(c.rule):
-            ET.SubElement(
-                case,
-                "failure",
-                type="ThresholdExceeded",
-                message=(
+            if unified:
+                ftype = "Unproven" if v.state == gv.UNDECIDED else "ThresholdExceeded"
+                message = (
+                    f"verdict {v.state} ({v.point_pct:g} % · CI95 {v.low_pct:g}~{v.high_pct:g} %) "
+                    f"/ {d['rule']} / threshold {c.threshold:g} / {c.why}"
+                )
+            else:
+                ftype = "ThresholdExceeded"
+                message = (
                     f"{d['rule']} 위반: got {d['value']:g} / trips {d['trips']}/{d['trials']} "
                     f"(CI95 {lo:g}~{hi:g} %) / threshold {c.threshold:g} / {c.why}"
-                ),
-            )
+                )
+            ET.SubElement(case, "failure", type=ftype, message=message)
 
     ET.SubElement(suite, "system-out").text = "\n".join(
         json.dumps(c.detail(), ensure_ascii=False) for c in checks
@@ -374,6 +418,9 @@ def flatten_check(d: dict) -> dict:
         f"check.{d['check']}.wilson95_high_pct": hi,
         f"check.{d['check']}.threshold": d["threshold"],
         f"check.{d['check']}.passed": str(d["passed"]).lower(),
+        f"check.{d['check']}.verdict": d.get("verdict", ""),
+        f"check.{d['check']}.verdict_low_pct": (d.get("verdict_detail") or {}).get("wilson95_pct", ["", ""])[0],
+        f"check.{d['check']}.verdict_high_pct": (d.get("verdict_detail") or {}).get("wilson95_pct", ["", ""])[1],
         f"check.{d['check']}.seed_range": f"{d['seed_range'][0]}..{d['seed_range'][1]}",
         f"check.{d['check']}.wall_s": d["wall_s"],
     }
@@ -384,28 +431,40 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--watchdog", type=float, default=500.0, help="Watchdog 타임아웃 [ms]")
     ap.add_argument("--seeds-scale", default="1.0", help="시드 수 배율(스모크) 또는 certify(야간 증명 모드)")
-    ap.add_argument("--rule", choices=("point", "bound"), default="point", help="판정 규칙")
+    ap.add_argument("--rule", choices=("point", "bound", "unified"), default="point",
+                    help="판정 규칙 (unified: PROVEN/REFUTED/UNDECIDED 세 값)")
+    ap.add_argument("--mode", choices=("pr", "nightly"), default=None,
+                    help="unified 규칙에서의 문 — pr(반증만 막음) 또는 nightly(증명만 통과)")
     ap.add_argument("--out", default=str(OUT / "gate.xml"))
     ap.add_argument("--json-out", default=str(OUT / "gate.json"))
     ap.add_argument("--label", default="gate")
     args = ap.parse_args()
 
     scale = "certify" if args.seeds_scale == "certify" else float(args.seeds_scale)
-    checks = build_gate(scale, args.rule)
+    mode = args.mode or ("nightly" if args.rule == "bound" else "pr")
+    checks = build_gate(scale, args.rule, mode)
     started = time.time()
     print(
-        f"[{args.label}] rule {args.rule} · watchdog {args.watchdog:g} ms · {DURATION:g} s × "
+        f"[{args.label}] rule {args.rule}{'/mode ' + mode if args.rule == 'unified' else ''} · watchdog {args.watchdog:g} ms · {DURATION:g} s × "
         f"{sum(c.seeds for c in checks)} runs (" + ", ".join(f"{c.cid}:{c.seeds}" for c in checks) + ")"
     )
     for c in checks:
         c.run(args.watchdog)
         d = c.detail()
-        flag = "PASS" if c.ok(c.rule) else "FAIL"
-        print(
-            f"  {flag}  {c.cid:<26} {d['rule']:<38} got {d['value']:>6g}  "
-            f"trips {c.trips:>2}/{len(c.cases):<2} CI95 {d['trip_rate_wilson95_pct'][0]:>4.1f}~{d['trip_rate_wilson95_pct'][1]:<4.1f}%  "
-            f"{d['wall_s']:>5.2f}s"
-        )
+        if args.rule == "unified":
+            v = c.verdict_result()
+            flag = v.state
+            print(
+                f"  {flag:<9} {c.cid:<26} {d['rule']:<28} got {d['value']:>6g}  "
+                f"CI95 {v.low_pct:>4.1f}~{v.high_pct:<4.1f}%  {d['wall_s']:>5.2f}s"
+            )
+        else:
+            flag = "PASS" if c.ok(c.rule) else "FAIL"
+            print(
+                f"  {flag}  {c.cid:<26} {d['rule']:<38} got {d['value']:>6g}  "
+                f"trips {c.trips:>2}/{len(c.cases):<2} CI95 {d['trip_rate_wilson95_pct'][0]:>4.1f}~{d['trip_rate_wilson95_pct'][1]:<4.1f}%  "
+                f"{d['wall_s']:>5.2f}s"
+            )
     total = time.time() - started
 
     import platform
@@ -424,6 +483,7 @@ def main() -> int:
             "gate.interval.method": "wilson",
             "gate.seed_policy": "fixed-block",
             "gate.rule": args.rule,
+            "gate.mode": mode,
             "gate.sim_duration_s": DURATION,
             "gate.cmd_period_ms": CMD_PERIOD * 1000,
             "gate.base_latency_ms": BASE_LATENCY_MS,
@@ -437,10 +497,17 @@ def main() -> int:
     }
     write_junit(checks, Path(args.out), meta)
     Path(args.json_out).write_text(
-        json.dumps({"meta": meta, "checks": [c.detail() for c in checks]}, ensure_ascii=False, indent=1),
+        json.dumps(
+            {"meta": meta, "checks": [dict(c.detail(), cases=c.cases) for c in checks]},
+            ensure_ascii=False, indent=1,
+        ),
         encoding="utf-8",
     )
     failures = sum(1 for c in checks if not c.ok(c.rule))
+    if args.rule == "unified":
+        summary = gv.summarize({c.cid: c.verdict_result() for c in checks}, mode)
+        print(f"  → {Path(args.out).name} · 판정 {summary['outcome']} · 실패 {failures}/{len(checks)} · 총 {total:.1f}s")
+        return int(summary["exit_code"])
     print(f"  → {Path(args.out).name} · 실패 {failures}/{len(checks)} · 총 {total:.1f}s")
     return 1 if failures else 0
 

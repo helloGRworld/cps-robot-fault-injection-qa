@@ -195,3 +195,41 @@ timing 검사 2개(`50 Hz` · `100 Hz` p99 기상 지연 ≤ 0.2 ms)는 이 호�
 
 결과: 같은 14밤에서 빨간불 **9 → 4밤**, 흡수한 실패 **7건(6밤)**, 회귀 은폐 **0건**(9밤 회귀와
 11밤 승격은 그대로 빨간불), 목록 최대 2개. 남은 4밤은 첫 실패(1밤) · 만료(1밤) · 회귀 2밤이다.
+
+## 9. 게이트 판정 통일 — 한 기준표, 한 판정 함수, 세 값
+
+```bash
+python3 experiments/gate.py --rule unified --mode pr        # 낮 PR 문 25런 (반증만 막음)
+python3 experiments/gate.py --rule unified --mode nightly   # 밤 증명 문 338런 (증명만 통과)
+python3 experiments/verdict_audit.py --record               # 실제 MuJoCo 시드 338개 기록(약 85 s)
+python3 experiments/verdict_audit.py                        # 같은 기록의 판정 감사 → reports/verdict/audit.json
+```
+
+두 문(`regression` 25런 점추정 · `certification` 232런 Wilson bound)이 같은 네 임계값을 서로 다른
+규칙·표본·어휘로 판정하고 있었다. `qa/gate_policy.json` 하나에 임계값·시드 블록·신뢰수준을 두고,
+`experiments/gate_verdict.py` 의 `judge()` 가 **PROVEN / REFUTED / UNDECIDED** 세 값만 돌려준다.
+
+| 세 값 | 뜻 | 낮 PR 문 (`unified/pr`) | 밤 증명 문 (`unified/nightly`) |
+|---|---|---|---|
+| PROVEN | 95 % 구간 전체가 기준 안쪽 | 통과 (드묾) | 초록 · CERTIFIED (exit 0) |
+| UNDECIDED | 구간이 기준을 가로지름 | 통과 · **PROVISIONAL** (exit 0) | 빨강 · **UNPROVEN** (exit 2) |
+| REFUTED | 95 % 구간 전체가 기준 밖 | 빨강 · BLOCKED (exit 1) | 빨강 · REFUTED (exit 1) |
+
+네 검사를 모두 고정 시드 블록의 사건 비율 하나로 환원한다: 오탐(trip) ≤ 5 % · 감지(trip) ≥ 90 % ·
+정지 반응 0.75 s 초과 위반율 ≤ 5 %(p95 ≤ 0.75 s) · 콜드스타트 1 cm 초과 위반 0건(증명은 위반율 상한 ≤ 5 %).
+시드는 중첩이다 — 낮 10/5/5/5시드는 밤 96/96/73/73시드의 접두사다. 실측:
+
+| 항목 | 실측 (2026-12-18, Linux x86_64 · 4 vCPU · CPython 3.12.16) |
+|---|---|
+| 낮 문 (`unified/pr`, 25런) | 4/4 UNDECIDED · **PROVISIONAL** · 6.4 s |
+| 밤 문 (`unified/nightly`, 338런) | 0/96 PROVEN(0~3.8 %) · 95/96 PROVEN(94.3~99.8 %) · 0/73 PROVEN(0~5.0 %) × 2 · **CERTIFIED** · 84.6 s (기존 232런 61.1 s) |
+| 시드 접두사 첫 PROVEN | 오탐 n=73 (+63런) · 감지 n=35 → 36(시드 2035) 미결 → 53 재증명 · 지연·콜드스타트 n=73 |
+| 시드 창 스캔 | 감지 5시드 창 92개 중 기존 점추정 빨강 **5개**(시작 2031~2035) · 통일 반증 **0개** |
+| 두 단계 이항 (p=95 % 감지) | 기존 낮 빨강 22.6 % → 통일 반증 2.3 % · 모순 3.4 % → 0.12 % |
+| 두 단계 이항 (p=5 % 지연 위반) | 기존 낮 빨강 22.6 % → 2.3 % · 모순 9.4 % → 0 % |
+| 두 단계 이항 (p=2 % 오탐) | 기존 낮 빨강 18.3 % → 1.6 % · 모순 0 % → 0 % |
+
+밤에 점추정이던 지연·콜드스타트는 위반율 검사로 환원하자 0/20 상한 16.1 %로 미결 — 시드를 73으로
+늘려 0/73(상한 5.0 %)에서 증명했다. 승격(`escalate_pr`)은 낮 문에서 점추정이 기준 밖이고 구간이 미결일
+때만 접두 시드를 상한까지 늘린다(실제 창 2031~2035: 5시드 80.0 % → 10시드 90.0 %에서 점추정 복귀, 미결).
+남은 숙제는 14편 야간 E2E 게이트·15편 격리 목록의 어휘를 세 값으로 옮기는 것(`map_legacy_outcome` 매핑만 둠).

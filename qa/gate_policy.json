@@ -1,0 +1,60 @@
+{
+ "_comment": "장애 주입 게이트의 단일 판정 기준표 — 낮 PR 게이트와 밤 증명 게이트가 같은 파일을 읽는다. 검사마다 고정 시드 블록의 '사건 비율' 하나로 환원한다: nominal=오탐(trip) 비율 ≤5 %, detect=감지(trip) 비율 ≥90 %, latency=정지 반응 0.75 s 초과 위반 비율 ≤5 %(p95 ≤0.75 s), coldstart=1 cm 초과 위반 0건(hard cap, 증명에는 위반율 95 % 상한 ≤5 %가 필요하므로 0/73부터). 시드는 밤 블록이 낮 블록의 접두사가 되게 seed0 을 공유한다 — 낮 10시드는 밤 96시드의 앞 10개와 같은 시드다.",
+ "version": 2,
+ "updated": "2026-12-18",
+ "confidence": 0.95,
+ "interval": "wilson",
+ "budget_pct": 5.0,
+ "checks": {
+  "nominal_no_false_alarm": {
+   "kind": "rate",
+   "event": "trip",
+   "op": "<=",
+   "threshold": 5.0,
+   "unit": "% trip",
+   "seed0": 1000,
+   "pr_seeds": 10,
+   "night_seeds": 96,
+   "escalate_to": 20
+  },
+  "loss60_detected": {
+   "kind": "rate",
+   "event": "trip",
+   "op": ">=",
+   "threshold": 90.0,
+   "unit": "% trip",
+   "seed0": 2000,
+   "pr_seeds": 5,
+   "night_seeds": 96,
+   "escalate_to": 10
+  },
+  "cut_stop_latency_p95": {
+   "kind": "rate",
+   "event": "reaction_over",
+   "op": "<=",
+   "threshold": 5.0,
+   "unit": "% violation (p95 <= 0.75 s)",
+   "metric_threshold_s": 0.75,
+   "seed0": 3000,
+   "pr_seeds": 5,
+   "night_seeds": 73,
+   "escalate_to": 10
+  },
+  "coldstart_deadlink_stands": {
+   "kind": "zero",
+   "event": "distance_over",
+   "op": "<=",
+   "threshold": 0.01,
+   "unit": "m",
+   "budget_pct": 5.0,
+   "seed0": 4000,
+   "pr_seeds": 5,
+   "night_seeds": 73,
+   "escalate_to": 10
+  }
+ },
+ "modes": {
+  "pr": {"claim": "not_refuted", "green": "PROVISIONAL", "exit_undecided": 0},
+  "nightly": {"claim": "proven", "green": "CERTIFIED", "exit_undecided": 2}
+ }
+}
