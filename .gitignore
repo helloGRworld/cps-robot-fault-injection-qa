@@ -53,6 +53,7 @@ reports/nightly/
 reports/contract/
 reports/quarantine/
 reports/verdict/
+reports/physical-ai-day17/
 
 # ── MuJoCo / 시뮬레이션 산출물 ──────────────────────────
 .mujoco/
