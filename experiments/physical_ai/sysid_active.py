@@ -553,6 +553,8 @@ def explore_bisect(budget: int = EXPLORE_BUDGET, seed: int = 7, steps: int = 5) 
                 lo = list(mid)
             else:
                 hi = list(mid)
+    while len(samples) < budget:  # 남은 예산은 무작위로 채워 정확히 300회를 맞춘다
+        ask((rng.random(), rng.random(), rng.random()))
     return samples
 
 

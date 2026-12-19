@@ -46,8 +46,8 @@ def sysid_gate(sysid: dict[str, Any]) -> dict[str, Any]:
          f"{d['aopt']['cond_median']} vs {d['step']['cond_median']}"),
         ("모든 측정 설계 CI95 커버리지 ≥ 85 %", cov_min >= 85.0, cov_min),
         ("무자극(노미널) 오차 ≥ 20 %", d["none"]["rms_rel_err_pct"] >= 20.0, d["none"]["rms_rel_err_pct"]),
-        ("EKF 120틱 ≤ 5 % & 300틱 ≤ 2 %", at.get("120", 1e9) <= 5.0 and at.get("300", 1e9) <= 2.0,
-         f"120틱 {at.get('120')} % · 300틱 {at.get('300')} %"),
+        ("EKF 120틱 ≤ 5 % · 300틱 ≤ 2 %", at.get("120", 1e9) <= 5.0 and at.get("300", 1e9) <= 2.0,
+         f"{at.get('120')} / {at.get('300')} %"),
     ]
     return _pack(checks)
 
@@ -84,7 +84,7 @@ def exploration_gate(exp: dict[str, Any]) -> dict[str, Any]:
         ("보정 가이드 ≥ 이분법 능동의 4배", cal >= 4.0 * m["bisect_active"]["coverage_pct"],
          f"{cal} vs {m['bisect_active']['coverage_pct']}"),
         ("보정 안 된 시뮬레이터 가이드 ≤ 5 %", m["sim_raw"]["coverage_pct"] <= 5.0, m["sim_raw"]["coverage_pct"]),
-        ("잔차 |0.02| 커버리지 ≤ 20 %", worst02 <= 20.0, sweep),
+        ("잔차 |0.02| 커버리지 ≤ 20 %", worst02 <= 20.0, f"{worst02:.1f} %"),
         ("잔차 |0.01| 커버리지 ≥ 85 %", best01 >= 85.0, best01),
         ("보정 가이드 60회에 25 % 이상", m["sim_calibrated"]["curve"][1] >= 25.0, m["sim_calibrated"]["curve"][1]),
     ]
