@@ -250,3 +250,23 @@ python3 experiments/physical_ai/gate.py --json reports/physical-ai-day17/run.jso
 
 `risky`(이분법 100 % PASS·TTC 여유 0 %·저크 여유 3 %)가 이 실험의 요점이다. 이분법은
 "충돌 없음·제때 정지"만 보고 통과시켰고, 결합 오라클만 그것을 REFUTED로 막았다.
+
+## 11. 무선 FW QA #1~#5 — 레이어·순서·논스·저전력·로밍 아카이브
+
+```bash
+python3 experiments/wireless/wireless-layer-qa/gate.py             # 다섯 편 6종 게이트 매트릭스
+python3 experiments/wireless/wireless-layer-qa/gate.py --day 3     # 한 편만
+python3 -m pytest tests/unit/test_wireless_layer_qa.py -q          # 48 passed
+```
+
+`experiments/wireless/wireless-layer-qa/` 에 무선 FW QA #1~#5 원본 시뮬레이터를 모았다
+(모듈 이름과 출력 경로만 리포에 맞게 정리, 원본 수치·모델은 그대로). 게이트 기준은 각 편의
+6종 기준을 `gate.py` 에 모았고, 참조 변형(1편 baseline · 2편 B · 3~5편 D)만 6/6 이면 exit 0 이다.
+
+| 편 | 모듈 | 핵심 | 게이트 (참조 외 변형) |
+|---|---|---|---|
+| 1 | `day1_layer_faults.py` | 4계층(PHY·MAC·Driver·SDK) 장애 — 앱 지표 3종은 PHY·MAC 열화에서 모두 통과, 계층 카운터만 어느 층인지 말한다 | baseline 6/6 · phy 5 · mac 5 · driver 3 · sdk 4 |
+| 2 | `day2_disassoc_order.py` | Kr00k류 해제 순서 — 제로화 먼저면 0 키 프레임 9,347(67.5 %), 게이트→DMA→flush→제로화는 0 | A 2 · B 6 · C 2 · D 0 · E 3 |
+| 3 | `day3_rekey_pn.py` | 재키잉 PN·replay — PN 리셋은 nonce 재사용·재생 수용·조용한 블랙아웃 중 하나로 드러난다 | A 2 · B 4 · C 1 · D 6 |
+| 4 | `day4_power_save_gtk.py` | 저전력 복귀 GTK — 좀비 상태는 ping 100 %·ARP 1.7 %, 복구 방식은 1.2 s 재연결 vs 40 ms 재요청 | A 0 · B 4 · C 5 · D 6 |
+| 5 | `day5_handover_beacon.py` | 핸드오버·Beacon Loss — 판단 파라미터(A·B·C) 0~1/6, 절차 변경 사전 스캔+FT(D)만 6/6 (미도착 49 ms) | A 1 · B 0 · C 0 · D 6 |
