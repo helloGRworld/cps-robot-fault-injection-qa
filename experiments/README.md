@@ -270,3 +270,20 @@ python3 -m pytest tests/unit/test_wireless_layer_qa.py -q          # 48 passed
 | 3 | `day3_rekey_pn.py` | 재키잉 PN·replay — PN 리셋은 nonce 재사용·재생 수용·조용한 블랙아웃 중 하나로 드러난다 | A 2 · B 4 · C 1 · D 6 |
 | 4 | `day4_power_save_gtk.py` | 저전력 복귀 GTK — 좀비 상태는 ping 100 %·ARP 1.7 %, 복구 방식은 1.2 s 재연결 vs 40 ms 재요청 | A 0 · B 4 · C 5 · D 6 |
 | 5 | `day5_handover_beacon.py` | 핸드오버·Beacon Loss — 판단 파라미터(A·B·C) 0~1/6, 절차 변경 사전 스캔+FT(D)만 6/6 (미도착 49 ms) | A 1 · B 0 · C 0 · D 6 |
+
+## 12. 시스템 식별·도메인 랜덤화·능동 탐색 — Real-to-Sim 간극과 실패 경계
+
+```bash
+python3 experiments/physical_ai/sysid_active.py --json reports/physical-ai-day18/run.json   # 10 s
+python3 experiments/physical_ai/gate18.py --json reports/physical-ai-day18/run.json          # 21/21 GREEN
+python3 -m pytest tests/unit/test_sysid_active.py -q                                         # 19 passed
+```
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-20, Linux x86_64 · 4 vCPU · CPython 3.12.16) |
+|---|---|---|
+| SysID | 1축 서보(g·u − β·v − μ·tanh(v/0.05)) 6 s·50 Hz·σ 3 mm 위치 궤적으로 (g, β, μ) 식별 — 실기 (1.8, 0.9, 0.35) vs 시뮬레이터 (2.25, 0.60, 0.18), 30시드 | RMS 오차: 무자극 36.9 % · 정상상태 1점 5.94 %(cond 2.4천만) · 느린 사인 1.00 % · ±1 스텝 0.369 %(cond 2.9만) · PRBS 0.746 % · **A-최적 설계 0.068 %(cond 27.7)** · CI95 커버리지 86.7~100 % · EKF 온라인 60틱 20.6 % → 120틱 3.44 % → 180틱 1.54 % → 300틱 1.07 % |
+| 도메인 랜덤화 | SysID 사후분포로 DR 범위를 캘리브레이션해 CEM 제어기 학습 → 실기 운용 변화(마찰 0.65~1.35× · 페이로드 1.0~2.2× · 지연 0~4틱) 200 시나리오 | 실기 성공률: DR 없음 23.0 %(오버슈트 154) · 시뮬레이터 ±15 % 90.0 % · ±30 % 83.0 % · ±50 % 20.5 % · PRBS 보정 95.5 % · **A-최적 보정 95.5 %** (p90 정착 2.72 s vs ±15 % 2.92 s, 타임아웃 8~9) |
+| 능동 탐색 | 17편 경계 (f,p,l)·108칸 앵커, 같은 300회 예산 | 균등 1.9 % · LHS 0.0 % · 실패 씨앗 이분법(능동) 12.0 % · 보정 안 된 시뮬레이터 가이드 0.0 % · **SysID 보정 시뮬레이터 가이드 95.4 %** (30회 13.9 → 60회 26.9 → 120회 53.7 → 180회 78.7 %). 잔차 스윕: ±0.005 94~96 % · ±0.01 92.6~95.4 % · ±0.015 63.9~66.7 % · ±0.02 4.6~10.2 % |
+
+`sysid_active.py` 는 `bottlenecks.py`(17편)의 `real_margins`·`boundary_anchors`·`covered_anchors` 를 그대로 재사용한다 —
+17편 M3 가 1,200회에 79.6 % 를 덮은 경계를, 18편은 SysID 보정 시뮬레이터를 사전분포로 삼아 300회에 95.4 % 덮는다.
