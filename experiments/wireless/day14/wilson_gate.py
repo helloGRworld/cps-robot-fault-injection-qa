@@ -405,22 +405,30 @@ def evaluate(m: dict, policy: str = "wilson") -> dict:
 
 
 # ── sweeps ──────────────────────────────────────────────────────────────────
-def p_sweep(trials: int = 1200, seed: int = SEEDS[0]) -> list:
-    """True failure rate across the whole range: what each policy says about it."""
+def p_sweep(seeds=SEEDS, trials: int = TRIALS) -> list:
+    """True failure rate across the whole range: what each policy says about it.
+
+    Same seeds and trials as the scenario run, so p = 0.1/0.5/1/10/70/100 % rows equal
+    the S0/S1/S2/S3/S4/S5 numbers.
+    """
     ps = [0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 20.0, 35.0, 50.0,
           70.0, 85.0, 95.0, 100.0]
     out = []
     for pp in ps:
-        r = simulate(pp / 100.0, seed=seed, trials=trials)
-        t = trials
+        rs = [simulate(pp / 100.0, seed=s, trials=trials) for s in seeds]
+        t = trials * len(seeds)
+
+        def m(key: str) -> float:
+            return sum(r[key] for r in rs)
+
         out.append(dict(
             p_pct=pp,
-            legacy_green=_pct(r["legacy_green"], t), legacy_flaky=_pct(r["legacy_flaky"], t),
-            legacy_red=_pct(r["legacy_red"], t),
-            proven=_pct(r["proven"], t), flaky=_pct(r["refuted_flaky"], t),
-            red=_pct(r["refuted_red"], t), unproven=_pct(r["unproven"], t),
-            pending=_pct(r["refuted_pending"], t),
-            mean_runs=r["runs_sum"] / t, mean_min=r["runs_sum"] / t * RUN_S / 60.0,
+            legacy_green=_pct(m("legacy_green"), t), legacy_flaky=_pct(m("legacy_flaky"), t),
+            legacy_red=_pct(m("legacy_red"), t),
+            proven=_pct(m("proven"), t), flaky=_pct(m("refuted_flaky"), t),
+            red=_pct(m("refuted_red"), t), unproven=_pct(m("unproven"), t),
+            pending=_pct(m("refuted_pending"), t),
+            mean_runs=m("runs_sum") / t, mean_min=m("runs_sum") / t * RUN_S / 60.0,
         ))
     return out
 
