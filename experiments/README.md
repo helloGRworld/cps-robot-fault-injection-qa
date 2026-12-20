@@ -350,3 +350,31 @@ python3 -m pytest tests/unit/test_guard_aware_drift.py -q                       
 `MonitorConfig`·`simulate_episode` 와 `bottlenecks.py`(17편)의 안전 감시 상수를 그대로 재사용한다.
 게이트 `gate20.py` 는 감시 포함 DR 10 · 드리프트 8 · 감지 10 · 재보정 12 = **40/40 GREEN** 이고,
 잔차 플랜트·감지 실험은 모두 고정 시드의 결정론적 시뮬레이터다(실기 측정값 없음).
+
+## 16. 순차 검정·다중 열람 보정 — 윌슨 게이트 확장 (무선 FW QA #16)
+
+```bash
+python3 experiments/wireless/day16/sequential_gate.py --json reports/wireless-day16/run.json   # ~0.2 s
+python3 experiments/wireless/day16/gate.py --json reports/wireless-day16/gate.json \
+    --txt reports/wireless-day16/gate-run.txt                                                 # 6방법 × 8기준
+python3 -m pytest tests/unit/test_sequential_gate.py -q                                       # 11 passed
+```
+
+14편 윌슨 게이트는 고정 189런 단일 열람이었다(θ=2.0 % 0실패 증명 20.3분). CI는 배치마다 들여다보고
+결론이 났으면 거기서 멈추고 싶어 하는데, 같은 95 % 구간을 다시 볼 때마다 제1종 오류 α가 오른다.
+16편은 같은 배치 8개(`10·20·40·80·120·189·380·765` = 1.1~82.2분, 1런 6.4447초)에서 여섯 판정 규칙을
+**정확 이항 DP**(몬테카를로 없음)로 채점한다 — FIXED(고정 189 단일 열람) · NAIVE(무보정 열람) ·
+OBF/Pocock(Lan-DeMets alpha spending 정확 이항 경계) · SPRT(Wald, H0 0.5 % vs H1 2.0 %, α=β=1 %) ·
+ALWAYS(Beta-mixture e-value, E ≥ 1/α=40, Ville).
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-21, Linux x86_64 · 4 vCPU · CPython 3.12.16 · numpy 2.5.4) |
+|---|---|---|
+| 무보정 열람 | 같은 95 % 윌슨 CI를 배치마다(최대 매 런) 다시 볼 때 경계 p=2.0 % 오탐 | 1회 3.7 % → 배치 6회 11.8 % → 배치 8회 15.6 % → 매 런 27.0 % · 정상 p=0.5 % 차단도 매 런 4.4 % · 거짓 PROVEN 189런 창 2.2 % → 8배치 4.3 % |
+| OBF alpha spending | t=n/765 정보 비율 위 Lan-DeMets OBF 곡선, H0 이항 합성곱 정수 경계 `lo=[-1,…,-1,0,7]` · `hi=[10,12,16,15,14,14,17,24]` | 경계 오탐 **2.3 %**·거짓 증명 1.5 % · 정상 0.1/0.5 % PROVEN 100.0/95.9 % · 불량 5/10/70/100 % REFUTED 99.5/100/100/100 % · 평균 **380.3런·40.8분**(고정 765 대비 50.3 % 절감) |
+| Pocock alpha spending | 같은 곡선의 Pocock 판 `lo=[-1,…,-1,1,7]` · `hi=[4,4,5,7,8,10,16,25]` | 경계 오탐 **2.1 %**·거짓 증명 1.7 % · 정상 100.0/96.0 % · 불량 99.3/100/100/100 % · 평균 **312.7런·33.6분**(59.1 % 절감) |
+| Wald SPRT | H0 p=0.5 % vs H1 p=2.0 %, α=β=1 % (로그 경계 ±4.595, LLR 기울기 log 4) | 불량 5/10/70/100 % REFUTED 100/100/100/100 %(133.8/57.9/10.1/10.0런) · 정상 0.5 % PROVEN 81.4 % · 그러나 경계 p=2.0 %가 H1이라 **84.8 %를 REFUTED**(α 기준 위반) |
+| always-valid e-value | Beta(1/2,1/2)를 θ 양쪽으로 자른 mSPRT, E ≥ 40 (Ville) | 경계 오탐 0.2 %·거짓 증명 0.4 % · 매 런 189회 열람에도 경계 REFUTED **2.50 %**(Ville 상한에 딱) · 정상 0.5 % PROVEN 70.7 %·불량 5 % REFUTED 84.2 % — 느리다 |
+| 릴리스 게이트 | 6방법 × 8기준(α block ≤2.5 · α prove ≤2.5 · false block ≤1 · false pass ≤1 · decision ≥95 · undecided ≤5 · budget ≤120분 · savings ≥25 %) | **38/48칸 통과 · OBF·Pocock 8/8 GREEN** (참고: 고정 765 단일 열람 6/8 — 경계 오탐 3.8 %, 절감 0 %) · 189런 창 6배치에서는 OBF/Pocock 경계 오탐 1.5/2.2 %(무보정 11.8 %, 고정 3.7 %), 정상 0.5 % PROVEN 38.8 %(고정과 동일), 5 % 검출 61.1/63.5 %(고정 73.3 %) |
+
+`gate.py` 는 6방법 × 8기준을 채점해 OBF·Pocock 8/8 GREEN 이면 종료 코드 0, 아니면 1을 낸다.
+`sequential_gate.py` 는 14편 `wilson_gate.py` 의 `wilson`·윌슨 95 % 구간과 13편 벤치 런 6.4447초를 그대로 이어받는다.
