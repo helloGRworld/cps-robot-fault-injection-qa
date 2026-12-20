@@ -58,6 +58,7 @@ reports/quarantine/
 reports/verdict/
 reports/physical-ai-day17/
 reports/physical-ai-day18/
+reports/physical-ai-day19/
 
 # ── MuJoCo / 시뮬레이션 산출물 ──────────────────────────
 .mujoco/
