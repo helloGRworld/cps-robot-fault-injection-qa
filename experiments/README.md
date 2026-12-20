@@ -405,3 +405,33 @@ python3 -m pytest tests/unit/test_constrained_recal.py -q                       
 20편 기록값은 `reports/physical-ai-day20/run.json` 에서 읽는다(없으면 20편 스크립트를 먼저 돌린다).
 게이트 `gate21.py` 는 baseline 9 · delay_sysid 7 · constrained 15 · delay_comp 12 = **43/43 GREEN** 이고,
 모든 실측은 고정 시드의 결정론적 시뮬레이터다(실기 측정값 없음).
+
+## 18. 다중 지표 × 순차 검정 — Bonferroni·Holm·BH(FDR) × OBF/Pocock (무선 FW QA #17)
+
+```bash
+python3 experiments/wireless/day17/multi_sequential_gate.py --json reports/wireless-day17/run.json   # ~24 s
+python3 experiments/wireless/day17/gate.py --from-json reports/wireless-day17/run.json \
+    --json reports/wireless-day17/gate.json --txt reports/wireless-day17/gate-run.txt               # 5규칙 × 8기준
+python3 -m pytest tests/unit/test_multi_sequential_gate.py -q                                       # 10 passed (< 1 s)
+```
+
+16편은 지표 하나(런당 실패율)를 배치 8개로 나눠 보며 OBF·Pocock alpha spending 으로 α를 묶었다.
+실제 무선 FW 릴리스 게이트는 지표 M=6~12개(CRC 오류율·지터·드롭률·재전송률·전원 복귀 실패·로그 손실·HIL 유출·힙 누수·OTA 롤백·키 교환·상태 전이 이탈·응답 타임아웃)를 동시에 보고,
+그중 하나라도 θ=2.0 %를 넘으면 빌드를 막는다. 17편은 이 **다중 지표 × 순차 검정**에서 FWER 이 얼마나 터지는지 세고,
+**Bonferroni · Holm step-down · Benjamini-Hochberg(FDR)** 세 보정을 16편의 **OBF·Pocock alpha spending** 위에 얹어
+정확 이항 정수 경계로 비교한다. M 스윕 1·4·6·8·12 × 상관 ρ=0/0.5(공통 충격) × 6 시나리오(S0 정상 0.5 % · S1 경계 2.0 % ·
+S2 1개 5 % · S3 1개 10 % · S4 3개 5 % · S5 3개 10 %) × 규칙 8개(5주 + 보조 3 = 보정 3 × 소비 함수 2 격자),
+60,000회 고정 시드 몬테카를로(20261221부터).
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-21, Linux x86_64 · 4 vCPU · CPython 3.12.16 · numpy 2.5.4) |
+|---|---|---|
+| FWER 폭발 | 경계 빌드(S1, 전 지표 2.0 %, ρ=0) M=1→12 · SINGLE(단일 열람 765) vs 무보정(배치 8회) | SINGLE 2.3 → 8.7 → 12.7 → 16.7 → **23.8 %** · 무보정 7.6 → 27.1 → 37.9 → 47.1 → **61.5 %** (정확 DP 검산 1−(1−q)^M: q 2.259 % → 23.98 %, q 7.654 % → 61.54 %) · ρ=0.5: SINGLE 14.7 % · 무보정 40.0 % · 정상 빌드(S0 0.5 %) 차단 무보정 1.5 %(ρ=0)·1.1 %(ρ=0.5) |
+| 보정 3규칙 | BONF_OBF · HOLM_OBF · BH_POCOCK, M=1~12 × ρ=0/0.5 | 경계 FWER BONF·HOLM **1.3~2.4 %** · BH×Pocock **1.8~2.4 %** · 정상 0.0 % · 부분 불량(S2~S5) FWER·FDR 0.0 % · 1개 5 % 검출력 최소 96.6/96.6/95.4 % · 3개 5 % 복합 검출력 99.6~99.8 % · 6 시나리오 평균 런 절감(M=12, 최악 ρ) 27.8/27.8/44.8 % (ρ=0: 29.5/29.5/46.2 %) |
+| 경계 (M=12, 765런) | 레벨 L 의 소비 곡선 위 H0(p=θ) 정확 이항 정수 경계 hi(L) | 무보정 k≥24 · OBF α/12 **k≥28** `[10,12,16,20,21,20,22,28]` · OBF α k≥24(`[10,12,16,15,14,14,17,24]`) · Pocock α/12 **k≥29** `[4,5,7,8,10,13,18,29]` · Pocock α k≥25(`[4,4,5,7,8,10,16,25]`) · Bonferroni α/12 exact_cross 0.203 % → FWER 상한 2.41 % · Holm×OBF 는 이산 경계 때문에 Bonferroni×OBF 와 전 셀 동일 · p-값을 Pocock 예산과 직접 비교하면 3.31 % 초과 → 정수 경계(2.15 %) |
+| 3×2 격자 (M=12, ρ=0) | 보정 3 × 소비 함수 2: 경계 FWER / 1개 5 % 검출 / 3개 5 % 기각 / 절감 | BONF×OBF 2.4 / 96.9 / 64.0 / 29.5 · BONF×Pocock 2.4 / 95.6 / 50.8 / 46.1 · HOLM×Pocock 2.4 / 95.6 / 50.9 / 46.1 · BH×OBF 2.4 / 96.9 / 69.4 / 29.7 · BH×Pocock 2.4 / 95.6 / 55.2 / 46.2 |
+| 검출력 · 상관 스윕 | M=12 1개 불량 p_bad 3/4/5/10 % (ρ=0) · ρ=0→0.9 | 검출력 SINGLE 44.1/91.0/99.5/100 · 무보정 51.8/91.6/98.4/99.1 · BONF·HOLM 16.6/71.0/96.8/100 · BH×Pocock 13.6/65.6/95.5/100 · S1 FWER ρ 0→0.9: SINGLE 23.8→6.5 · 무보정 61.5→20.0 · BONF·HOLM 2.5→0.7 · BH×Pocock 2.5→1.5 · S4 기각률 BONF·HOLM 64.0→87.4 · BH×Pocock 55.2→86.5 |
+| 릴리스 게이트 | 5규칙 × 8기준(α edge ≤2.5 · α norm ≤1 · α partial ≤2.5 · FDR ≤2.5 · power 5 % ≥95 · power 3× ≥95 · budget ≤75분 · savings ≥25 %) | **40칸 중 35칸 통과 · BONF_OBF·HOLM_OBF·BH_POCOCK 8/8 GREEN**(보조 3규칙도 8/8) · SINGLE 5/8(경계 23.8 %·budget 82.2분·savings 0 %) · 무보정 6/8(경계 61.5 %·정상 차단 1.5 %) |
+
+`gate.py` 는 5규칙 × 8기준을 채점해 추천 3규칙(BONF_OBF·HOLM_OBF·BH_POCOCK)이 8/8 GREEN 이면 종료 코드 0, 아니면 1을 낸다.
+`multi_sequential_gate.py` 는 16편 `sequential_gate.py` 의 배치 8개·기준 θ·한쪽 α·벤치 런 6.4447초를 그대로 이어받고,
+경계·검산은 정확 이항 DP, 판정 확률은 고정 시드 몬테카를로 모형 계산이다(실기 측정값 없음).
