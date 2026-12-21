@@ -202,3 +202,27 @@ jobs:
           print(f"- 시간 문턱 {t['threshold_s']} s (웜 {t['warm_median_s']} + 콜드 {t['cold_penalty_s']} + 흔들림 {t['jitter_margin_s']})")
           print(f"- 증적 {a['kept_bytes']:,} B 보관 / 전체 {a['full_bytes_if_kept']:,} B ({a['shrink_pct']}% 절감)")
           PY
+
+  # ── C++17 안전 감시 미니 모듈 ─────────────────────────────────────────────
+  # Python 안전 코어(17편)의 규칙을 C++17 상태기계로 옮긴 cpp/safety_monitor 를 빌드하고
+  # GoogleTest 30건을 돌린다. GoogleTest 가 러너에 없으면 CMake FetchContent 가 v1.15.2 를
+  # 받아 빌드한다(cpp/safety_monitor/README.md 의 3줄과 같은 경로).
+  # 기계 시간만 쓰는 순수 코어라 러너 시계·네트워크 지터에 판정이 흔들리지 않는다.
+  cpp-safety-monitor:
+    name: cpp safety monitor (C++17 · GoogleTest 30)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure (C++17 · Release · GoogleTest via FetchContent)
+        run: >-
+          cmake -S cpp/safety_monitor -B cpp/safety_monitor/build
+          -DCMAKE_BUILD_TYPE=Release -DSAFETY_MONITOR_FETCH_GTEST=ON
+
+      - name: Build
+        run: cmake --build cpp/safety_monitor/build --parallel
+
+      - name: GoogleTest suite (30 tests · 2 suites)
+        run: cpp/safety_monitor/build/test_safety_monitor
+
