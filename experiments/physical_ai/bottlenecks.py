@@ -42,7 +42,7 @@ except ImportError:  # 워크스페이스 실험 폴더에서 단독 실행할 �
         for p in here.parents:
             if (p / "qa" / "gate_policy.json").exists():
                 return p
-        return Path("/workspace/projects/cps-robot-fault-injection-qa")
+        return here.parents[2]
 
     _REPO = _find_repo()
     if str(_REPO) not in sys.path:

@@ -47,8 +47,8 @@ import numpy as np
 
 try:  # 저장소 안에서 패키지로 불릴 때
     from experiments.physical_ai import nonlinear_closed_loop as N
-except ImportError:  # 워크스페이스에서 단독 실행할 때
-    _REPO = Path("/workspace/projects/cps-robot-fault-injection-qa")
+except ImportError:  # 저장소 밖에서 단독 실행할 때
+    _REPO = Path(__file__).resolve().parents[2]
     if str(_REPO) not in sys.path:
         sys.path.insert(0, str(_REPO))
     from experiments.physical_ai import nonlinear_closed_loop as N  # type: ignore  # noqa: E402

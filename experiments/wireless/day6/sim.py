@@ -27,8 +27,8 @@
   F  GE  · 지터·스파이크 · RTO 60 · 배치 2 · 재시도 4
 
 실행:
-    python3 work/tistory-wireless-day6/sim.py
-    python3 work/tistory-wireless-day6/sim.py --json reports/sim.json
+    python3 experiments/wireless/day6/sim.py
+    python3 experiments/wireless/day6/sim.py --json sim.json
 """
 
 from __future__ import annotations

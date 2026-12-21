@@ -25,22 +25,33 @@
   5) 브라운아웃 20초: 카운터 기록 시점(D vs E)에 따른 롤백 여부
 
 실행:
-    python3 work/tistory-wireless-day7/sim.py
-    python3 work/tistory-wireless-day7/sim.py --json reports/sim.json
+    python3 experiments/wireless/day7/sim.py
+    python3 experiments/wireless/day7/sim.py --json sim.json
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 
-OUT = Path("/workspace/work/tistory-wireless-day7")
-REP = OUT / "reports"
+
+def _default_out() -> Path:
+    """리포 안에서 돌면 <repo>/reports/wireless-day7, 작업 폴더에서 돌면 이 스크립트 옆 reports."""
+    here = Path(__file__).resolve()
+    for p in here.parents:
+        if (p / "experiments" / "wireless").is_dir():
+            return p / "reports" / "wireless-day7"
+    return here.parent / "reports"
+
+
+OUT = Path(os.environ.get("WIRELESS_DAY7_OUT", _default_out()))
+REP = OUT
 
 # ── 타이밍 (ms) ──────────────────────────────────────────────────────────────
 CHUNKS = 128
@@ -341,7 +352,7 @@ def main() -> None:
         "p_health_fail_good": P_HEALTH_FAIL_GOOD, "p_health_fail_bad": P_HEALTH_FAIL_BAD,
         "p_torn": P_TORN, "cut_prob": CUT_PROB, "updates": UPDATES, "sweep_n": SWEEP_N,
     }}
-    print("$ python3 work/tistory-wireless-day7/sim.py")
+    print("$ python3 experiments/wireless/day7/sim.py")
     print(f"이미지 {512} KiB · 청크 {CHUNKS}×3 ms · write {WRITE_MS:.0f} ms · "
           f"verify {VERIFY_MS:.0f} ms · 메타 비원자 {META_NONATOMIC_MS:.0f} / 원자 {META_ATOMIC_MS:.0f} ms")
     print()
@@ -400,7 +411,6 @@ def main() -> None:
     report["timeline"] = {k: one_device_timeline(k) for k in ("start", "end", "start_por")}
     print("saved" if args.json else "done", args.json or "")
     if args.json:
-        REP / args.json if False else None
         (OUT / args.json).parent.mkdir(parents=True, exist_ok=True)
         (OUT / args.json).write_text(json.dumps(report, ensure_ascii=False, indent=1))
 

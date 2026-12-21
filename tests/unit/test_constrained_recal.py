@@ -22,11 +22,10 @@ import pytest
 try:  # 저장소 안에서 패키지로 불릴 때
     from experiments.physical_ai import gate21 as g21
     from experiments.physical_ai import constrained_recal as C
-except ImportError:  # 워크스페이스 단독 실행 (아직 저장소에 옮기기 전)
-    sys.path.insert(0, "/workspace/projects/cps-robot-fault-injection-qa")
-    sys.path.insert(0, "/workspace/work/tistory-day21")
-    import gate21 as g21  # type: ignore
-    import constrained_recal as C  # type: ignore
+except ImportError:  # 저장소 루트가 sys.path 에 없을 때
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from experiments.physical_ai import gate21 as g21  # type: ignore
+    from experiments.physical_ai import constrained_recal as C  # type: ignore
 
 G, N = C.G, C.N
 
@@ -41,8 +40,7 @@ def mon0():
 
 
 def _run_json() -> dict:
-    for cand in (Path(__file__).resolve().parents[2] / "reports/physical-ai-day21/run.json",
-                 Path("/workspace/work/tistory-day21/reports/run.json")):
+    for cand in (Path(__file__).resolve().parents[2] / "reports/physical-ai-day21/run.json",):
         if cand.exists():
             return json.loads(cand.read_text(encoding="utf-8"))
     pytest.skip("run.json 없음 — constrained_recal.py --json 으로 먼저 돌린다")

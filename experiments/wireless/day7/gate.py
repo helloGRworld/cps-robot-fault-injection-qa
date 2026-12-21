@@ -7,20 +7,32 @@
   G6 변조·공격 7종 전부 거부   G7 다운그레이드 거부   G8 부팅 검증 ≤ 150 ms
 
 실행:
-    python3 work/tistory-wireless-day7/gate.py
-    (reports/sim.json, reports/secureboot.json 이 먼저 있어야 한다)
+    python3 experiments/wireless/day7/gate.py
+    (reports/wireless-day7/sim.json, secureboot.json 이 먼저 있어야 한다)
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
-OUT = Path("/workspace/work/tistory-wireless-day7")
 
-SIM = json.loads((OUT / "reports/sim.json").read_text())
-SEC = json.loads((OUT / "reports/secureboot.json").read_text())
+def _default_out() -> Path:
+    """리포 안에서 돌면 <repo>/reports/wireless-day7, 작업 폴더에서 돌면 이 스크립트 옆 reports."""
+    here = Path(__file__).resolve()
+    for p in here.parents:
+        if (p / "experiments" / "wireless").is_dir():
+            return p / "reports" / "wireless-day7"
+    return here.parent / "reports"
+
+
+OUT = Path(os.environ.get("WIRELESS_DAY7_OUT", _default_out()))
+REP = OUT
+
+SIM = json.loads((REP / "sim.json").read_text())
+SEC = json.loads((REP / "secureboot.json").read_text())
 
 V = {v["key"]: v for v in SIM["variants"]}
 BROW = {(b["key"], b["image"]): b for b in SIM["brownout"]}
@@ -69,7 +81,7 @@ def main() -> None:
     rows = {k: V[k] for k in PLAN_KEYS}
     rows["G"] = det_row()
 
-    print("$ python3 work/tistory-wireless-day7/gate.py")
+    print("$ python3 experiments/wireless/day7/gate.py")
     print("[가용성 게이트] 시뮬레이션 결과를 기준에 대조")
     header = "     " + "".join(f"{c[0] + ' ' + c[1]:>22s}" for c in AV_CRITERIA)
     print(header)
@@ -109,7 +121,7 @@ def main() -> None:
           f"G6 {'통과' if sec_results['P1']['G6'] else '실패'}, "
           f"G7 {'통과' if sec_results['P1']['G7'] else '실패'}")
 
-    (OUT / "reports/gate.json").write_text(json.dumps({
+    (REP / "gate.json").write_text(json.dumps({
         "availability": {k: results[k] for k in results},
         "security": sec_results,
         "av_pass": av_pass, "sec_pass": sec_pass,

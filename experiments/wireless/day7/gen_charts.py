@@ -1,12 +1,14 @@
-"""무선 FW QA #7편 캡처 — reports/sim.json · secureboot.json · gate.json 실측값만으로 그린다.
+"""무선 FW QA #7편 캡처 — sim.json · secureboot.json · gate.json 실측값만으로 그린다.
 
-    python3 work/tistory-wireless-day7/gen_charts.py
+    python3 experiments/wireless/day7/gen_charts.py
 """
 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -18,13 +20,45 @@ from matplotlib import font_manager  # noqa: E402
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Patch, Rectangle  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 
-OUT = Path("/workspace/work/tistory-wireless-day7")
-REP = OUT / "reports"
+def _repo_root() -> Path:
+    here = Path(__file__).resolve()
+    for p in here.parents:
+        if (p / "experiments" / "wireless").is_dir():
+            return p
+    return here.parents[2]
 
-CJK = "/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Regular.otf"
-font_manager.fontManager.addfont(CJK)
-plt.rcParams["font.family"] = "Noto Sans CJK KR"
-plt.rcParams["axes.unicode_minus"] = False
+
+def _default_out() -> Path:
+    """리포 안에서 돌면 <repo>/reports/wireless-day7, 작업 폴더에서 돌면 이 스크립트 옆 reports."""
+    here = Path(__file__).resolve()
+    for p in here.parents:
+        if (p / "experiments" / "wireless").is_dir():
+            return p / "reports" / "wireless-day7"
+    return here.parent / "reports"
+
+
+ROOT = _repo_root()
+OUT = Path(os.environ.get("WIRELESS_DAY7_OUT", _default_out()))
+REP = OUT
+
+
+def _apply_cjk_font() -> None:
+    """한글 폰트를 쓸 수 있는 호스트면 적용하고, 없으면 matplotlib 기본 폰트로 둔다."""
+    candidates = (
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJKkr-Regular.otf",
+        "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+    )
+    for c in candidates:
+        if Path(c).exists():
+            font_manager.fontManager.addfont(c)
+            plt.rcParams["font.family"] = font_manager.FontProperties(fname=c).get_name()
+            break
+    plt.rcParams["axes.unicode_minus"] = False
+
+
+_apply_cjk_font()
 
 INK = "#1f2430"
 BLUE = "#2f6db5"
@@ -257,10 +291,10 @@ def chart_timeline() -> None:
 def chart_terminal() -> None:
     def run(cmd: str) -> list[str]:
         return subprocess.run(["/bin/bash", "-lc", cmd], capture_output=True, text=True,
-                              cwd="/workspace").stdout.rstrip("\n").splitlines()
+                              cwd=str(ROOT)).stdout.rstrip("\n").splitlines()
 
-    out = run("python3 work/tistory-wireless-day7/sim.py")
-    out2 = run("python3 work/tistory-wireless-day7/gate.py")
+    out = run(f'{sys.executable} experiments/wireless/day7/sim.py')
+    out2 = run(f'{sys.executable} experiments/wireless/day7/gate.py')
     env = run("uname -srm && python3 -V && nproc")
     keep = []
     skip = False

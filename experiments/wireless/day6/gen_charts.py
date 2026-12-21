@@ -1,6 +1,6 @@
-"""무선 FW QA #6편 캡처 — reports/sim.json + reports/arrays.npz 의 실측값만으로 그린다.
+"""무선 FW QA #6편 캡처 — sim.json + arrays.npz 의 실측값만으로 그린다.
 
-    python3 work/tistory-wireless-day6/gen_charts.py
+    python3 experiments/wireless/day6/gen_charts.py
 """
 
 from __future__ import annotations
@@ -24,9 +24,17 @@ OUT = Path(os.environ.get("WIRELESS_DAY6_OUT",
                           Path(__file__).resolve().parents[2] / "reports" / "wireless-day6"))
 REP = OUT / "reports"
 
-CJK = "/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Regular.otf"
-font_manager.fontManager.addfont(CJK)
-plt.rcParams["font.family"] = "Noto Sans CJK KR"
+CJK_CANDIDATES = (
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJKkr-Regular.otf",
+    "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+)
+for _cjk in CJK_CANDIDATES:
+    if Path(_cjk).exists():
+        font_manager.fontManager.addfont(_cjk)
+        plt.rcParams["font.family"] = font_manager.FontProperties(fname=_cjk).get_name()
+        break
 plt.rcParams["axes.unicode_minus"] = False
 
 INK = "#1f2430"

@@ -15,8 +15,8 @@
   시간은 512 KiB 이미지에서 해시·서명 검증을 반복 측정한 값이다(플래시 읽기 제외).
 
 실행:
-    python3 work/tistory-wireless-day7/secureboot.py
-    python3 work/tistory-wireless-day7/secureboot.py --json reports/secureboot.json
+    python3 experiments/wireless/day7/secureboot.py
+    python3 experiments/wireless/day7/secureboot.py --json secureboot.json
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import statistics
 import struct
 import time
@@ -33,8 +34,18 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 
-OUT = Path("/workspace/work/tistory-wireless-day7")
-REP = OUT / "reports"
+
+def _default_out() -> Path:
+    """리포 안에서 돌면 <repo>/reports/wireless-day7, 작업 폴더에서 돌면 이 스크립트 옆 reports."""
+    here = Path(__file__).resolve()
+    for p in here.parents:
+        if (p / "experiments" / "wireless").is_dir():
+            return p / "reports" / "wireless-day7"
+    return here.parent / "reports"
+
+
+OUT = Path(os.environ.get("WIRELESS_DAY7_OUT", _default_out()))
+REP = OUT
 
 IMG_KIB = 512
 FUSE_SVN = 2
@@ -197,7 +208,7 @@ def main() -> None:
     names = {"P1": "해시만", "P2": "+서명", "P3": "+기기 바인딩", "P4": "+안티롤백"}
     attacks_ = attacks(good, good_sig, other, old, old_sig)
 
-    print("$ python3 work/tistory-wireless-day7/secureboot.py")
+    print("$ python3 experiments/wireless/day7/secureboot.py")
     print(f"이미지 {IMG_KIB} KiB · ECDSA P-256 / RSA-2048 · 퓨즈 SVN {FUSE_SVN} · 기기 {DEVICE}")
     print()
 

@@ -23,11 +23,10 @@ import pytest
 try:
     from experiments.physical_ai import gate20 as g20
     from experiments.physical_ai import guard_aware_drift as G
-except ImportError:  # 워크스페이스 단독 실행 (아직 저장소에 옮기기 전)
-    sys.path.insert(0, "/workspace/projects/cps-robot-fault-injection-qa")
-    sys.path.insert(0, "/workspace/work/tistory-day20")
-    import gate20 as g20  # type: ignore
-    import guard_aware_drift as G  # type: ignore
+except ImportError:  # 저장소 루트가 sys.path 에 없을 때
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from experiments.physical_ai import gate20 as g20  # type: ignore
+    from experiments.physical_ai import guard_aware_drift as G  # type: ignore
 
 from experiments.physical_ai import nonlinear_closed_loop as N
 
@@ -156,8 +155,7 @@ def _run_json() -> dict:
     import json
     from pathlib import Path
 
-    for cand in (Path(__file__).resolve().parents[2] / "reports/physical-ai-day20/run.json",
-                 Path("/workspace/work/tistory-day20/reports/run.json")):
+    for cand in (Path(__file__).resolve().parents[2] / "reports/physical-ai-day20/run.json",):
         if cand.exists():
             return json.loads(cand.read_text(encoding="utf-8"))
     pytest.skip("run.json 없음 — guard_aware_drift.py --json 으로 먼저 돌린다")

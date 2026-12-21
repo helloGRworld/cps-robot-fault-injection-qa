@@ -36,13 +36,15 @@ REP = Path(os.environ.get("WIRELESS_DAY10_REP", ROOT / "reports" / "wireless-day
 IMGS = Path(os.environ.get("WIRELESS_DAY10_IMGS", Path(__file__).resolve().parent))
 
 CJK_CANDIDATES = (
-    "/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Regular.ttf",
-    "/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Regular.otf",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJKkr-Regular.otf",
+    "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
 )
 for _cjk in CJK_CANDIDATES:
     if Path(_cjk).exists():
         font_manager.fontManager.addfont(_cjk)
-        plt.rcParams["font.family"] = "Noto Sans CJK KR"
+        plt.rcParams["font.family"] = font_manager.FontProperties(fname=_cjk).get_name()
         break
 plt.rcParams["axes.unicode_minus"] = False
 

@@ -70,5 +70,4 @@ only: proven 93.7 % (< 95), false block 2.0 % (the 20-run first rung's liberal l
   Carlo run, the six gate criteria and five sweeps.
 * `gate.py` — CLI over the same report: both policies or one, `--scn S2`, exit 1 when the
   chosen build is not full score, exit 0 when the reference S0 is 6/6.
-* `gen_charts.py` — six figures from the measured report only (copy lives in
-  `work/tistory-wireless-day14/` for the article build).
+* `gen_charts.py` — six figures from the measured report only.
