@@ -39,13 +39,14 @@ jobs:
           sudo apt-get install -y cppcheck
           cppcheck --version
 
-      - name: Install ruff · mypy · bandit
+      - name: Install ruff · mypy · bandit · pytest
         run: |
           python -m pip install --upgrade pip
-          python -m pip install ruff mypy bandit
+          python -m pip install ruff mypy bandit pytest
           ruff --version
           mypy --version
           bandit --version
+          python -m pytest --version
 
       - name: cppcheck — 결함 샘플 검출 확인 · 수정본 0건(--error-exitcode=1)
         run: |
