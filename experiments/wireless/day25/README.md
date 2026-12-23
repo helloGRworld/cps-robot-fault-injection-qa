@@ -56,8 +56,8 @@ Per look `i` (n = LOOKS[i], intervals `d_j`, `q_j = d_j/n`) and metric `m`:
 | max(rank, run) | 17.6 | 18.9 | 16.9 | 7.9 | 6.9 | 1.07 | 16.9 |
 
 - **G2/G1 discrimination is worse for the rank/run screens**: at q = 0.05 the lift is 1.60 for the
-  slope contrast vs 1.15 (rank) / 1.32 (run) / 1.07 (max); at q = 0.10 1.55 vs 1.03/1.16/1.03; at
-  q = 0.20 1.45 vs 1.07/1.02/1.11. The linear contrast is locally most powerful for the smooth
+  slope contrast vs 1.15 (rank) / 1.32 (run) / 1.07 (max); across q = 0.05/0.10/0.20 the rank lift
+  is 1.15/1.03/1.07, the run lift 1.32/1.16/1.02 and the max lift 1.07/1.03/1.11. The linear contrast is locally most powerful for the smooth
   AR(1) drift, and with 6–8 intervals the sign/run pattern throws away magnitude and order.
 - **What they do buy is burst specificity**: the slope contrast flags 73.1 % of G3 (burst) streams
   as drift, the rank/run screens only 16.3 / 24.9 % (≈ their i.i.d. level). Rank and run are
