@@ -1,5 +1,6 @@
 #include "safety_monitor.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -37,12 +38,9 @@ void validate(const MonitorConfig& cfg) {
 }
 
 bool all_finite(const std::vector<double>& v) noexcept {
-  for (double x : v) {
-    if (!is_finite(x)) {
-      return false;
-    }
-  }
-  return true;
+  // 정적 분석 QA #2: raw loop 대신 std::all_of (cppcheck useStlAlgorithm 1건 정리).
+  return std::all_of(v.begin(), v.end(),
+                     [](double x) noexcept { return is_finite(x); });
 }
 
 }  // namespace

@@ -329,12 +329,17 @@ def scan_mypy(target: Path, strict: bool = True) -> list[Finding]:
 
 
 def scan_mypy_repo() -> list[Finding]:
-    """레거시 파이썬 폴더에 대한 정보성 mypy(비엄격)."""
+    """레거시 파이썬 폴더에 대한 정보성 mypy(비엄격).
+
+    ``--no-site-packages`` 로 사이트 패키지(서드파티 스텁)를 보지 않는다. CI 러너에는
+    ruff·mypy·bandit·pytest 만 설치되어 로컬 환경과 결과가 달랐는데(514 vs 462건),
+    이 플래그를 끼면 양쪽 모두 462건으로 같아져 래칫 기준선이 흔들리지 않는다.
+    """
     cmd = resolve_tool("mypy")
     if cmd is None:
         raise RuntimeError("mypy not found")
     proc = _run([
-        *cmd, "--no-incremental", "--ignore-missing-imports",
+        *cmd, "--no-incremental", "--ignore-missing-imports", "--no-site-packages",
         "--explicit-package-bases", "--output=json", "--no-error-summary",
         *REPO_PY_TARGETS,
     ], cwd=ROOT)

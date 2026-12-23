@@ -1,0 +1,292 @@
+{
+  "cleanup": {
+    "cppcheck_useStlAlgorithm": {
+      "after": 0,
+      "before": 1,
+      "before_line": 40,
+      "file": "cpp/safety_monitor/src/safety_monitor.cpp",
+      "how": "raw loop(all_finite)를 std::all_of 로 정리 (<algorithm>)",
+      "rule": "useStlAlgorithm"
+    }
+  },
+  "environment": {
+    "machine": "x86_64",
+    "platform": "Linux-6.12.123-guest-1.2-x86_64-with-glibc2.41",
+    "python": "3.12.16",
+    "tools": {
+      "bandit": "bandit 1.9.4",
+      "cppcheck": "Cppcheck 2.22.0 from cppcheck-wheel 1.5.3",
+      "mypy": "mypy 2.5.0 (compiled: yes)",
+      "ruff": "ruff 0.17.8"
+    }
+  },
+  "generated_at": "2026-12-23T23:38:56+00:00",
+  "policy": {
+    "buckets": [
+      "critical_security",
+      "type_bug",
+      "style"
+    ],
+    "missing_tool_behavior": "error (exit 2)",
+    "test_idiom_rules": {
+      "bandit": [
+        "B101"
+      ],
+      "ruff": [
+        "S101"
+      ]
+    },
+    "test_path_rule": "path segment 'tests' -> test, else source"
+  },
+  "schema_version": 1,
+  "tools": {
+    "bandit": {
+      "buckets": {
+        "critical_security": 155,
+        "style": 0,
+        "type_bug": 0
+      },
+      "by_rule": {
+        "source:B101": 10,
+        "source:B105": 7,
+        "source:B110": 4,
+        "source:B311": 43,
+        "source:B314": 6,
+        "source:B324": 1,
+        "source:B404": 8,
+        "source:B405": 5,
+        "source:B603": 13,
+        "source:B607": 1,
+        "test:B108": 1,
+        "test:B311": 20,
+        "test:B314": 3,
+        "test:B404": 6,
+        "test:B405": 2,
+        "test:B603": 17,
+        "test:B607": 8
+      },
+      "excluded_total": 3689,
+      "gated_total": 155,
+      "raw_total": 3844,
+      "source_by_id": {
+        "B101": 10,
+        "B105": 7,
+        "B110": 4,
+        "B311": 43,
+        "B314": 6,
+        "B324": 1,
+        "B404": 8,
+        "B405": 5,
+        "B603": 13,
+        "B607": 1
+      },
+      "source_total": 98,
+      "test_all_total": 3746,
+      "test_by_id": {
+        "B108": 1,
+        "B311": 20,
+        "B314": 3,
+        "B404": 6,
+        "B405": 2,
+        "B603": 17,
+        "B607": 8
+      },
+      "test_idiom_by_id": {
+        "B101": 3689
+      },
+      "test_idiom_total": 3689,
+      "test_total": 57
+    },
+    "cppcheck": {
+      "buckets": {
+        "critical_security": 0,
+        "style": 0,
+        "type_bug": 0
+      },
+      "by_rule": {},
+      "excluded_total": 0,
+      "gated_total": 0,
+      "raw_total": 0,
+      "source_by_id": {},
+      "source_total": 0,
+      "test_all_total": 0,
+      "test_by_id": {},
+      "test_idiom_by_id": {},
+      "test_idiom_total": 0,
+      "test_total": 0
+    },
+    "mypy": {
+      "buckets": {
+        "critical_security": 0,
+        "style": 0,
+        "type_bug": 462
+      },
+      "by_rule": {
+        "source:arg-type": 85,
+        "source:assignment": 81,
+        "source:attr-defined": 52,
+        "source:call-arg": 2,
+        "source:call-overload": 4,
+        "source:dict-item": 3,
+        "source:index": 144,
+        "source:list-item": 3,
+        "source:misc": 9,
+        "source:name-defined": 14,
+        "source:operator": 25,
+        "source:return-value": 9,
+        "source:union-attr": 19,
+        "source:var-annotated": 12
+      },
+      "excluded_total": 0,
+      "gated_total": 462,
+      "raw_total": 462,
+      "source_by_id": {
+        "arg-type": 85,
+        "assignment": 81,
+        "attr-defined": 52,
+        "call-arg": 2,
+        "call-overload": 4,
+        "dict-item": 3,
+        "index": 144,
+        "list-item": 3,
+        "misc": 9,
+        "name-defined": 14,
+        "operator": 25,
+        "return-value": 9,
+        "union-attr": 19,
+        "var-annotated": 12
+      },
+      "source_total": 462,
+      "test_all_total": 0,
+      "test_by_id": {},
+      "test_idiom_by_id": {},
+      "test_idiom_total": 0,
+      "test_total": 0
+    },
+    "ruff": {
+      "buckets": {
+        "critical_security": 128,
+        "style": 5360,
+        "type_bug": 300
+      },
+      "by_rule": {
+        "source:B007": 58,
+        "source:B023": 9,
+        "source:B905": 90,
+        "source:E402": 10,
+        "source:E501": 3997,
+        "source:E741": 37,
+        "source:F401": 41,
+        "source:F541": 3,
+        "source:F841": 29,
+        "source:I001": 17,
+        "source:S101": 10,
+        "source:S110": 8,
+        "source:S311": 43,
+        "source:S314": 6,
+        "source:S324": 1,
+        "source:S603": 13,
+        "source:S607": 2,
+        "source:UP006": 165,
+        "source:UP012": 1,
+        "source:UP031": 2,
+        "source:UP032": 28,
+        "source:UP034": 2,
+        "source:UP035": 39,
+        "source:UP037": 20,
+        "source:UP042": 1,
+        "source:UP045": 71,
+        "test:B007": 8,
+        "test:B905": 38,
+        "test:E501": 873,
+        "test:E741": 4,
+        "test:F401": 15,
+        "test:F821": 1,
+        "test:F841": 8,
+        "test:I001": 20,
+        "test:S105": 3,
+        "test:S108": 1,
+        "test:S311": 20,
+        "test:S314": 3,
+        "test:S603": 10,
+        "test:S607": 8,
+        "test:UP006": 41,
+        "test:UP032": 7,
+        "test:UP035": 7,
+        "test:UP037": 3,
+        "test:UP045": 15
+      },
+      "excluded_total": 3689,
+      "gated_total": 5788,
+      "raw_total": 9477,
+      "source_by_id": {
+        "B007": 58,
+        "B023": 9,
+        "B905": 90,
+        "E402": 10,
+        "E501": 3997,
+        "E741": 37,
+        "F401": 41,
+        "F541": 3,
+        "F841": 29,
+        "I001": 17,
+        "S101": 10,
+        "S110": 8,
+        "S311": 43,
+        "S314": 6,
+        "S324": 1,
+        "S603": 13,
+        "S607": 2,
+        "UP006": 165,
+        "UP012": 1,
+        "UP031": 2,
+        "UP032": 28,
+        "UP034": 2,
+        "UP035": 39,
+        "UP037": 20,
+        "UP042": 1,
+        "UP045": 71
+      },
+      "source_total": 4703,
+      "test_all_total": 4774,
+      "test_by_id": {
+        "B007": 8,
+        "B905": 38,
+        "E501": 873,
+        "E741": 4,
+        "F401": 15,
+        "F821": 1,
+        "F841": 8,
+        "I001": 20,
+        "S105": 3,
+        "S108": 1,
+        "S311": 20,
+        "S314": 3,
+        "S603": 10,
+        "S607": 8,
+        "UP006": 41,
+        "UP032": 7,
+        "UP035": 7,
+        "UP037": 3,
+        "UP045": 15
+      },
+      "test_idiom_by_id": {
+        "S101": 3689
+      },
+      "test_idiom_total": 3689,
+      "test_total": 1085
+    }
+  },
+  "totals": {
+    "buckets": {
+      "critical_security": 283,
+      "style": 5360,
+      "type_bug": 762
+    },
+    "gated_total": 6405,
+    "raw_total": 13783,
+    "source_total": 5263,
+    "test_idiom_total": 7378,
+    "test_total": 1142
+  }
+}

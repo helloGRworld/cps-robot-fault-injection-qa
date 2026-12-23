@@ -927,3 +927,42 @@ strict 게이트 · repo 정보성 `|| true` · 단위 테스트 · 아티팩트
 좁히고 사유 주석을 의무화했으며 파일 전체 제외는 쓰지 않는다. 단위 테스트 23개
 (`tests/unit/test_static_analysis_gate.py`: 파서 4종 · 행렬 판정 · 샘플 계약 · 스텁 진입점 · 도구가
 있을 때만 도는 통합 1건).
+
+## 36. 레거시 기준선 래칫 게이트 — 테스트 assert 분리 · 우선순위 버킷 · cppcheck useStlAlgorithm 정리 (정적 분석 QA #2)
+
+```bash
+python3 experiments/static_analysis/baseline_ratchet.py \
+    --json reports/static-analysis/ratchet.json --md reports/static-analysis/ratchet.md   # ~16 s · PASS
+python3 experiments/static_analysis/baseline_ratchet.py --update-baseline               # 기준선 갱신
+python3 -m pytest tests/unit/test_static_analysis_gate.py tests/unit/test_baseline_ratchet.py -q   # 23 + 16
+```
+
+정적 분석 QA #1 은 신규 `experiments/static_analysis/` 에만 엄격 문(strict)을 걸고 레거시는 정보성
+요약으로 남겼다. #2 는 레거시에 **문턱**을 건다 — 기존 부채는 그대로 인정하되 **늘지 않을 때만**
+CI 를 통과시키는 baseline/ratchet 게이트다. 그 전에 레거시 숫자가 실제로 무엇인지 분해했다.
+
+- **테스트 코드 `assert` 오탐 분리(`test_idiom`)**: 레거시 raw 검출 13,783건 중 7,378건(53.5 %)이
+  `tests/` 아래의 `assert` — ruff `S101` 3,689건 · bandit `B101` 3,689건이다. 경로에 `tests`
+  세그먼트가 있으면 test scope 로 나누고 test scope 의 `S101`/`B101` 은 게이트 계산에서 뺀다.
+  source scope 의 assert(`experiments/physical_ai`·`fault_injector`·`sim` 등 10건)는 그대로 게이트
+  대상이다. 분리 후 게이트 대상은 **6,405건**(source 5,263 + test 비관용구 1,142)이다.
+  도구별: cppcheck raw 0(정리 전 1) · ruff raw 9,477 → gated 5,788(source 4,703 · test 1,085) ·
+  mypy 462 → 462 · bandit raw 3,844 → gated 155(source 98 · test 57).
+- **규칙 우선순위 버킷**: `critical_security`(bandit 전 규칙 · ruff `S*` · cppcheck 메모리/경계/NULL
+  규칙) 283건 · `type_bug`(mypy 전 코드 · ruff `F`/`B`/`E9`/`W6` · cppcheck warning/error/perf/portability)
+  762건 · `style`(ruff `E501` 4,870 포함) 5,360건.
+- **래칫 비교**: `baseline.json` 대비 규칙별(`scope:rule`)과 도구별 `gated_total` 을 비교해 하나라도
+  늘면 FAIL(종료 코드 1), 같으면 PASS, 줄면 PASS + `recommend_update`("--update-baseline 로 내릴 것").
+  한 규칙이 줄고 다른 규칙이 같은 수만큼 늘어 합계가 같아도 FAIL 이다. 새 규칙(기준선 0 → 1)도 FAIL.
+- **mypy 기준선 고정**: repo 요약 mypy 가 로컬 514건 vs CI 462건으로 달랐던 원인은 로컬에 설치된
+  서드파티 패키지 스텁이었다. `scan_mypy_repo()` 에 `--no-site-packages` 를 붙여 양쪽 462건으로
+  맞췄다(같은 규칙별 분포: index 144 · arg-type 85 · assignment 81 · attr-defined 52 · operator 25 ·
+  union-attr 19).
+- **cppcheck `useStlAlgorithm` 1건**: `cpp/safety_monitor/src/safety_monitor.cpp:40` 의
+  `all_finite()` raw loop 가 유일한 검출이었다. `<algorithm>` 의 `std::all_of` + `noexcept` 람다로
+  정리해 cppcheck 0건(1 → 0). CI `cpp safety monitor (C++17 · GoogleTest 30)` 초록불 유지.
+  래칫이 `PASS + 기준선 하향 권고`를 냈고 `--update-baseline` 으로 cppcheck gated 0 을 확정했다.
+- **CI 반영**: `.github/workflows/static-analysis.yml` 에 ratchet 단계 추가(`reports/static-analysis/ratchet.json`
+  · `ratchet.md` → Step Summary·아티팩트). 단위 테스트 16개(`tests/unit/test_baseline_ratchet.py`:
+  경로 정규화 · scope 분리 · 버킷 · 테스트 관용구 제외 · 증가 FAIL · 감소 PASS+권고 · 합계 동일
+  규칙 이동 FAIL · 신규/소멸 규칙 · JSON 왕복 · CLI). 전체 `pytest` 1,071 passed(1,055 + 16).

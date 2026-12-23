@@ -14,6 +14,8 @@
 | `python_samples/buggy_samples.py` | ruff·mypy·bandit 이 각각 잡는 Python 결함 패턴(미사용 import/변수, 맨 except, 가변 기본 인자, 하드코딩 비밀번호, pickle, eval, shell=True, `/tmp`, 타입 오류) |
 | `python_samples/fixed_samples.py` | 수정본 — 세 도구 모두 0건(정당한 `# nosec` + `# noqa` 억제 2건, 사유 주석 포함) |
 | `gate_static.py` | 도구 실행·출력 파싱(XML/JSON/JSONL)·기대 검출 행렬 판정·`reports/static-analysis/run.json` 저장 |
+| `baseline_ratchet.py` | 레거시 기준선 래칫 게이트 — scope(테스트/소스) 분리·테스트 `assert` 관용구 제외·우선순위 버킷 집계·`baseline.json` 대비 증가 시 FAIL |
+| `baseline.json` | 레거시 현재 기준선 — 분리 전(raw)과 분리 후(gated) 수치를 나란히 기록하고 `cleanup`(cppcheck 1건 정리) 이력 포함 |
 
 ## 도구별 역할과 검출 범주
 
@@ -57,16 +59,19 @@ cppcheck 출력의 `cwe` 필드로 CWE 참고 매핑을 함께 남긴다(예: `n
    사유가 코드에 남는 "의도된 예외"뿐이며, `gate_static.py` 가 사유 주석 유무까지 확인한다
    (`check_suppression_example`).
 
-## CI 게이트 설계 — 신규만 차단, 레거시는 정보성
+## CI 게이트 설계 — 신규는 차단 · 레거시는 정보성 + 래칫
 
 | 층 | 대상 | 판정 | CI 동작 |
 |---|---|---|---|
 | **strict** | `experiments/static_analysis/` 결함 샘플·수정본 + `gate_static.py` 자신 | 버그본 필수 ID 전부 검출 + 수정본 0건 + 자체 0건 | 하나라도 어긋나면 **종료 코드 1(빨간불)** |
 | **repo** | 기존 레거시 폴더(`experiments`·`sim`·`fault_injector`·`qa`·`tests`·`cpp`) | 정보성 요약만 | 실패해도 **비차단**(`--repo-only || true`), `run.json` 아티팩트·Step Summary 로 기록 |
+| **ratchet** | 기존 레거시(tests/ 는 test scope, 테스트 `assert` `S101`/`B101` 제외) | `baseline.json` 대비 규칙별·도구 합계 **증가 시 FAIL** | 증가하면 **종료 코드 1**, 동일·감소면 PASS(감소 시 기준선 하향 권고) |
 
 레거시 코드에 지금부터 엄격 문을 걸면 기존 1,000여 테스트와 무관하게 CI 가 영구히 빨간불이
-된다(실제로 로컬 측정에서 레거시 ruff 9,399건 · bandit 3,766건 · mypy 514건이 나왔다). 그래서
-신규 실험 폴더에만 차단 문을 걸고, 레거시는 추세를 보는 정보성 리포트로 분리했다.
+된다(실제로 로컬 측정에서 레거시 ruff 9,399건 · bandit 3,766건 · mypy 514건이 나왔다 —
+mypy 는 `--no-site-packages` 를 붙여 CI 와 같은 462건으로 맞췄다). 그래서 신규 실험 폴더에만
+엄격 문을 걸고, 레거시는 추세를 보는 정보성 리포트와 **늘지 않을 때만 통과하는 래칫 게이트**로
+분리했다.
 
 ## 실행 방법
 
@@ -82,8 +87,16 @@ python3 experiments/static_analysis/gate_static.py --repo-report \
 python3 experiments/static_analysis/gate_static.py --repo-only \
     --json reports/static-analysis/repo.json || true
 
-# 4) 단위 테스트 (외부 도구 없이 파서·판정·샘플 계약 검증, 도구가 있으면 통합 1건 추가)
-python3 -m pytest tests/unit/test_static_analysis_gate.py -q
+# 4) 레거시 기준선 래칫 게이트 (baseline.json 대비 증가 시 종료 코드 1)
+python3 experiments/static_analysis/baseline_ratchet.py \
+    --json reports/static-analysis/ratchet.json --md reports/static-analysis/ratchet.md
+
+# 5) 기준선 갱신 (감소를 확인한 뒤에만)
+python3 experiments/static_analysis/baseline_ratchet.py --update-baseline
+
+# 6) 단위 테스트 (외부 도구 없이 파서·판정·샘플 계약·래칫 비교 검증)
+python3 -m pytest tests/unit/test_static_analysis_gate.py \
+    tests/unit/test_baseline_ratchet.py -q
 ```
 
 도구 설치(로컬 확인용): `pip install ruff mypy bandit cppcheck`(cppcheck 휠 2.22.0 포함) 또는
@@ -108,21 +121,69 @@ Ubuntu CI 러너의 `sudo apt-get install -y cppcheck`. CI 워크플로는 `.git
 
 ### repo — 기존 저장소 정보성 요약(비차단)
 
-| 도구 | 검출 | 상위 규칙 | 파일 수 |
-|---|---|---|---|
-| cppcheck (`cpp/safety_monitor/src`, C++17) | 1건 | `useStlAlgorithm` 1 | 1 |
-| ruff (저장소 전체, 신규 샘플 제외) | 9,399건 | `E501` 4,870 · `S101` 3,621 · `UP006` 206 · `B905` 128 · `B007` 66 · `F401` 56 · `F841` 37 · `I001` 37 | 154 |
-| mypy (비엄격, `fault_injector`·`sim`·`experiments`) | 514건 | `index` 144 · `assignment` 103 · `arg-type` 91 · `attr-defined` 52 · `operator` 26 · `call-overload` 24 · `union-attr` 19 | 69 |
-| bandit (파이썬 폴더 전체) | 3,766건 | `B101` 3,621 · `B311` 63 · `B603` 30 · `B404` 14 · `B314` 9 · `B607` 9 · `B105` 7 · `B405` 7 | 80 |
+static-analysis.yml 은 repo 요약 뒤에 ratchet 게이트를 이어 돌린다. 아래 수치는 정적 분석 QA #2
+(`baseline_ratchet.py --update-baseline`, 2026-12-24)의 실측이다.
 
-레거시 검출의 대부분은 `E501`(줄 길이)과 `S101`/`B101`(테스트의 `assert`)로, 결함이라기보다
-스타일·테스트 관용구다. 이 숫자가 크다고 CI 를 세우지 않고, 신규 폴더의 엄격 문만 세운다.
+| 도구 | 검출(raw) | 상위 규칙 | 게이트 대상(gated) |
+|---|---|---|---|
+| cppcheck (`cpp/safety_monitor/src`, C++17) | 0건 | — (`useStlAlgorithm` 1건을 `std::all_of` 로 정리) | 0 |
+| ruff (저장소 전체, 신규 샘플 제외) | 9,477건 | `E501` 4,870 · `S101` 3,689 · `UP006` 206 · `B905` 128 · `B007` 66 · `F401` 56 | 5,788 |
+| mypy (비엄격, `--no-site-packages`) | 462건 | `index` 144 · `arg-type` 85 · `assignment` 81 · `attr-defined` 52 · `operator` 25 · `union-attr` 19 | 462 |
+| bandit (파이썬 폴더 전체) | 3,844건 | `B101` 3,689 · `B311` 63 · `B603` 30 · `B404` 14 · `B314` 9 · `B607` 9 · `B105` 7 · `B405` 7 | 155 |
+
+raw 합계 13,783건 중 7,378건(53.5 %)이 테스트 `assert`(`S101`/`B101`)다. `tests/` 아래 파일을
+test scope 로 나누고 test scope 의 `S101`/`B101` 을 결함이 아닌 테스트 관용구(`test_idiom`)로
+빼면 게이트 대상은 **6,405건**(source 5,263 + test 비관용구 1,142)으로 줄어든다.
+
+### ratchet — 테스트 `assert` 분리 전후와 기준선 게이트
+
+| 도구 | 분리 전(raw) | 테스트 assert(제외) | 게이트 대상(gated) | source | test(비관용구) | 버킷(치명·보안 / 타입·버그 / 스타일) |
+|---|---|---|---|---|---|---|
+| cppcheck | 0 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| ruff | 9,477 | 3,689 | 5,788 | 4,703 | 1,085 | 128 / 300 / 5,360 |
+| mypy | 462 | 0 | 462 | 462 | 0 | 0 / 462 / 0 |
+| bandit | 3,844 | 3,689 | 155 | 98 | 57 | 155 / 0 / 0 |
+| **합계** | **13,783** | **7,378** | **6,405** | **5,263** | **1,142** | **283 / 762 / 5,360** |
+
+- **scope 분리**: 경로에 `tests` 세그먼트가 있으면 test scope, 나머지(프로덕션·실험)는 source scope.
+  source scope 의 `assert`(`experiments/physical_ai`·`fault_injector`·`sim` 등 10건)는 테스트 관용구가
+  아니므로 그대로 게이트 대상(`source:S101`, critical_security 버킷)이다.
+- **버킷 분류**: `critical_security` = bandit 전 규칙 + ruff `S*` + cppcheck 메모리·경계·NULL 규칙,
+  `type_bug` = mypy 전 코드 + ruff `F`/`B`/`E9`/`W6` + cppcheck warning/error/performance/portability,
+  `style` = ruff `E501`·`UP*`·`I*` 등 나머지.
+- **기준선 파일**: `baseline.json` 에 도구별 `raw_total`·`test_idiom_total`·`gated_total`·`source_total`·
+  `test_total`·`by_rule`(scope:rule)·`buckets` 와 `totals` 를 남긴다. 도구 버전·정책(`policy`)·
+  정리 이력(`cleanup`)도 함께 들어간다.
+
+```bash
+python3 experiments/static_analysis/baseline_ratchet.py \
+    --baseline experiments/static_analysis/baseline.json \
+    --json reports/static-analysis/ratchet.json --md reports/static-analysis/ratchet.md
+# → PASS (증가 0 · 감소 0) · exit 0
+```
+
+- **래칫 비교**: 규칙별(`scope:rule`) 건수와 도구별 `gated_total` 을 기준선과 비교한다. 어느 하나라도
+  늘면 `FAIL`(리그레션 목록 · 종료 코드 1), 같으면 `PASS`, 줄면 `PASS` 와 함께
+  `recommend_update: true` 와 "`--update-baseline` 로 기준선을 내릴 것" 권고를 남긴다. 한 규칙이
+  줄고 다른 규칙이 같은 수만큼 늘어 합계가 같아도 규칙별 증가라 `FAIL` 이다. 새로 등장한 규칙은
+  기준선 0 에서 →1 이므로 리그레션으로 잡힌다.
+- **cppcheck `useStlAlgorithm` 1건 정리**: `cpp/safety_monitor/src/safety_monitor.cpp:40` 의
+  `all_finite()` raw loop(`for (double x : v) if (!is_finite(x)) return false;`)가 유일한 검출이었다.
+  `<algorithm>` 의 `std::all_of` + `noexcept` 람다로 바꿔 cppcheck 0건(분리 전 1 → 후 0)이 됐다.
+  같은 커밋에서 CI 의 `cpp safety monitor (C++17 · GoogleTest 30)` 이 초록불이다.
+- **래칫이 바로 일한 경우**: cppcheck 가 1 → 0 으로 줄어 래칫은 `PASS + 기준선 하향 권고`를 냈고,
+  `--update-baseline` 으로 `baseline.json` 의 cppcheck gated 0 을 확정했다. 단위 테스트 16개
+  (`tests/unit/test_baseline_ratchet.py`: 경로 정규화·scope 분리·버킷·테스트 관용구 제외·증가 FAIL·
+  감소 PASS + 권고·합계 동일 규칙 이동 FAIL·신규/소멸 규칙·JSON 왕복·CLI 진입점).
 
 ## 한계와 다음
 
 - 샘플은 학습용으로 단순화한 코드이며 실제 펌웨어의 커널/RTOS·동시성(데이터 레이스)·DMA
   정렬 같은 결함은 다루지 않는다.
 - 도구 버전이 바뀌면 규칙 ID·검출 수가 달라질 수 있다(`run.json` 의 `environment.tools` 에
-  버전을 함께 남긴다).
+  버전을 함께 남긴다). 래칫 비교는 규칙별 정확 일치라 ruff/mypy/bandit 버전을 올리는 커밋에서는
+  `--update-baseline` 으로 기준선을 함께 갱신해야 한다. mypy repo 요약은 `--no-site-packages` 로
+  설치 패키지 영향을 없애 로컬과 CI 수치를 같게 했다.
 - 다음 단계 후보: Python 쪽 `pytest` 기반 뮤테이션 실험과 결합해 "정적 검출 → 동적 검출"의
-  문턱을 비교하거나, cppcheck `--addon=misra` 를 참고 매핑용으로만 돌려 보는 실험.
+  문턱을 비교하거나, cppcheck `--addon=misra` 를 참고 매핑용으로만 돌려 보는 실험, 래칫의
+  버킷별 예산(예: `critical_security` 는 증가 금지, `style` 은 파일별 상한) 실험.
