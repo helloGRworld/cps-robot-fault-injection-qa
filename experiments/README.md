@@ -890,3 +890,40 @@ python3 -m pytest tests/unit/test_drift_cov_rank.py -q                          
 ```
 
 24편은 기울기 대비를 기저율 K 에 조건부로 표준화한 스크린을 만들었지만 ① q=0.05 에서 G2 드리프트 커버리지가 48 % 로 떨어져 α drift 4.17 %(구 스크린 EB_X_DS 2.5 %·5/8), ② EB-X 경계가 드리프트에서 1/12 얇아지는 몫이 남았다. 25편은 두 숙제를 직접 잰다. ① **드리프트 공분산 보완** — 구간 Pearson 잔차의 lag-1 자기공분산을 AR(1) 로 적분한 K_acf 는 모든 시나리오·열람에서 0 이었다(G2 look 7 e_mean +0.054 · c_mean −0.053: 잔차 수준 공분산은 스트림 합계 K 를 먹는 p̂ 가 흡수해 음수로 남는다). 작동한 보완은 **스트림 풀링 하한 ρ̃_j ← max(ρ̃_j, ρ20)**(EB_X_PF) — EB-X 가 제외한 11/12 대신 12지표 전체 EB 증거를 하한으로 되돌린다. 약한 고리 진단: G2 look 7 차단 6.72 % 의 뚫은 지표 ρ̃ 0.0004 vs 스트림 최대 ρ̃ 0.0044. 풀링 하한은 G2 look 7 차단 6.72→2.5 %·G3 3.44→1.2 % 로 잡지만 B1 검출 90.5→82.5 %(EB_OBF 83.1) — EB-X 의 단일 지표 이득을 되돌려 준다. ② **조건부 순위(Spearman)·런(부호열 런 수) 스크린** — (열람, K) 다항 표 4,000회(seed 20261225, K≤90)로 mid-p 표준화. G2/G1 판별력은 기울기 대비가 더 낫다(q=0.05 sticky 2..6: G2/G1 승수 기울기 1.60 vs 순위 1.15·런 1.32·max 1.07) — 선형 대비가 AR(1) 드리프트의 국소 최강 검정이고, 순위·런은 버스트 특이도가 높다(G3 의심률 73.1 %→16.3/24.9 %). 게이트는 **30/64칸 · 0/8 GREEN**(24편 29/64) — EB_X_PF 4/8(α drift 2.9), EB_X_DC_RR 3/8(α drift 5.7), 참고 EB_X_PF_CK 5/8(α drift 2.2·B1 79.1), 스탠딩 최선 EB_X_DS 5/8 유지. 단위 테스트 15개.
+
+## 35. 정적 분석 CI 게이트 — cppcheck 임베디드 결함 샘플 · ruff·mypy·bandit (정적 분석 QA #1)
+
+```bash
+python3 experiments/static_analysis/gate_static.py --repo-report \
+    --json reports/static-analysis/run.json --md reports/static-analysis/summary.md   # ~24 s (도구 4종)
+python3 -m pytest tests/unit/test_static_analysis_gate.py -q                          # 23 passed (도구 없으면 22 + 1 skip)
+```
+
+동적 테스트(SIL·HIL·E2E) 앞에 **정적 분석**을 CI 문으로 붙인 첫 실험이다. 범용 임베디드·전장
+패턴 7범주를 단순화한 `c_samples/buggy_samples.c`(NULL 역참조 · 배열 경계 · 미초기화 변수 · 버퍼
+경계 · 음수 시프트 · 메모리 누수 · 0 나눗셈)와 Python 결함 샘플(`python_samples/buggy_samples.py`)
+을 두고, 도구가 버그본의 필수 규칙 ID 를 전부 검출하고 수정본(`fixed_samples`)은 0건인지
+`gate_static.py` 가 판정한다. 공개 저장소 CI 러너에서는 상용 도구(Coverity·QAC·Polyspace)를
+라이선스 때문에 실행할 수 없으므로 무료 도구만으로 매번 같은 기준의 문을 세웠다. cppcheck 의
+`cwe` 필드로 결함 범주를 CWE 번호로 참고 매핑한 수준이며 MISRA 인증·적합성 판정이 아니다.
+
+로컬 실측(Linux x86_64 · CPython 3.12.16 · cppcheck 2.22.0 · ruff 0.17.8 · mypy 2.5.0 · bandit
+1.9.4, strict 실행 3.1 s): **cppcheck** 버그본 9건/7규칙(`arrayIndexOutOfBounds` 2 · `nullPointer` 2
+· `bufferAccessOutOfBounds` 1 · `uninitvar` 1 · `shiftNegative` 1 · `memleak` 1 · `zerodivcond` 1)
+→ 수정본 0건(억제 `cppcheck-suppress unreadVariable` + 사유 주석 1건) · **ruff** 11건
+(`F401` 2, `B006`·`E722`·`F841`·`S105`·`S108`·`S301`·`S307`·`S311`·`S602` 각 1) → 0건 · **mypy
+--strict** 9건(`no-any-return` 3 · `type-arg` 3 · `index` 1 · `return-value` 1 · `operator` 1)
+→ 0건 · **bandit** 8건(`B403`·`B404`·`B301`·`B307`·`B311`·`B105`·`B108`·`B602` 각 1) → 0건(정당한
+`# nosec` + `# noqa` 2건에 사유 주석) · 게이트 스크립트 자신도 ruff·mypy --strict·bandit 0/0/0건
+→ **strict PASS**. 기존 저장소 정보성 요약(비차단): cppcheck(`cpp/safety_monitor/src`) 1건
+(`useStlAlgorithm`) · ruff 9,399건(154파일; `E501` 4,870 · `S101` 3,621 · `UP006` 206 · `B905` 128
+· `B007` 66 · `F401` 56 · `F841` 37 · `I001` 37) · mypy 비엄격 514건(69파일; `index` 144 ·
+`assignment` 103 · `arg-type` 91 · `attr-defined` 52 · `operator` 26 · `call-overload` 24 ·
+`union-attr` 19) · bandit 3,766건(80파일; `B101` 3,621 · `B311` 63 · `B603` 30 · `B404` 14 · `B314` 9
+· `B607` 9 · `B105` 7 · `B405` 7). 레거시까지 차단하면 CI 가 영구히 빨간불이 되므로 **신규
+`experiments/static_analysis/` + 게이트 스크립트만 엄격 차단**, 레거시는 정보성 리포트로 분리
+했다. CI 워크플로는 `.github/workflows/static-analysis.yml`(apt cppcheck + pip ruff·mypy·bandit,
+strict 게이트 · repo 정보성 `|| true` · 단위 테스트 · 아티팩트 업로드). 억제는 규칙 ID 단위로
+좁히고 사유 주석을 의무화했으며 파일 전체 제외는 쓰지 않는다. 단위 테스트 23개
+(`tests/unit/test_static_analysis_gate.py`: 파서 4종 · 행렬 판정 · 샘플 계약 · 스텁 진입점 · 도구가
+있을 때만 도는 통합 1건).
