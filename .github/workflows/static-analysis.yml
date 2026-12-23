@@ -4,6 +4,8 @@ name: Static analysis
 #   ① strict : experiments/static_analysis/ 결함 샘플·수정본·게이트 스크립트 자신에 대한 엄격 문.
 #              버그본 필수 규칙 ID 전부 검출 + 수정본 0건이어야 통과(하나라도 어긋나면 빨간불).
 #   ② repo   : 기존 레거시 폴더에 대한 정보성 요약 — 실패해도 `|| true` 로 비차단.
+#   ③ ratchet: 레거시 기준선(experiments/static_analysis/baseline.json) 대비 규칙별·합계 검출이
+#              늘면 실패. 테스트 assert(ruff S101·bandit B101)는 test_idiom 으로 분리해 제외한다.
 # 산출물은 reports/static-analysis/ 에 남기고 아티팩트로 올린다.
 
 on:
@@ -80,13 +82,19 @@ jobs:
             --json reports/static-analysis/repo.json \
             --md reports/static-analysis/repo-summary.md || true
 
-      - name: Unit tests (gate parsers, matrix, sample contract)
-        run: python -m pytest tests/unit/test_static_analysis_gate.py -q
+      - name: Ratchet gate — legacy baseline compare (baseline.json)
+        run: |
+          python experiments/static_analysis/baseline_ratchet.py \
+            --json reports/static-analysis/ratchet.json \
+            --md reports/static-analysis/ratchet.md
+
+      - name: Unit tests (gate parsers, matrix, sample contract, ratchet compare)
+        run: python -m pytest tests/unit/test_static_analysis_gate.py tests/unit/test_baseline_ratchet.py -q
 
       - name: Publish step summary
         if: always()
         run: |
-          for f in reports/static-analysis/summary.md reports/static-analysis/repo-summary.md; do
+          for f in reports/static-analysis/summary.md reports/static-analysis/repo-summary.md reports/static-analysis/ratchet.md; do
             if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
           done
 
