@@ -1,0 +1,99 @@
+name: Static analysis
+
+# 정적 분석 CI 게이트 — C(cppcheck) + Python(ruff·mypy·bandit).
+#   ① strict : experiments/static_analysis/ 결함 샘플·수정본·게이트 스크립트 자신에 대한 엄격 문.
+#              버그본 필수 규칙 ID 전부 검출 + 수정본 0건이어야 통과(하나라도 어긋나면 빨간불).
+#   ② repo   : 기존 레거시 폴더에 대한 정보성 요약 — 실패해도 `|| true` 로 비차단.
+# 산출물은 reports/static-analysis/ 에 남기고 아티팩트로 올린다.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: static-analysis-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-analysis:
+    name: cppcheck · ruff · mypy · bandit gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install cppcheck (apt)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck
+          cppcheck --version
+
+      - name: Install ruff · mypy · bandit
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ruff mypy bandit
+          ruff --version
+          mypy --version
+          bandit --version
+
+      - name: cppcheck — 결함 샘플 검출 확인 · 수정본 0건(--error-exitcode=1)
+        run: |
+          mkdir -p reports/static-analysis
+          cppcheck --enable=warning,style,performance,portability --inline-suppr \
+            --suppress=missingIncludeSystem \
+            --template='{file}:{line}:{severity}:{id}:{message}:{cwe}' \
+            experiments/static_analysis/c_samples/buggy_samples.c \
+            2>&1 | tee reports/static-analysis/cppcheck-buggy.log
+          for id in nullPointer arrayIndexOutOfBounds bufferAccessOutOfBounds \
+                    uninitvar shiftNegative memleak zerodivcond; do
+            grep -q ":$id:" reports/static-analysis/cppcheck-buggy.log \
+              || { echo "cppcheck did not detect: $id"; exit 1; }
+          done
+          cppcheck --enable=warning,style,performance,portability --inline-suppr \
+            --suppress=missingIncludeSystem --error-exitcode=1 \
+            --template='{file}:{line}:{severity}:{id}:{message}:{cwe}' \
+            experiments/static_analysis/c_samples/fixed_samples.c \
+            2>&1 | tee reports/static-analysis/cppcheck-fixed.log
+
+      - name: Strict gate — cppcheck · ruff · mypy · bandit
+        run: |
+          python experiments/static_analysis/gate_static.py \
+            --json reports/static-analysis/run.json \
+            --md reports/static-analysis/summary.md
+
+      - name: Whole-repo informational summary (non-blocking)
+        if: always()
+        run: |
+          python experiments/static_analysis/gate_static.py --repo-only \
+            --json reports/static-analysis/repo.json \
+            --md reports/static-analysis/repo-summary.md || true
+
+      - name: Unit tests (gate parsers, matrix, sample contract)
+        run: python -m pytest tests/unit/test_static_analysis_gate.py -q
+
+      - name: Publish step summary
+        if: always()
+        run: |
+          for f in reports/static-analysis/summary.md reports/static-analysis/repo-summary.md; do
+            if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+          done
+
+      - name: Upload static-analysis evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: static-analysis-evidence
+          path: reports/static-analysis/
+          if-no-files-found: warn
+          retention-days: 14
