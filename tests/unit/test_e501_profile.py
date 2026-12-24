@@ -280,19 +280,21 @@ def test_repo_e501_profile_contract() -> None:
     report = E.build_report(
         findings, kinds=kinds, generated_on="t", wide_only=wide_only
     )
-    assert report["total"] == 4600
+    assert report["total"] == 4130
     assert report["files"] == 153
     assert report["folders"] == 10
-    assert report["by_tier"] == {"wrap": 2729, "text": 1823, "leave": 48}
-    assert report["length"]["wide_only"] == 1360
-    assert report["by_folder"][0]["folder"] == "experiments/physical_ai"
-    assert report["by_folder"][0]["count"] == 1741
-    assert report["by_folder"][1]["folder"] == "experiments/wireless"
-    assert report["by_folder"][1]["count"] == 1392
+    assert report["by_tier"] == {"wrap": 2244, "text": 1838, "leave": 48}
+    assert report["length"]["wide_only"] == 1345
+    # QA #12 — physical_ai 1,741→1,271 로 wireless(1,392)에 1위를 내줬다
+    assert report["by_folder"][0]["folder"] == "experiments/wireless"
+    assert report["by_folder"][0]["count"] == 1392
+    assert report["by_folder"][1]["folder"] == "experiments/physical_ai"
+    assert report["by_folder"][1]["count"] == 1271
     assert report["roadmap"][0]["folder"] == "experiments/physical_ai"
-    assert sum(row["count"] for row in report["by_folder"]) == 4600
+    assert sum(row["count"] for row in report["by_folder"]) == 4130
     # 정적 분석 QA #10 — docker/e2e 30→6 · sim 70→21 · reports 81→43
     # 정적 분석 QA #11 — keywords 104→90 · e2e 110→44 · fault_injector 194→125
+    # 정적 분석 QA #12 — physical_ai 1,741→1,271
     by_folder = {row["folder"]: row["count"] for row in report["by_folder"]}
     assert by_folder["docker/e2e"] == 6
     assert by_folder["sim"] == 21
@@ -300,3 +302,4 @@ def test_repo_e501_profile_contract() -> None:
     assert by_folder["tests/keywords"] == 90
     assert by_folder["tests/e2e"] == 44
     assert by_folder["fault_injector"] == 125
+    assert by_folder["experiments/physical_ai"] == 1271
