@@ -66,31 +66,38 @@ import numpy as np
 # 0. 과제·동역학·관측 상수
 # ═══════════════════════════════════════════════════════════════════════════
 
-DT = 0.01                  # s — 10 ms 제어 주기
-TICKS = 190                # 1.9 s 에피소드
-CARRY_START = 20           # 0.20 s 파지 완료
-CARRY_END = 160            # 1.60 s 방출
-X_START, X_END, X_AMP = 20, 105, 0.30    # x: 20→105틱에 0.30 m
-Y_START, Y_END, Y_AMP = 95, 150, 0.15    # y: 95→150틱에 0.15 m
+DT = 0.01  # s — 10 ms 제어 주기
+TICKS = 190  # 1.9 s 에피소드
+CARRY_START = 20  # 0.20 s 파지 완료
+CARRY_END = 160  # 1.60 s 방출
+X_START, X_END, X_AMP = 20, 105, 0.30  # x: 20→105틱에 0.30 m
+Y_START, Y_END, Y_AMP = 95, 150, 0.15  # y: 95→150틱에 0.15 m
 
-KP = 120.0                 # 1/s² — PD 위치 이득
-KD = 20.0                  # 1/s  — PD 속도 이득 (기준 궤적 피드포워드 포함)
-A_MAX = 6.0                # m/s² — 명령 가속도 상한
+KP = 120.0  # 1/s² — PD 위치 이득
+KD = 20.0  # 1/s  — PD 속도 이득 (기준 궤적 피드포워드 포함)
+A_MAX = 6.0  # m/s² — 명령 가속도 상한
 
-C_D_NOM = 0.8              # 1/s — 명목 점성 마찰
-M_NOM = 1.0                # kg
-A_GRIP_NOM = 8.0           # m/s² — 명목 파지 가속도 한계 (명령 상한 6.0·마찰 항보다 커서 명목에서는 절대 안 미끄러진다)
+C_D_NOM = 0.8  # 1/s — 명목 점성 마찰
+M_NOM = 1.0  # kg
+A_GRIP_NOM = 8.0  # m/s² — 명목 파지 가속도 한계 (명령 상한 6.0·마찰 항보다 커서 명목에서는 절대 안 미끄러진다)
 
-SIG_P = 0.0005             # m — 위치 관측 잡음
-SIG_V = 0.005              # m/s — 속도 관측 잡음
-P_GLITCH = 0.004           # /틱 — 접촉 플래그 관측 글리치 확률 (3틱 다수결 디바운스)
-CONTACT_VAR_FLOOR = 0.02 ** 2   # 접촉 성분 분산 하한 (수치 안정 — z ≈ 50/틱 불일치)
+SIG_P = 0.0005  # m — 위치 관측 잡음
+SIG_V = 0.005  # m/s — 속도 관측 잡음
+P_GLITCH = 0.004  # /틱 — 접촉 플래그 관측 글리치 확률 (3틱 다수결 디바운스)
+CONTACT_VAR_FLOOR = 0.02**2  # 접촉 성분 분산 하한 (수치 안정 — z ≈ 50/틱 불일치)
 
-T_ON = 60                  # 고장 주입 틱 (가속 피크)
-OCC_LEN = 40               # 가림 지속 틱
+T_ON = 60  # 고장 주입 틱 (가속 피크)
+OCC_LEN = 40  # 가림 지속 틱
 
 # 고장 시나리오: (설명, 파라미터)
-SCENARIO_IDS = ("F0_nominal", "F1_friction", "F2_load", "F3_occlusion", "F4_slip", "F5_wear")
+SCENARIO_IDS = (
+    "F0_nominal",
+    "F1_friction",
+    "F2_load",
+    "F3_occlusion",
+    "F4_slip",
+    "F5_wear",
+)
 FAULTS: dict[str, dict[str, float]] = {
     "F0_nominal": {},
     "F1_friction": {"c_d_to": 2.4},
@@ -100,16 +107,16 @@ FAULTS: dict[str, dict[str, float]] = {
     "F5_wear": {"c_d_to": 2.4, "ramp_ticks": 70.0},
 }
 
-HORIZONS = (1, 2, 4, 8)                 # 예측 지평(틱)
+HORIZONS = (1, 2, 4, 8)  # 예측 지평(틱)
 DETECTORS = ("CHI2", "EWMA", "CUSUM", "DIAG")
 EWMA_LAMBDA = 0.2
-CUSUM_K_SIGMA = 0.5                     # k = μ_d² + 0.5·σ_d²
-FPR_BUDGET = 0.01                       # 에피소드당 오탐률 예산
+CUSUM_K_SIGMA = 0.5  # k = μ_d² + 0.5·σ_d²
+FPR_BUDGET = 0.01  # 에피소드당 오탐률 예산
 FPR_SWEEP = (0.005, 0.01, 0.02, 0.05, 0.10)
 
-N_CAL = 8000                            # 명목 캘리브레이션 에피소드 (임계값)
-N_TEST = 2000                           # 명목 시험 에피소드 (오탐 검증)
-N_FAULT = 500                           # 고장 시나리오당 에피소드
+N_CAL = 8000  # 명목 캘리브레이션 에피소드 (임계값)
+N_TEST = 2000  # 명목 시험 에피소드 (오탐 검증)
+N_FAULT = 500  # 고장 시나리오당 에피소드
 
 SEED_CAL = 232001
 SEED_TEST = 232002
@@ -124,6 +131,7 @@ D2_TAIL_Q = 20.515
 # ═══════════════════════════════════════════════════════════════════════════
 # 1. 기준 궤적 · 명목 예측기 · 실제 플랜트
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def reference_path() -> np.ndarray:
     """(TICKS, 2) 기준 위치 — 코사인 이징의 L 자 경로."""
@@ -151,7 +159,9 @@ def command(p: np.ndarray, v: np.ndarray, tick: int) -> np.ndarray:
     return np.clip(u, -A_MAX, A_MAX)
 
 
-def obs_noise(rng: np.random.Generator, n: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def obs_noise(
+    rng: np.random.Generator, n: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """에피소드×틱 관측 잡음 — (위치, 속도, 접촉 글리치)."""
     np_noise = rng.normal(0.0, SIG_P, size=(n, TICKS, 2))
     nv_noise = rng.normal(0.0, SIG_V, size=(n, TICKS, 2))
@@ -217,7 +227,7 @@ def simulate_actual(
         # 명령 → 실제 가속도 (파지 중 한계 초과면 미끄러짐)
         u = command(op, ov, t)
         a_des = u / m_rel - c_d * v
-        norm = np.sqrt((a_des ** 2).sum(axis=1))
+        norm = np.sqrt((a_des**2).sum(axis=1))
         if in_carry(t):
             slip = norm > a_grip_t
             cap = a_grip_t / np.maximum(norm, 1e-12)
@@ -244,10 +254,20 @@ def simulate_actual(
         p = p + DT * v + 0.5 * DT * DT * a
         v = v + DT * a
 
-    out: dict[str, Any] = {"p_obs": p_obs, "v_obs": v_obs, "c_obs": c_obs,
-                           "slip_ticks": slip_ticks, "slip_first": slip_first}
+    out: dict[str, Any] = {
+        "p_obs": p_obs,
+        "v_obs": v_obs,
+        "c_obs": c_obs,
+        "slip_ticks": slip_ticks,
+        "slip_first": slip_first,
+    }
     if collect_trace:
-        out["trace_p"], out["trace_v"], out["trace_a"], out["trace_c"] = trace_p, trace_v, trace_a, trace_c
+        out["trace_p"], out["trace_v"], out["trace_a"], out["trace_c"] = (
+            trace_p,
+            trace_v,
+            trace_a,
+            trace_c,
+        )
     return out
 
 
@@ -272,8 +292,11 @@ def rollout_residuals(ep: dict[str, Any], horizon: int) -> np.ndarray:
     # 접촉 성분만 지속 불일치 마스크 — 3틱 연속 같은 부호의 불일치만 남긴다(단발·2틱 글리치 무시)
     raw_c = out[:, :, 4].copy()
     kept = np.zeros_like(raw_c, dtype=bool)
-    kept[:, 2:] = ((raw_c[:, 2:] != 0.0) & (raw_c[:, 2:] == raw_c[:, 1:-1])
-                   & (raw_c[:, 1:-1] == raw_c[:, :-2]))
+    kept[:, 2:] = (
+        (raw_c[:, 2:] != 0.0)
+        & (raw_c[:, 2:] == raw_c[:, 1:-1])
+        & (raw_c[:, 1:-1] == raw_c[:, :-2])
+    )
     out[:, :, 4] = np.where(kept, raw_c, 0.0)
     return out
 
@@ -281,6 +304,7 @@ def rollout_residuals(ep: dict[str, Any], horizon: int) -> np.ndarray:
 # ═══════════════════════════════════════════════════════════════════════════
 # 2. 백색화 · 통계량 · 검출기
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def fit_whitener(res_cal: np.ndarray) -> dict[str, Any]:
     """명목 잔차에서 평균·공분산·백색화 행렬(마할라노비스)·대각 표준편차."""
@@ -296,16 +320,22 @@ def fit_whitener(res_cal: np.ndarray) -> dict[str, Any]:
     w = np.maximum(w, 1e-15)
     inv_sqrt = vec @ np.diag(1.0 / np.sqrt(w)) @ vec.T
     sd = np.sqrt(np.diag(cov))
-    return {"mu": mu, "cov": cov, "eig": w, "inv_sqrt": inv_sqrt, "sd": sd,
-            "cond": float(w.max() / w.min())}
+    return {
+        "mu": mu,
+        "cov": cov,
+        "eig": w,
+        "inv_sqrt": inv_sqrt,
+        "sd": sd,
+        "cond": float(w.max() / w.min()),
+    }
 
 
 def residual_stats(res: np.ndarray, wh: dict[str, Any]) -> dict[str, np.ndarray]:
     """잔차 (N,L,5) → 마할라노비스 d² · 대각 표준화 d²_diag · 백색화 z."""
     z = (res - wh["mu"]) @ wh["inv_sqrt"]
-    d2 = (z ** 2).sum(axis=2)
+    d2 = (z**2).sum(axis=2)
     zdiag = (res - wh["mu"]) / wh["sd"]
-    d2_diag = (zdiag ** 2).sum(axis=2)
+    d2_diag = (zdiag**2).sum(axis=2)
     return {"z": z, "d2": d2, "d2_diag": d2_diag}
 
 
@@ -331,7 +361,9 @@ def detector_series(stat: np.ndarray, kind: str, cusum_k: float) -> np.ndarray:
 
 
 def thresholds_from_cal(
-    cal_stats: dict[str, np.ndarray], wh: dict[str, Any], horizons: tuple[int, ...],
+    cal_stats: dict[str, np.ndarray],
+    wh: dict[str, Any],
+    horizons: tuple[int, ...],
     kind_h: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """명목 캘리브레이션 에피소드의 **에피소드당 최대 통계량** 분위수로 임계값을 잡는다.
@@ -354,8 +386,12 @@ def thresholds_from_cal(
         }
         for kind, arr in series.items():
             maxima[kind] = arr.max(axis=1)
-        out[H] = {"cusum_k": cusum_k, "d2_mean": d2_mean, "d2_sd": d2_sd,
-                  "maxima": maxima}
+        out[H] = {
+            "cusum_k": cusum_k,
+            "d2_mean": d2_mean,
+            "d2_sd": d2_sd,
+            "maxima": maxima,
+        }
     return out
 
 
@@ -377,6 +413,7 @@ def first_alarm(series: np.ndarray, thr: float) -> np.ndarray:
 # 3. 실행 — 잔차 통계 · 검출률 · 트레이드오프
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 def _f(v: float, nd: int = 4) -> float:
     return float(round(float(v), nd))
 
@@ -389,11 +426,22 @@ def residual_res_table(
     return out
 
 
-def run(seed_cal: int = SEED_CAL, seed_test: int = SEED_TEST, seed_fault: int = SEED_FAULT,
-        n_cal: int = N_CAL, n_test: int = N_TEST, n_fault: int = N_FAULT) -> dict[str, Any]:
+def run(
+    seed_cal: int = SEED_CAL,
+    seed_test: int = SEED_TEST,
+    seed_fault: int = SEED_FAULT,
+    n_cal: int = N_CAL,
+    n_test: int = N_TEST,
+    n_fault: int = N_FAULT,
+) -> dict[str, Any]:
     timings: dict[str, float] = {}
-    env = {"platform": platform.platform(), "machine": platform.machine(),
-           "python": platform.python_version(), "numpy": np.__version__, "cpu": os.cpu_count()}
+    env = {
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "cpu": os.cpu_count(),
+    }
     t0 = time.perf_counter()
 
     # ── 3.1 명목 캘리브레이션 잔차 (지평별) ──────────────────────────────
@@ -406,11 +454,15 @@ def run(seed_cal: int = SEED_CAL, seed_test: int = SEED_TEST, seed_fault: int = 
     cal_stats = {H: residual_stats(cal_res[H], whiteners[H]) for H in HORIZONS}
 
     # 명목 참조 분포 (d² 기대값 5)
-    nominal_ref = {H: {"d2_mean": float(cal_stats[H]["d2"].mean()),
-                       "d2_sd": float(cal_stats[H]["d2"].std()),
-                       "d2_tail_frac": float((cal_stats[H]["d2"] > D2_TAIL_Q).mean() * 100.0),
-                       "diag_mean": float(cal_stats[H]["d2_diag"].mean())}
-                   for H in HORIZONS}
+    nominal_ref = {
+        H: {
+            "d2_mean": float(cal_stats[H]["d2"].mean()),
+            "d2_sd": float(cal_stats[H]["d2"].std()),
+            "d2_tail_frac": float((cal_stats[H]["d2"] > D2_TAIL_Q).mean() * 100.0),
+            "diag_mean": float(cal_stats[H]["d2_diag"].mean()),
+        }
+        for H in HORIZONS
+    }
     thresholds = thresholds_from_cal(cal_stats, whiteners, HORIZONS)
 
     # ── 3.2 명목 시험 에피소드 (오탐률 검증) ─────────────────────────────
@@ -440,7 +492,9 @@ def run(seed_cal: int = SEED_CAL, seed_test: int = SEED_TEST, seed_fault: int = 
             nominal_fpr[str(H)][kind] = {
                 "threshold": _f(thr, 4),
                 "fpr_pct": _f(hit.mean() * 100.0, 3),
-                "mean_alarm_tick": _f(float(np.mean(idx[hit] + H)) if hit.any() else -1.0, 2),
+                "mean_alarm_tick": _f(
+                    float(np.mean(idx[hit] + H)) if hit.any() else -1.0, 2
+                ),
             }
             tk.setdefault("thr_budget", {}).setdefault(kind, {})[str(FPR_BUDGET)] = thr
 
@@ -455,7 +509,9 @@ def run(seed_cal: int = SEED_CAL, seed_test: int = SEED_TEST, seed_fault: int = 
         ep = simulate_actual(n_fault, rng, FAULTS[sid])
         fault_eps[sid] = ep
         fault_res[sid] = {H: rollout_residuals(ep, H) for H in HORIZONS}
-        fault_stats[sid] = {H: residual_stats(fault_res[sid][H], whiteners[H]) for H in HORIZONS}
+        fault_stats[sid] = {
+            H: residual_stats(fault_res[sid][H], whiteners[H]) for H in HORIZONS
+        }
     t_fault = time.perf_counter()
 
     # ── 3.4 잔차 분포 요약 (H=1·8 성분별 |z| · d² 평균 · 꼬리 비율) ──────
@@ -469,7 +525,9 @@ def run(seed_cal: int = SEED_CAL, seed_test: int = SEED_TEST, seed_fault: int = 
                 "d2_p95": _f(np.quantile(s["d2"], 0.95), 3),
                 "d2_tail_pct": _f((s["d2"] > D2_TAIL_Q).mean() * 100.0, 3),
                 "diag_mean": _f(s["d2_diag"].mean(), 3),
-                "abs_z_mean": [_f(float(np.abs(z[:, :, k]).mean()), 3) for k in range(5)],
+                "abs_z_mean": [
+                    _f(float(np.abs(z[:, :, k]).mean()), 3) for k in range(5)
+                ],
                 "z_mean": [_f(float(z[:, :, k].mean()), 3) for k in range(5)],
             }
         return out
@@ -481,8 +539,14 @@ def run(seed_cal: int = SEED_CAL, seed_test: int = SEED_TEST, seed_fault: int = 
     # ── 3.5 고정 FPR 1 % 에서 탐지율·지연 ────────────────────────────────
     win = TICKS - 1 - T_ON  # 고장 후 관측 가능 창 (109틱)
 
-    onset_ref = {sid: (fault_eps[sid]["slip_first"].copy() if sid == "F4_slip"
-                       else np.full(n_fault, float(T_ON))) for sid in fault_eps}
+    onset_ref = {
+        sid: (
+            fault_eps[sid]["slip_first"].copy()
+            if sid == "F4_slip"
+            else np.full(n_fault, float(T_ON))
+        )
+        for sid in fault_eps
+    }
 
     def detection_table(sid: str) -> dict[str, Any]:
         per_h: dict[str, Any] = {}
@@ -500,8 +564,8 @@ def run(seed_cal: int = SEED_CAL, seed_test: int = SEED_TEST, seed_fault: int = 
             for kind in DETECTORS:
                 thr = tk["thr_budget"][kind][str(FPR_BUDGET)]
                 idx = first_alarm(series[kind], thr)
-                alarm_tick = idx + H                      # 관측 가능 시점
-                pre = (idx >= 0) & (alarm_tick < tref)    # 고장 전 알람 = 오탐
+                alarm_tick = idx + H  # 관측 가능 시점
+                pre = (idx >= 0) & (alarm_tick < tref)  # 고장 전 알람 = 오탐
                 post = (idx >= 0) & (alarm_tick >= tref)
                 delay = np.where(post, alarm_tick - tref, TICKS - tref)
                 per_h[str(H)][kind] = {
@@ -511,7 +575,11 @@ def run(seed_cal: int = SEED_CAL, seed_test: int = SEED_TEST, seed_fault: int = 
                     "pre_alarm_pct": _f(pre.mean() * 100.0, 3),
                     "delay_mean_ticks": _f(float(delay.mean()), 2),
                     "delay_mean_detected_ticks": _f(
-                        float((alarm_tick[post] - tref[post]).mean()) if post.any() else -1.0, 2),
+                        float((alarm_tick[post] - tref[post]).mean())
+                        if post.any()
+                        else -1.0,
+                        2,
+                    ),
                     "delay_p90_ticks": _f(float(np.quantile(delay, 0.90)), 1),
                 }
         return per_h
@@ -543,11 +611,15 @@ def run(seed_cal: int = SEED_CAL, seed_test: int = SEED_TEST, seed_fault: int = 
                     tref = onset_ref[sid]
                     post = (idx >= 0) & (alarm_tick >= tref)
                     delay = np.where(post, alarm_tick - tref, TICKS - tref)
-                    per_sid[sid] = {"det_pct": _f(post.mean() * 100.0, 2),
-                                    "delay_ticks": _f(float(delay.mean()), 2)}
-                per_budget[f"{budget:.3f}"] = {"threshold": _f(thr, 3),
-                                               "nom_fpr_pct": _f(nom_hit, 3),
-                                               "scenarios": per_sid}
+                    per_sid[sid] = {
+                        "det_pct": _f(post.mean() * 100.0, 2),
+                        "delay_ticks": _f(float(delay.mean()), 2),
+                    }
+                per_budget[f"{budget:.3f}"] = {
+                    "threshold": _f(thr, 3),
+                    "nom_fpr_pct": _f(nom_hit, 3),
+                    "scenarios": per_sid,
+                }
             per_h[kind] = per_budget
         sweep[str(H)] = per_h
 
@@ -576,15 +648,23 @@ def run(seed_cal: int = SEED_CAL, seed_test: int = SEED_TEST, seed_fault: int = 
                 first = np.where(ok & (tick < first), tick, first)
             hits = np.isfinite(first)
             delays = np.where(hits, first - tref, TICKS - tref)
-            per_sid[sid] = {"det_pct": _f(hits.mean() * 100.0, 2),
-                            "delay_ticks": _f(float(delays.mean()), 2)}
-        return {"label": label, "fpr_each": fpr_each, "thresholds": thrs,
-                "nominal_union_fpr_pct": _f(alarms_nom.mean() * 100.0, 3),
-                "scenarios": per_sid}
+            per_sid[sid] = {
+                "det_pct": _f(hits.mean() * 100.0, 2),
+                "delay_ticks": _f(float(delays.mean()), 2),
+            }
+        return {
+            "label": label,
+            "fpr_each": fpr_each,
+            "thresholds": thrs,
+            "nominal_union_fpr_pct": _f(alarms_nom.mean() * 100.0, 3),
+            "scenarios": per_sid,
+        }
 
     union = {
         "NAIVE_UNION": union_table(FPR_BUDGET, "각 지평 1 % → OR 결합", HORIZONS),
-        "BONF_UNION": union_table(FPR_BUDGET / len(HORIZONS), "각 지평 0.25 % → OR 결합 (α/4)", HORIZONS),
+        "BONF_UNION": union_table(
+            FPR_BUDGET / len(HORIZONS), "각 지평 0.25 % → OR 결합 (α/4)", HORIZONS
+        ),
         "SINGLE_H1": union_table(FPR_BUDGET, "H=1 단독", (1,)),
         "SINGLE_H8": union_table(FPR_BUDGET, "H=8 단독", (8,)),
     }
@@ -592,23 +672,31 @@ def run(seed_cal: int = SEED_CAL, seed_test: int = SEED_TEST, seed_fault: int = 
     # ── 3.8 신호대잡음: 지평별 d² 평균 (고장 후 창만) ────────────────────
     snr: dict[str, Any] = {}
     for H in HORIZONS:
-        t_from = max(0, T_ON - H)              # 잔차 창 인덱스: 관측 시점 t+H ≥ T_ON
-        row: dict[str, float] = {"F0_nominal": _f(float(test_stats[H]["d2"][:, T_ON:].mean()), 2)}
+        t_from = max(0, T_ON - H)  # 잔차 창 인덱스: 관측 시점 t+H ≥ T_ON
+        row: dict[str, float] = {
+            "F0_nominal": _f(float(test_stats[H]["d2"][:, T_ON:].mean()), 2)
+        }
         for sid in fault_eps:
             row[sid] = _f(float(fault_stats[sid][H]["d2"][:, T_ON:].mean()), 2)
         snr[str(H)] = row
 
     t_end = time.perf_counter()
-    timings = {"sim_cal_s": round(t_sim - t0, 3), "rollout_s": round(t_roll - t_sim, 3),
-               "fault_s": round(t_fault - t_roll, 3), "total_s": round(t_end - t0, 3),
-               "numpy": np.__version__}
+    timings = {
+        "sim_cal_s": round(t_sim - t0, 3),
+        "rollout_s": round(t_roll - t_sim, 3),
+        "fault_s": round(t_fault - t_roll, 3),
+        "total_s": round(t_end - t0, 3),
+        "numpy": np.__version__,
+    }
 
     # ── 3.9 결정론 검증용 요약 지문 ─────────────────────────────────────
     rng_d = np.random.default_rng(seed_fault)
     det_ep = simulate_actual(8, rng_d, FAULTS["F4_slip"], collect_trace=True)
     det_summary = {
         "slip_ticks_mean": _f(float(det_ep["slip_ticks"].mean()), 3),
-        "slip_ticks_nonzero_pct": _f(float((det_ep["slip_ticks"] > 0).mean() * 100.0), 2),
+        "slip_ticks_nonzero_pct": _f(
+            float((det_ep["slip_ticks"] > 0).mean() * 100.0), 2
+        ),
         "last_p_mean": _f(float(det_ep["p_obs"][:, -1, 0].mean()), 4),
     }
 
@@ -628,37 +716,59 @@ def run(seed_cal: int = SEED_CAL, seed_test: int = SEED_TEST, seed_fault: int = 
     res: dict[str, Any] = {
         "env": env,
         "constants": {
-            "dt": DT, "ticks": TICKS, "carry": [CARRY_START, CARRY_END],
+            "dt": DT,
+            "ticks": TICKS,
+            "carry": [CARRY_START, CARRY_END],
             "path": {"x": [X_START, X_END, X_AMP], "y": [Y_START, Y_END, Y_AMP]},
             "pd": {"kp": KP, "kd": KD, "a_max": A_MAX},
             "plant": {"c_d_nom": C_D_NOM, "m_nom": M_NOM, "a_grip_nom": A_GRIP_NOM},
             "obs": {"sig_p": SIG_P, "sig_v": SIG_V, "p_glitch": P_GLITCH},
-            "t_on": T_ON, "occ_len": OCC_LEN,
-            "horizons": list(HORIZONS), "detectors": list(DETECTORS),
-            "ewma_lambda": EWMA_LAMBDA, "cusum_k_sigma": CUSUM_K_SIGMA,
-            "fpr_budget": FPR_BUDGET, "fpr_sweep": list(FPR_SWEEP),
+            "t_on": T_ON,
+            "occ_len": OCC_LEN,
+            "horizons": list(HORIZONS),
+            "detectors": list(DETECTORS),
+            "ewma_lambda": EWMA_LAMBDA,
+            "cusum_k_sigma": CUSUM_K_SIGMA,
+            "fpr_budget": FPR_BUDGET,
+            "fpr_sweep": list(FPR_SWEEP),
         },
-        "samples": {"n_cal": n_cal, "n_test": n_test, "n_fault": n_fault,
-                    "episodes_total": n_cal + n_test + n_fault * (len(SCENARIO_IDS) - 1)},
+        "samples": {
+            "n_cal": n_cal,
+            "n_test": n_test,
+            "n_fault": n_fault,
+            "episodes_total": n_cal + n_test + n_fault * (len(SCENARIO_IDS) - 1),
+        },
         "seeds": {"cal": seed_cal, "test": seed_test, "fault": seed_fault},
-        "whiteners": {str(H): {"mu": [float(x) for x in whiteners[H]["mu"]],
-                               "sd": [float(x) for x in whiteners[H]["sd"]],
-                               "cond": float(whiteners[H]["cond"]),
-                               "eig_max": float(whiteners[H]["eig"].max()),
-                               "eig_min": float(whiteners[H]["eig"].min())}
-                      for H in HORIZONS},
+        "whiteners": {
+            str(H): {
+                "mu": [float(x) for x in whiteners[H]["mu"]],
+                "sd": [float(x) for x in whiteners[H]["sd"]],
+                "cond": float(whiteners[H]["cond"]),
+                "eig_max": float(whiteners[H]["eig"].max()),
+                "eig_min": float(whiteners[H]["eig"].min()),
+            }
+            for H in HORIZONS
+        },
         "nominal_ref": {str(H): nominal_ref[H] for H in HORIZONS},
         "nominal_fpr": nominal_fpr,
-        "thresholds": {str(H): {"cusum_k": _f(thresholds[H]["cusum_k"], 4),
-                                "maxima_median": {k: _f(float(np.median(v)), 3)
-                                                  for k, v in thresholds[H]["maxima"].items()}}
-                       for H in HORIZONS},
+        "thresholds": {
+            str(H): {
+                "cusum_k": _f(thresholds[H]["cusum_k"], 4),
+                "maxima_median": {
+                    k: _f(float(np.median(v)), 3)
+                    for k, v in thresholds[H]["maxima"].items()
+                },
+            }
+            for H in HORIZONS
+        },
         "dist_summary": dist_summary,
         "snr_mean_d2": snr,
         "detection": detection,
         "sweep": sweep,
         "union": union,
-        "onset_ref_mean": {sid: _f(float(onset_ref[sid].mean()), 2) for sid in onset_ref},
+        "onset_ref_mean": {
+            sid: _f(float(onset_ref[sid].mean()), 2) for sid in onset_ref
+        },
         "nominal_tracking": nominal_tracking,
         "determinism": det_summary,
         "timings": timings,
@@ -685,47 +795,84 @@ def main() -> int:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    print(f"[env] {res['env']['platform']} · CPython {res['env']['python']} · numpy {res['env']['numpy']}")
-    print(f"[samples] cal {res['samples']['n_cal']} · test {res['samples']['n_test']} · fault {res['samples']['n_fault']}/시나리오 · total {res['samples']['episodes_total']}")
+    print(
+        f"[env] {res['env']['platform']} · CPython {res['env']['python']} · numpy {res['env']['numpy']}"
+    )
+    print(
+        f"[samples] cal {res['samples']['n_cal']} · test {res['samples']['n_test']} · fault {res['samples']['n_fault']}/시나리오 · total {res['samples']['episodes_total']}"
+    )
     print(f"[tracking] {res['nominal_tracking']}")
     print(f"[determinism] {res['determinism']}")
     print("\n[whiteners]")
     for H in HORIZONS:
         w = res["whiteners"][str(H)]
-        print(f"  H={H}: sd={[round(x, 5) for x in w['sd']]} cond={w['cond']:.1f} eig=[{w['eig_min']:.2e}, {w['eig_max']:.2e}]")
+        print(
+            f"  H={H}: sd={[round(x, 5) for x in w['sd']]} cond={w['cond']:.1f} eig=[{w['eig_min']:.2e}, {w['eig_max']:.2e}]"
+        )
     print("\n[nominal ref d²]")
     for H in HORIZONS:
         n = res["nominal_ref"][str(H)]
-        print(f"  H={H}: mean={n['d2_mean']:.3f} sd={n['d2_sd']:.3f} tail={n['d2_tail_frac']:.3f}% diag_mean={n['diag_mean']:.1f}")
+        print(
+            f"  H={H}: mean={n['d2_mean']:.3f} sd={n['d2_sd']:.3f} tail={n['d2_tail_frac']:.3f}% diag_mean={n['diag_mean']:.1f}"
+        )
     print("\n[nominal test FPR @budget 1%]")
     for H in HORIZONS:
         row = res["nominal_fpr"][str(H)]
-        print(f"  H={H}: " + " · ".join(f"{k} {row[k]['fpr_pct']:.2f}% (thr {row[k]['threshold']:.1f})" for k in DETECTORS))
+        print(
+            f"  H={H}: "
+            + " · ".join(
+                f"{k} {row[k]['fpr_pct']:.2f}% (thr {row[k]['threshold']:.1f})"
+                for k in DETECTORS
+            )
+        )
     print("\n[dist summary: d2_mean / tail% / |z| per component (px,py,vx,vy,c)]")
     for sid in SCENARIO_IDS:
         d = res["dist_summary"][sid]
         for H in ("1", "8"):
-            print(f"  {sid:13s} H={H}: d2={d[H]['d2_mean']:8.2f} tail={d[H]['d2_tail_pct']:6.2f}% diag={d[H]['diag_mean']:8.1f} abs_z={d[H]['abs_z_mean']}")
+            print(
+                f"  {sid:13s} H={H}: d2={d[H]['d2_mean']:8.2f} tail={d[H]['d2_tail_pct']:6.2f}% diag={d[H]['diag_mean']:8.1f} abs_z={d[H]['abs_z_mean']}"
+            )
     print("\n[snr mean d2 after onset]")
     for H in HORIZONS:
-        print(f"  H={H}: " + " ".join(f"{k.split('_')[0]}={v:.1f}" for k, v in res["snr_mean_d2"][str(H)].items()))
+        print(
+            f"  H={H}: "
+            + " ".join(
+                f"{k.split('_')[0]}={v:.1f}"
+                for k, v in res["snr_mean_d2"][str(H)].items()
+            )
+        )
     print("\n[detection @FPR 1% — det% / delay ticks (censored) / pre-alarm%]")
     for sid in res["detection"]:
         print(f"  {sid}:")
         for H in HORIZONS:
             row = res["detection"][sid][str(H)]
-            print(f"    H={H}: " + " · ".join(
-                f"{k} {row[k]['det_rate_pct']:5.1f}%/{row[k]['delay_mean_ticks']:5.1f}/{row[k]['pre_alarm_pct']:.2f}" for k in DETECTORS))
+            print(
+                f"    H={H}: "
+                + " · ".join(
+                    f"{k} {row[k]['det_rate_pct']:5.1f}%/{row[k]['delay_mean_ticks']:5.1f}/{row[k]['pre_alarm_pct']:.2f}"
+                    for k in DETECTORS
+                )
+            )
     print("\n[sweep CHI2 det% / delay]")
     for H in ("1", "4", "8"):
         for budget in ("0.005", "0.010", "0.020", "0.050", "0.100"):
             row = res["sweep"][H]["CHI2"][budget]
-            print(f"  H={H} budget={budget}: nomFPR={row['nom_fpr_pct']:.2f}% " + " · ".join(
-                f"{k.split('_')[0]} {v['det_pct']:.0f}%/{v['delay_ticks']:.1f}" for k, v in row["scenarios"].items()))
+            print(
+                f"  H={H} budget={budget}: nomFPR={row['nom_fpr_pct']:.2f}% "
+                + " · ".join(
+                    f"{k.split('_')[0]} {v['det_pct']:.0f}%/{v['delay_ticks']:.1f}"
+                    for k, v in row["scenarios"].items()
+                )
+            )
     print("\n[union]")
     for k, u in res["union"].items():
-        print(f"  {k}: nominal union FPR={u['nominal_union_fpr_pct']:.2f}% · " + " · ".join(
-            f"{s.split('_')[0]} {v['det_pct']:.0f}%/{v['delay_ticks']:.1f}" for s, v in u["scenarios"].items()))
+        print(
+            f"  {k}: nominal union FPR={u['nominal_union_fpr_pct']:.2f}% · "
+            + " · ".join(
+                f"{s.split('_')[0]} {v['det_pct']:.0f}%/{v['delay_ticks']:.1f}"
+                for s, v in u["scenarios"].items()
+            )
+        )
     print(f"\n[timings] {res['timings']}")
     return 0
 

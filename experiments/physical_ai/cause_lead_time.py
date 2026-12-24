@@ -71,13 +71,13 @@ R_INV = D25.R_INV
 R_CORR = D25.R_CORR
 IU = D25.IU
 
-W0 = D26.W0                 # 200 — 기준선 창
-V0 = D26.V0                 # 100 — 홀드아웃 검증
-L0 = D26.L0                 # 300 — 표준 리드 타임
-THR = D26.THR               # 24.1625 — W=200 Hotelling 보정 99.9 % 임계값
-A_MIN = D26.A_MIN           # 500
-A_MAX = D26.A_MAX           # 1500
-A_STAR_CONST = D26.A_STAR_CONST   # 1.2416
+W0 = D26.W0  # 200 — 기준선 창
+V0 = D26.V0  # 100 — 홀드아웃 검증
+L0 = D26.L0  # 300 — 표준 리드 타임
+THR = D26.THR  # 24.1625 — W=200 Hotelling 보정 99.9 % 임계값
+A_MIN = D26.A_MIN  # 500
+A_MAX = D26.A_MAX  # 1500
+A_STAR_CONST = D26.A_STAR_CONST  # 1.2416
 AGE_AT_PROMOTION = D26.AGE_AT_PROMOTION  # 200
 RINV00 = D26.RINV00
 
@@ -85,17 +85,17 @@ RINV00 = D26.RINV00
 # 0. 진단기 상수
 # ═══════════════════════════════════════════════════════════════════════════
 
-BLK_L = 10                  # 블록 길이(틱)
-BLK_B = 80                  # 블록 수 → 진단 창 800틱 (= 4W)
-BLK_SPAN = BLK_L * BLK_B    # 800
-H_VAR = 100                 # 분산비 창
-TH_STEP = 20.0              # T_step 임계값 (정상 99.5 % 분위 근처)
-TH_VAR = 1.30               # 분산비 임계값
-TH_DRIFT = 20.0             # T_lin 임계값
-CHECK_C = 25                # 진단 주기(틱)
-CLEAR_Q = 50                # 동결 해제 판정에 쓰는 최근 평균 창
-CLEAR_HOLD = 2              # 연속으로 통과해야 하는 진단 횟수
-H_ALLOW = 1                 # 홀드아웃 V=100 에서 허용하는 알람 수 (26편과 같음)
+BLK_L = 10  # 블록 길이(틱)
+BLK_B = 80  # 블록 수 → 진단 창 800틱 (= 4W)
+BLK_SPAN = BLK_L * BLK_B  # 800
+H_VAR = 100  # 분산비 창
+TH_STEP = 20.0  # T_step 임계값 (정상 99.5 % 분위 근처)
+TH_VAR = 1.30  # 분산비 임계값
+TH_DRIFT = 20.0  # T_lin 임계값
+CHECK_C = 25  # 진단 주기(틱)
+CLEAR_Q = 50  # 동결 해제 판정에 쓰는 최근 평균 창
+CLEAR_HOLD = 2  # 연속으로 통과해야 하는 진단 횟수
+H_ALLOW = 1  # 홀드아웃 V=100 에서 허용하는 알람 수 (26편과 같음)
 
 PRED_NONE, PRED_DRIFT, PRED_VAR, PRED_STEP = 0, 1, 2, 3
 PRED_NAMES = ("NONE", "DRIFT", "VARIANCE", "STEP")
@@ -103,13 +103,13 @@ PRED_NAMES = ("NONE", "DRIFT", "VARIANCE", "STEP")
 
 def v_mean(n: int, phi: float = PHI) -> float:
     """AR(1) φ 에서 n개 연속 표본의 평균 분산이 iid 대비 커지는 배수 v_n."""
-    return 1.0 + 2.0 * (phi / (1 - phi) - phi * (1 - phi ** n) / (n * (1 - phi) ** 2))
+    return 1.0 + 2.0 * (phi / (1 - phi) - phi * (1 - phi**n) / (n * (1 - phi) ** 2))
 
 
 V_BLK = v_mean(BLK_L)
 V_W = v_mean(W0)
 V_Q = v_mean(CLEAR_Q)
-G_BLK = math.sqrt(BLK_L / V_BLK)   # 블록 평균 표준화 상수
+G_BLK = math.sqrt(BLK_L / V_BLK)  # 블록 평균 표준화 상수
 
 _b = np.arange(BLK_B, dtype=float)
 X_BLK = (_b - _b.mean()) / np.sqrt(((_b - _b.mean()) ** 2).mean())
@@ -122,8 +122,14 @@ CLEAR_THR = float(D25.chi2_even_quantile(0.95, D))
 # 1. 진단 통계 — 블록 모양(T_lin · T_step)과 분산비 var
 # ═══════════════════════════════════════════════════════════════════════════
 
-def diag_batch(cs1: np.ndarray, cs2: np.ndarray, ts, S_old: np.ndarray,
-               idx: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+
+def diag_batch(
+    cs1: np.ndarray,
+    cs2: np.ndarray,
+    ts,
+    S_old: np.ndarray,
+    idx: np.ndarray | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """시각 ts(에피소드별 배열 또는 스칼라)에서 세 진단 통계를 계산한다.
 
     cs1 (N, T+1, D) · cs2 (N, T+1, D(D+1)/2) · S_old (m, D, D) 현재 기준선 공분산.
@@ -139,7 +145,9 @@ def diag_batch(cs1: np.ndarray, cs2: np.ndarray, ts, S_old: np.ndarray,
     m = cs1.shape[0]
     ts = np.broadcast_to(np.asarray(ts, dtype=int), (m,))
     if int(ts.min()) < BLK_SPAN:
-        raise ValueError("진단 창 800틱을 채우지 못한 시각 — ts >= BLK_SPAN 이어야 한다")
+        raise ValueError(
+            "진단 창 800틱을 채우지 못한 시각 — ts >= BLK_SPAN 이어야 한다"
+        )
     rows = np.arange(m)
 
     # 분산비 — 최근 H_VAR 틱, 창 평균 중심의 공분산 대각합
@@ -172,7 +180,9 @@ def diag_batch(cs1: np.ndarray, cs2: np.ndarray, ts, S_old: np.ndarray,
     M2 = (cs[:, -1:] - Spre) / (BLK_B - cc)[None, :, None]
     q1 = np.einsum("mci,ij,mcj->mc", M1, R_INV, M1)
     q2 = np.einsum("mci,ij,mcj->mc", M2, R_INV, M2)
-    SSE_c = (cq[:, :-1] - cc[None, :] * q1) + ((cq[:, -1:] - cq[:, :-1]) - (BLK_B - cc)[None, :] * q2)
+    SSE_c = (cq[:, :-1] - cc[None, :] * q1) + (
+        (cq[:, -1:] - cq[:, :-1]) - (BLK_B - cc)[None, :] * q2
+    )
     SSEs = SSE_c.min(axis=1)
     return Tlin, SSEl - SSEs, var
 
@@ -196,7 +206,11 @@ def diag_null_quantiles(z: np.ndarray, times: np.ndarray) -> dict[str, Any]:
     cs1, cs2 = D25.rolling_sums(z)
     tl, ts_, va = diag_batch(cs1, cs2, times, S0)
     out = {}
-    for name, arr, th in (("tlin", tl, TH_DRIFT), ("tstep", ts_, TH_STEP), ("var", va, TH_VAR)):
+    for name, arr, th in (
+        ("tlin", tl, TH_DRIFT),
+        ("tstep", ts_, TH_STEP),
+        ("var", va, TH_VAR),
+    ):
         out[name] = {
             "q50": round(float(np.quantile(arr, 0.50)), 4),
             "q90": round(float(np.quantile(arr, 0.90)), 4),
@@ -211,9 +225,9 @@ def diag_null_quantiles(z: np.ndarray, times: np.ndarray) -> dict[str, Any]:
 # 2. 실험 A — 진단기 교정과 정확도
 # ═══════════════════════════════════════════════════════════════════════════
 
-N_DIAG = 600                 # 시나리오당 에피소드 수
+N_DIAG = 600  # 시나리오당 에피소드 수
 T_DIAG = 1700
-N_CAL = 1500                 # 정상 교정 표본 수
+N_CAL = 1500  # 정상 교정 표본 수
 DELTAS_DIAG = (0.001, 0.002, 0.004)
 KAPPAS_DIAG = (0.0002, 0.0004, 0.0008)
 STEP_DELAYS = (10, 25, 50)
@@ -252,7 +266,7 @@ def diagnose_experiment(seed: int) -> dict[str, Any]:
         elif "delay" in kw:
             ts = rng.integers(900, 1400, size=N_DIAG)
             for i in range(N_DIAG):
-                z[i, ts[i]:, 0] += 2.0
+                z[i, ts[i] :, 0] += 2.0
             times = ts + kw["delay"]
         else:
             times = rng.integers(BLK_SPAN, T_DIAG, size=N_DIAG)
@@ -264,7 +278,9 @@ def diagnose_experiment(seed: int) -> dict[str, Any]:
         cs1, cs2 = D25.rolling_sums(z)
         tl, ts_, va = diag_batch(cs1, cs2, times, S0)
         pr = classify(tl, ts_, va)
-        dist = {PRED_NAMES[k]: round(float((pr == k).mean() * 100), 1) for k in range(4)}
+        dist = {
+            PRED_NAMES[k]: round(float((pr == k).mean() * 100), 1) for k in range(4)
+        }
         tgt = ["NONE", "DRIFT", "VARIANCE", "STEP"].index(target)
         scen_out[name] = {
             "target": target,
@@ -284,12 +300,12 @@ def diagnose_experiment(seed: int) -> dict[str, Any]:
 
 N_A = 400
 T_A = 1100
-T_RIG = 400                  # 트리거 시각 (기준선은 창 [0, W0))
-DELTA_A = 0.005              # 드리프트 시나리오
-KAPPA_A = 0.0006             # 분산 드리프트 시나리오 (스케일 1 + κ(t−W))
-STEP_OFF_A = 50              # 트리거 + 50틱에 계단 주입
+T_RIG = 400  # 트리거 시각 (기준선은 창 [0, W0))
+DELTA_A = 0.005  # 드리프트 시나리오
+KAPPA_A = 0.0006  # 분산 드리프트 시나리오 (스케일 1 + κ(t−W))
+STEP_OFF_A = 50  # 트리거 + 50틱에 계단 주입
 AMP_A = 2.0
-W_PRIOR = W0                 # SHRINK 혼합의 사전 표본 수 (26편과 같음)
+W_PRIOR = W0  # SHRINK 혼합의 사전 표본 수 (26편과 같음)
 
 
 def _alloc_stream(scen: str, rng: np.random.Generator, n: int, T: int) -> np.ndarray:
@@ -301,7 +317,7 @@ def _alloc_stream(scen: str, rng: np.random.Generator, n: int, T: int) -> np.nda
         s = 1.0 + KAPPA_A * np.clip(tt - W0 + 1.0, 0.0, None)
         z = z * s[None, :, None]
     elif scen == "step":
-        z[:, T_RIG + STEP_OFF_A:, 0] += AMP_A
+        z[:, T_RIG + STEP_OFF_A :, 0] += AMP_A
     elif scen != "null":
         raise ValueError(scen)
     return z
@@ -313,15 +329,15 @@ def allocation_experiment(seed: int) -> dict[str, Any]:
         rng = np.random.default_rng(seed + 50 * si)
         z = _alloc_stream(scen, rng, N_A, T_A)
         cs1, cs2 = D25.rolling_sums(z)
-        m0, inv0 = D26.win_stats(cs1, cs2, W0, W0)          # 기준선 [0, W0)
+        m0, inv0 = D26.win_stats(cs1, cs2, W0, W0)  # 기준선 [0, W0)
         S0 = np.linalg.inv(inv0)
 
         # ── 표준(STD) 계획: HOLD 로 300틱(창 200 + 검증 100) → 후보 창 [T_RIG, T_RIG+W0) 승격
-        x = z[:, T_RIG:T_RIG + L0] - m0[:, None, :]
+        x = z[:, T_RIG : T_RIG + L0] - m0[:, None, :]
         d2 = np.einsum("nti,nij,ntj->nt", x, inv0, x)
         al_std = d2 > THR
         m_new, inv_new = D26.win_stats(cs1, cs2, T_RIG + W0, W0)
-        xp = z[:, T_RIG + L0:T_RIG + L0 + 300] - m_new[:, None, :]
+        xp = z[:, T_RIG + L0 : T_RIG + L0 + 300] - m_new[:, None, :]
         al_post_std = np.einsum("nti,nij,ntj->nt", xp, inv_new, xp) > THR
         std = {
             "plan": "STD_HOLD_W200_V100",
@@ -330,7 +346,9 @@ def allocation_experiment(seed: int) -> dict[str, Any]:
             "post_alarm_pct": round(float(al_post_std.mean() * 100), 4),
         }
         if scen == "step":
-            std["after_step_alarm_pct"] = round(float(al_std[:, STEP_OFF_A:].mean() * 100), 4)
+            std["after_step_alarm_pct"] = round(
+                float(al_std[:, STEP_OFF_A:].mean() * 100), 4
+            )
 
         # ── 원인별 계획
         if scen == "drift":
@@ -354,7 +372,7 @@ def allocation_experiment(seed: int) -> dict[str, Any]:
                 invbl = np.linalg.inv(Sbl)
                 xb = z[:, T_RIG + n] - mbl
                 al[:, n - 1] = np.einsum("ni,nij,nj->n", xb, invbl, xb) > THR
-            xp2 = z[:, T_RIG + W0:T_RIG + W0 + 300] - m_new[:, None, :]
+            xp2 = z[:, T_RIG + W0 : T_RIG + W0 + 300] - m_new[:, None, :]
             post2 = np.einsum("nti,nij,ntj->nt", xp2, inv_new, xp2) > THR
             cause = {
                 "plan": "DRIFT_SHRINK_W200_V0",
@@ -364,12 +382,12 @@ def allocation_experiment(seed: int) -> dict[str, Any]:
             }
         elif scen == "var":
             # VARIANCE: 재척도 — 최근 100틱 분산비로 공분산만 곱한다 (리드 타임 0)
-            xr = z[:, T_RIG - H_VAR:T_RIG]
+            xr = z[:, T_RIG - H_VAR : T_RIG]
             xc = xr - xr.mean(axis=1, keepdims=True)
             tr = np.einsum("nti,nti->n", xc, xc) / (H_VAR - 1)
             varstat = tr / np.trace(S0, axis1=1, axis2=2)
             inv_s = inv0 / varstat[:, None, None]
-            xs = z[:, T_RIG:T_RIG + 300] - m0[:, None, :]
+            xs = z[:, T_RIG : T_RIG + 300] - m0[:, None, :]
             al_var = np.einsum("nti,nij,ntj->nt", xs, inv_s, xs) > THR
             cause = {
                 "plan": "VAR_RESCALE_LEAD0",
@@ -384,8 +402,12 @@ def allocation_experiment(seed: int) -> dict[str, Any]:
                 "plan": "STEP_FREEZE_LEAD0",
                 "lead_ticks": 0,
                 "lead_alarm_pct": 0.0,
-                "after_step_alarm_pct": round(float(al_std[:, STEP_OFF_A:].mean() * 100), 4),
-                "post_alarm_pct": round(float(al_std[:, STEP_OFF_A:STEP_OFF_A + 300].mean() * 100), 4),
+                "after_step_alarm_pct": round(
+                    float(al_std[:, STEP_OFF_A:].mean() * 100), 4
+                ),
+                "post_alarm_pct": round(
+                    float(al_std[:, STEP_OFF_A : STEP_OFF_A + 300].mean() * 100), 4
+                ),
             }
         else:  # null → NONE: STD 그대로
             cause = dict(std)
@@ -400,7 +422,7 @@ def allocation_experiment(seed: int) -> dict[str, Any]:
 
 N_R = 300
 T_R = 2000
-T0_R = 500                   # 첫 시도 시작 → 거절 시각 800 = 4W (진단 창 확보)
+T0_R = 500  # 첫 시도 시작 → 거절 시각 800 = 4W (진단 창 확보)
 RETRY_SCEN = ("null", "step_verify", "step_window", "drift_008", "drift_012")
 RETRY_POL = ("RESTART", "SLIDE", "EXTEND", "CAUSE")
 
@@ -409,9 +431,9 @@ def _retry_stream(scen: str, rng: np.random.Generator, n: int, T: int) -> np.nda
     z = D25.gen_ar1(rng, n, T, PHI)
     tt = np.arange(T, dtype=float)
     if scen == "step_verify":
-        z[:, T0_R + W0:, 0] += 2.0          # 홀드아웃 첫 틱부터 계단
+        z[:, T0_R + W0 :, 0] += 2.0  # 홀드아웃 첫 틱부터 계단
     elif scen == "step_window":
-        z[:, T0_R + 20:, 0] += 2.0          # 후보 창 안에서 계단
+        z[:, T0_R + 20 :, 0] += 2.0  # 후보 창 안에서 계단
     elif scen == "drift_008":
         z[:, :, 0] += 0.008 * tt[None, :]
     elif scen == "drift_012":
@@ -432,7 +454,7 @@ def retry_experiment(seed: int) -> dict[str, Any]:
         counts = np.zeros((N_R, K))
         for k, t0 in enumerate(grid):
             m, inv = D26.win_stats(cs1, cs2, t0 + W0, W0)
-            x = z[:, t0 + W0:t0 + W0 + V0] - m[:, None, :]
+            x = z[:, t0 + W0 : t0 + W0 + V0] - m[:, None, :]
             counts[:, k] = (np.einsum("nti,nij,ntj->nt", x, inv, x) > THR).sum(axis=1)
 
         res: dict[str, Any] = {}
@@ -450,9 +472,9 @@ def retry_experiment(seed: int) -> dict[str, Any]:
                         pt[i] = grid[k] + W0 + V0
                         break
                     if pol == "RESTART":
-                        k = k + 3                     # 300틱 뒤 새 창
+                        k = k + 3  # 300틱 뒤 새 창
                     elif pol == "SLIDE":
-                        k = k + 1                     # 창을 V=100 만큼 밀기
+                        k = k + 1  # 창을 V=100 만큼 밀기
                     elif pol == "EXTEND":
                         # 같은 후보로 다음 V 블록을 본다(조용한 블록이 나오면 승격)
                         t0 = grid[k]
@@ -463,8 +485,10 @@ def retry_experiment(seed: int) -> dict[str, Any]:
                             if s0 + V0 > T_R:
                                 break
                             m, inv = D26.win_stats(cs1, cs2, t0 + W0, W0, np.array([i]))
-                            xb = z[i:i + 1, s0:s0 + V0] - m[:, None, :]
-                            cnt = int((np.einsum("nti,nij,ntj->nt", xb, inv, xb) > THR).sum())
+                            xb = z[i : i + 1, s0 : s0 + V0] - m[:, None, :]
+                            cnt = int(
+                                (np.einsum("nti,nij,ntj->nt", xb, inv, xb) > THR).sum()
+                            )
                             if cnt <= H_ALLOW:
                                 promoted[i] = True
                                 pt[i] = s0 + V0
@@ -474,22 +498,28 @@ def retry_experiment(seed: int) -> dict[str, Any]:
                         break
                     else:  # CAUSE — 거절 시점에 원인 재진단
                         t_ref = grid[k] + W0 + V0
-                        m, inv = D26.win_stats(cs1, cs2, grid[k] + W0, W0, np.array([i]))
+                        m, inv = D26.win_stats(
+                            cs1, cs2, grid[k] + W0, W0, np.array([i])
+                        )
                         S = np.linalg.inv(inv)
-                        tl, tst, va = diag_batch(cs1[i:i + 1], cs2[i:i + 1], t_ref, S)
+                        tl, tst, va = diag_batch(
+                            cs1[i : i + 1], cs2[i : i + 1], t_ref, S
+                        )
                         pred = int(classify(tl, tst, va)[0])
-                        if pred == PRED_STEP:          # 계단 — 동결
+                        if pred == PRED_STEP:  # 계단 — 동결
                             promoted[i] = False
                             break
-                        if pred == PRED_DRIFT:         # 드리프트 — 보류를 무시하고 승격
+                        if pred == PRED_DRIFT:  # 드리프트 — 보류를 무시하고 승격
                             promoted[i] = True
                             pt[i] = t_ref
                             break
-                        k = k + 3                      # 그 밖 — 새 창
+                        k = k + 3  # 그 밖 — 새 창
                 attempts[i] = n_att
             res[pol] = {
                 "promoted_pct": round(float(promoted.mean() * 100), 1),
-                "median_ticks": round(float(np.median(pt[promoted])) - T0_R, 1) if promoted.any() else None,
+                "median_ticks": round(float(np.median(pt[promoted])) - T0_R, 1)
+                if promoted.any()
+                else None,
                 "mean_attempts": round(float(attempts.mean()), 2),
             }
         out[scen] = res
@@ -502,26 +532,40 @@ def retry_experiment(seed: int) -> dict[str, Any]:
 
 T_C = 4800
 N_C = 60
-VAR_DRIFT_END = 1.5          # 스케일 1 → 1.5 (26편과 같음)
+VAR_DRIFT_END = 1.5  # 스케일 1 → 1.5 (26편과 같음)
 STEP_T_C = (2000, 2600)
 STEP_CLEAR_T = (1800, 2400)
 STEP_CLEAR_LEN = 800
 LOOP_SCEN = ("null", "drift_002", "drift_004", "var_drift", "step", "step_clear")
-LOOP_POL = ("NEVER", "FIXED_PROACTIVE", "ADAPT_PROACTIVE",
-            "CAUSE_NO_FREEZE", "CAUSE_NO_PLAN", "CAUSE")
+LOOP_POL = (
+    "NEVER",
+    "FIXED_PROACTIVE",
+    "ADAPT_PROACTIVE",
+    "CAUSE_NO_FREEZE",
+    "CAUSE_NO_PLAN",
+    "CAUSE",
+)
 FLAGS = {
     "NEVER": dict(never=True, adapt=False, cause=False, freeze=False, plan=False),
-    "FIXED_PROACTIVE": dict(never=False, adapt=False, cause=False, freeze=False, plan=False),
-    "ADAPT_PROACTIVE": dict(never=False, adapt=True, cause=False, freeze=False, plan=False),
-    "CAUSE_NO_FREEZE": dict(never=False, adapt=True, cause=True, freeze=False, plan=True),
+    "FIXED_PROACTIVE": dict(
+        never=False, adapt=False, cause=False, freeze=False, plan=False
+    ),
+    "ADAPT_PROACTIVE": dict(
+        never=False, adapt=True, cause=False, freeze=False, plan=False
+    ),
+    "CAUSE_NO_FREEZE": dict(
+        never=False, adapt=True, cause=True, freeze=False, plan=True
+    ),
     "CAUSE_NO_PLAN": dict(never=False, adapt=True, cause=True, freeze=True, plan=False),
     "CAUSE": dict(never=False, adapt=True, cause=True, freeze=True, plan=True),
 }
-WARM = 4 * W0                # 진단·드리프트 추정기 준비 구간
+WARM = 4 * W0  # 진단·드리프트 추정기 준비 구간
 PLAN_STD, PLAN_SHRINK = 0, 1
 
 
-def loop_stream(scen: str, rng: np.random.Generator, n: int) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
+def loop_stream(
+    scen: str, rng: np.random.Generator, n: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
     z = D25.gen_ar1(rng, n, T_C, PHI)
     tt = np.arange(T_C, dtype=float)
     step_t = np.full(n, -1, dtype=int)
@@ -536,19 +580,23 @@ def loop_stream(scen: str, rng: np.random.Generator, n: int) -> tuple[np.ndarray
     elif scen == "step":
         step_t = rng.integers(STEP_T_C[0], STEP_T_C[1], size=n)
         for i in range(n):
-            z[i, step_t[i]:, 0] += 2.0
+            z[i, step_t[i] :, 0] += 2.0
     elif scen == "step_clear":
         step_t = rng.integers(STEP_CLEAR_T[0], STEP_CLEAR_T[1], size=n)
         clear_t = step_t + STEP_CLEAR_LEN
         for i in range(n):
-            z[i, step_t[i]:clear_t[i], 0] += 2.0
+            z[i, step_t[i] : clear_t[i], 0] += 2.0
     elif scen != "null":
         raise ValueError(scen)
     return z, step_t, clear_t
 
 
-def run_policy(z: np.ndarray, step_t: np.ndarray | None, policy: str,
-               clear_t: np.ndarray | None = None) -> dict[str, Any]:
+def run_policy(
+    z: np.ndarray,
+    step_t: np.ndarray | None,
+    policy: str,
+    clear_t: np.ndarray | None = None,
+) -> dict[str, Any]:
     """정책 하나를 폐루프로 실행한다.
 
     상태: ACTIVE(0) · COLLECT(1) · VERIFY(2) · FROZEN(3).
@@ -567,7 +615,7 @@ def run_policy(z: np.ndarray, step_t: np.ndarray | None, policy: str,
     inv_act = inv0.copy()
     t_est = np.full(N, W0)
     phase = np.zeros(N, dtype=int)
-    plan = np.zeros(N, dtype=int)                # 0 STD, 1 DRIFT(SHRINK·V0)
+    plan = np.zeros(N, dtype=int)  # 0 STD, 1 DRIFT(SHRINK·V0)
     last_pred = np.zeros(N, dtype=int)
     collect_start = np.zeros(N, dtype=int)
     verify_cnt = np.zeros(N, dtype=int)
@@ -689,7 +737,9 @@ def run_policy(z: np.ndarray, step_t: np.ndarray | None, policy: str,
             phase[idx] = 1
             collect_start[idx] = t
             if fl["plan"]:
-                plan[idx] = np.where(last_pred[idx] == PRED_DRIFT, PLAN_SHRINK, PLAN_STD)
+                plan[idx] = np.where(
+                    last_pred[idx] == PRED_DRIFT, PLAN_SHRINK, PLAN_STD
+                )
             else:
                 plan[idx] = PLAN_STD
 
@@ -737,12 +787,20 @@ def run_policy(z: np.ndarray, step_t: np.ndarray | None, policy: str,
             rf = idx[~ok]
             if len(rf):
                 refusals[rf] += 1
-                step_rf = rf[last_pred[rf] == PRED_STEP] if fl["freeze"] else np.array([], dtype=int)
+                step_rf = (
+                    rf[last_pred[rf] == PRED_STEP]
+                    if fl["freeze"]
+                    else np.array([], dtype=int)
+                )
                 if len(step_rf):
                     phase[step_rf] = 3
                     clear_cnt[step_rf] = 0
                 rest = np.setdiff1d(rf, step_rf, assume_unique=False)
-                drift_rf = rest[last_pred[rest] == PRED_DRIFT] if fl["plan"] else np.array([], dtype=int)
+                drift_rf = (
+                    rest[last_pred[rest] == PRED_DRIFT]
+                    if fl["plan"]
+                    else np.array([], dtype=int)
+                )
                 if len(drift_rf):
                     # 드리프트 때문에 난 거절 — 후보를 그대로 승격
                     m_act[drift_rf] = cand_m[drift_rf]
@@ -769,7 +827,7 @@ def run_policy(z: np.ndarray, step_t: np.ndarray | None, policy: str,
         late_alarm, late_ticks = 0, 0
         for i in range(N):
             ts = int(step_t[i])
-            hit = np.where(alarms[i, ts:min(ts + 200, T)])[0]
+            hit = np.where(alarms[i, ts : min(ts + 200, T)])[0]
             if hit.size:
                 det += 1
                 delays.append(int(hit[0]))
@@ -781,8 +839,11 @@ def run_policy(z: np.ndarray, step_t: np.ndarray | None, policy: str,
         res["late_alarm_pct"] = round(late_alarm / max(late_ticks, 1) * 100, 4)
     if clear_t is not None:
         rp = (first_prom_after_clear >= 0) & (first_prom_after_clear < T)
-        res["rearm_ticks_median"] = (round(float(np.median(first_prom_after_clear[rp] - clear_t[rp])), 1)
-                                     if rp.any() else None)
+        res["rearm_ticks_median"] = (
+            round(float(np.median(first_prom_after_clear[rp] - clear_t[rp])), 1)
+            if rp.any()
+            else None
+        )
         res["rearm_pct"] = round(float(rp.mean() * 100), 1)
         pc, pn = 0, 0
         for i in range(N):
@@ -803,13 +864,19 @@ def loop_experiment(seed: int) -> dict[str, Any]:
             r = run_policy(z, step_t if step_t[0] >= 0 else None, policy, clear_t)
             r["scenario"] = scen
             rows.append(r)
-    return {"rows": rows, "scenarios": list(LOOP_SCEN), "policies": list(LOOP_POL),
-            "T": T_C, "N": N_C}
+    return {
+        "rows": rows,
+        "scenarios": list(LOOP_SCEN),
+        "policies": list(LOOP_POL),
+        "T": T_C,
+        "N": N_C,
+    }
 
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 6. 실행
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def run_all(seed: int = 271001) -> dict[str, Any]:
     t0 = time.perf_counter()
@@ -824,38 +891,84 @@ def run_all(seed: int = 271001) -> dict[str, Any]:
 
     rng_d = np.random.default_rng(seed + 13)
     zd = D25.gen_ar1(rng_d, 16, 120, PHI)
-    fp = {"d2_mean_16x120": round(float(D25.d2_with_true_cov(zd).mean()), 6),
-          "lag1_mean": round(float(np.mean(
-              (zd[:, 1:] * zd[:, :-1]).sum(axis=(1, 2)) / (zd[:, :-1] ** 2).sum(axis=(1, 2))
-          )), 6)}
+    fp = {
+        "d2_mean_16x120": round(float(D25.d2_with_true_cov(zd).mean()), 6),
+        "lag1_mean": round(
+            float(
+                np.mean(
+                    (zd[:, 1:] * zd[:, :-1]).sum(axis=(1, 2))
+                    / (zd[:, :-1] ** 2).sum(axis=(1, 2))
+                )
+            ),
+            6,
+        ),
+    }
 
     runtime = time.perf_counter() - t0
     return {
-        "env": {"machine": platform.machine(), "platform": platform.platform(),
-                "python": platform.python_version(), "numpy": np.__version__,
-                "cpu": os.cpu_count()},
-        "seeds": {"base": seed, "diagnose": seed + 100, "allocation": seed + 200,
-                  "retry": seed + 300, "loop": seed + 400},
+        "env": {
+            "machine": platform.machine(),
+            "platform": platform.platform(),
+            "python": platform.python_version(),
+            "numpy": np.__version__,
+            "cpu": os.cpu_count(),
+        },
+        "seeds": {
+            "base": seed,
+            "diagnose": seed + 100,
+            "allocation": seed + 200,
+            "retry": seed + 300,
+            "loop": seed + 400,
+        },
         "constants": {
-            "D": D, "phi": PHI, "W": W0, "V": V0, "L": L0, "thr_w200": round(THR, 4),
-            "a_min": A_MIN, "a_max": A_MAX, "a_star_const": round(A_STAR_CONST, 4),
+            "D": D,
+            "phi": PHI,
+            "W": W0,
+            "V": V0,
+            "L": L0,
+            "thr_w200": round(THR, 4),
+            "a_min": A_MIN,
+            "a_max": A_MAX,
+            "a_star_const": round(A_STAR_CONST, 4),
             "age_at_promotion": AGE_AT_PROMOTION,
-            "blk_l": BLK_L, "blk_b": BLK_B, "h_var": H_VAR, "check_c": CHECK_C,
-            "th_step": TH_STEP, "th_var": TH_VAR, "th_drift": TH_DRIFT,
-            "clear_q": CLEAR_Q, "clear_thr": round(CLEAR_THR, 2), "clear_hold": CLEAR_HOLD,
-            "h_allow": H_ALLOW, "v_blk": round(V_BLK, 4), "v_w": round(V_W, 4),
+            "blk_l": BLK_L,
+            "blk_b": BLK_B,
+            "h_var": H_VAR,
+            "check_c": CHECK_C,
+            "th_step": TH_STEP,
+            "th_var": TH_VAR,
+            "th_drift": TH_DRIFT,
+            "clear_q": CLEAR_Q,
+            "clear_thr": round(CLEAR_THR, 2),
+            "clear_hold": CLEAR_HOLD,
+            "h_allow": H_ALLOW,
+            "v_blk": round(V_BLK, 4),
+            "v_w": round(V_W, 4),
             "rinv00": round(RINV00, 4),
         },
-        "setup": {"r_eig": [round(float(x), 4) for x in eig],
-                  "ar1_check": {"lag1": round(lag1, 4)},
-                  "sizes": {"N_DIAG": N_DIAG, "T_DIAG": T_DIAG, "N_CAL": N_CAL,
-                            "N_A": N_A, "T_A": T_A, "N_R": N_R, "T_R": T_R,
-                            "N_C": N_C, "T_C": T_C,
-                            "n_policies": len(LOOP_POL), "n_scenarios": len(LOOP_SCEN)}},
-        "samples": {"diagnose": len(_diag_scenarios()) * N_DIAG + N_CAL,
-                    "allocation": N_A * (T_A - W0) * 4,
-                    "retry": N_R * 5,
-                    "loop_ticks": len(LOOP_POL) * len(LOOP_SCEN) * N_C * (T_C - W0)},
+        "setup": {
+            "r_eig": [round(float(x), 4) for x in eig],
+            "ar1_check": {"lag1": round(lag1, 4)},
+            "sizes": {
+                "N_DIAG": N_DIAG,
+                "T_DIAG": T_DIAG,
+                "N_CAL": N_CAL,
+                "N_A": N_A,
+                "T_A": T_A,
+                "N_R": N_R,
+                "T_R": T_R,
+                "N_C": N_C,
+                "T_C": T_C,
+                "n_policies": len(LOOP_POL),
+                "n_scenarios": len(LOOP_SCEN),
+            },
+        },
+        "samples": {
+            "diagnose": len(_diag_scenarios()) * N_DIAG + N_CAL,
+            "allocation": N_A * (T_A - W0) * 4,
+            "retry": N_R * 5,
+            "loop_ticks": len(LOOP_POL) * len(LOOP_SCEN) * N_C * (T_C - W0),
+        },
         "determinism": fp,
         "diagnose": dg,
         "allocation": al,
@@ -875,15 +988,29 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"runtime {res['runtime_s']} s -> {out}")
-    print("calibration", {k: (v["q99"], v["threshold"], v["fp_pct"]) for k, v in res["diagnose"]["calibration"].items()})
+    print(
+        "calibration",
+        {
+            k: (v["q99"], v["threshold"], v["fp_pct"])
+            for k, v in res["diagnose"]["calibration"].items()
+        },
+    )
     for name, s in res["diagnose"]["scenarios"].items():
         print(f"diag {name:<16} acc {s['accuracy']:5.1f} {s['pred']}")
     for scen, r in res["allocation"]["rows"].items():
-        print(f"alloc {scen:<6} std lead {r['std']['lead_ticks']} {r['std']['lead_alarm_pct']:7.3f} post {r['std']['post_alarm_pct']:7.3f} | cause {r['cause']['plan']:<22} lead {r['cause']['lead_ticks']} {r['cause']['lead_alarm_pct']:7.3f} post {r['cause']['post_alarm_pct']:7.3f}")
+        print(
+            f"alloc {scen:<6} std lead {r['std']['lead_ticks']} {r['std']['lead_alarm_pct']:7.3f} post {r['std']['post_alarm_pct']:7.3f} | cause {r['cause']['plan']:<22} lead {r['cause']['lead_ticks']} {r['cause']['lead_alarm_pct']:7.3f} post {r['cause']['post_alarm_pct']:7.3f}"
+        )
     for scen, r in res["retry"]["rows"].items():
-        print("retry", scen, {p: (v["promoted_pct"], v["median_ticks"]) for p, v in r.items()})
+        print(
+            "retry",
+            scen,
+            {p: (v["promoted_pct"], v["median_ticks"]) for p, v in r.items()},
+        )
     for r in res["loop"]["rows"]:
-        print(f"{r['scenario']:<11} {r['policy']:<17} alarm {r['alarm_pct']:7.4f} prom {r['promotions_per_episode']:5.2f} ref {r['refusals_per_episode']:4.2f} duty {r['duty_pct']:5.1f} frz {r['freeze_pct']:5.2f} det {r.get('detect_200_pct')} late {r.get('late_alarm_pct')} rearm {r.get('rearm_ticks_median')} post {r.get('post_clear_alarm_pct')}")
+        print(
+            f"{r['scenario']:<11} {r['policy']:<17} alarm {r['alarm_pct']:7.4f} prom {r['promotions_per_episode']:5.2f} ref {r['refusals_per_episode']:4.2f} duty {r['duty_pct']:5.1f} frz {r['freeze_pct']:5.2f} det {r.get('detect_200_pct')} late {r.get('late_alarm_pct')} rearm {r.get('rearm_ticks_median')} post {r.get('post_clear_alarm_pct')}"
+        )
 
 
 if __name__ == "__main__":

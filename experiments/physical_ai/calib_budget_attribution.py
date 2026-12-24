@@ -57,7 +57,12 @@ D = 6
 COMPONENTS = ("pos_x", "pos_y", "vel_x", "vel_y", "torque", "contact")
 GROUP_IDS = ("POS", "VEL", "TOR", "CON")
 GROUP_LABELS = {"POS": "위치", "VEL": "속도", "TOR": "토크", "CON": "접촉"}
-GROUPS: dict[str, tuple[int, ...]] = {"POS": (0, 1), "VEL": (2, 3), "TOR": (4,), "CON": (5,)}
+GROUPS: dict[str, tuple[int, ...]] = {
+    "POS": (0, 1),
+    "VEL": (2, 3),
+    "TOR": (4,),
+    "CON": (5,),
+}
 COMP_GROUP = ("POS", "POS", "VEL", "VEL", "TOR", "CON")
 
 # 표준화 잔차 상관행렬 — 운동학(위치-속도 0.5)과 토크-접촉(-0.60) 결합
@@ -75,7 +80,7 @@ R_INV = np.linalg.inv(R_CORR)
 LAB_SD = {"pos_mm": 0.7, "vel_mm_s": 7.0, "torque_Nm": 0.12, "contact_N": 1.5}
 
 ALPHA_TICK = 0.001  # 틱당 오탐 예산 0.1 %
-PHI = 0.3           # AR(1) 자기상관 계수 (전 계열 공통)
+PHI = 0.3  # AR(1) 자기상관 계수 (전 계열 공통)
 
 # A. 창 길이 꼬리
 W_VALUES = (25, 50, 100, 200, 400, 800, 1600)
@@ -89,12 +94,12 @@ T_B = 2400
 N_B = 200
 W_B = (50, 200, 400, 800, 1600)
 K_B = (25, 100, 200)
-SCALE_DRIFT_END = 1.45      # 분산 스케일 1.0 → 1.45 (선형)
-MEAN_DRIFT_END = 6.0        # px 평균 0 → 6σ (선형)
-STEP_T = 1800               # 급성 고장 주입 틱 (계단 시나리오 T=3600)
+SCALE_DRIFT_END = 1.45  # 분산 스케일 1.0 → 1.45 (선형)
+MEAN_DRIFT_END = 6.0  # px 평균 0 → 6σ (선형)
+STEP_T = 1800  # 급성 고장 주입 틱 (계단 시나리오 T=3600)
 T_STEP = 3600
-STEP_AMP = 2.0              # px +2σ 계단
-DRIFT_TAIL = 200            # 끝 구간 평균 d² 창
+STEP_AMP = 2.0  # px +2σ 계단
+DRIFT_TAIL = 200  # 끝 구간 평균 d² 창
 
 # D. 귀인
 T_D = 300
@@ -108,6 +113,7 @@ COND_ALPHA = ALPHA_TICK / D  # Bonferroni — 성분 6개
 # ═══════════════════════════════════════════════════════════════════════════
 # 1. 분포 도우미 — χ²_even 분위수 · F 분위수(불완전 베타)
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def _betacf(a: float, b: float, x: float) -> float:
     maxit, eps, fpmin = 200, 3e-14, 1e-300
@@ -149,8 +155,13 @@ def _betainc(a: float, b: float, x: float) -> float:
         return 0.0
     if x >= 1.0:
         return 1.0
-    lbeta = (math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
-             + a * math.log(x) + b * math.log(1.0 - x))
+    lbeta = (
+        math.lgamma(a + b)
+        - math.lgamma(a)
+        - math.lgamma(b)
+        + a * math.log(x)
+        + b * math.log(1.0 - x)
+    )
     if x < (a + 1.0) / (a + b + 2.0):
         return math.exp(lbeta) * _betacf(a, b, x) / a
     return 1.0 - math.exp(lbeta) * _betacf(b, a, 1.0 - x) / b
@@ -218,19 +229,25 @@ def chi1_quantile(p: float) -> float:
     return norm_ppf(0.5 + 0.5 * p) ** 2
 
 
-CHI2_Q999 = chi2_even_quantile(0.999, D)   # d=6 상위 0.1 % ≈ 22.458
-CHI2_MEDIAN = chi2_even_quantile(0.5, D)   # ≈ 5.348
+CHI2_Q999 = chi2_even_quantile(0.999, D)  # d=6 상위 0.1 % ≈ 22.458
+CHI2_MEDIAN = chi2_even_quantile(0.5, D)  # ≈ 5.348
 CHI2_MEAN = float(D)
 CHI2_SD = math.sqrt(2.0 * D)
-CHI1_BONF = chi1_quantile(1.0 - COND_ALPHA)   # Bonferroni 조건부 기각 임계값 ≈ 14.17
+CHI1_BONF = chi1_quantile(1.0 - COND_ALPHA)  # Bonferroni 조건부 기각 임계값 ≈ 14.17
 
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 2. 합성 스트림 · 통계량 · 귀인
 # ═══════════════════════════════════════════════════════════════════════════
 
-def gen_ar1(rng: np.random.Generator, n: int, T: int, phi: float = PHI,
-            R: np.ndarray | None = None) -> np.ndarray:
+
+def gen_ar1(
+    rng: np.random.Generator,
+    n: int,
+    T: int,
+    phi: float = PHI,
+    R: np.ndarray | None = None,
+) -> np.ndarray:
     """한계 공분산 R 인 단위 AR(1): z_t = φ z_{t−1} + √(1−φ²) ε_t."""
     R = R_CORR if R is None else R
     L = np.linalg.cholesky(R)
@@ -262,8 +279,9 @@ def rolling_sums(r: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return cs1, cs2
 
 
-def window_estimate(cs1: np.ndarray, cs2: np.ndarray, t_end: int, W: int
-                    ) -> tuple[np.ndarray, np.ndarray]:
+def window_estimate(
+    cs1: np.ndarray, cs2: np.ndarray, t_end: int, W: int
+) -> tuple[np.ndarray, np.ndarray]:
     """[t_end−W, t_end) 창의 표본 평균과 표본 공분산(ddof=1)의 역행렬."""
     s1 = cs1[:, t_end] - cs1[:, t_end - W]
     m = s1 / W
@@ -312,7 +330,9 @@ def myt_ordered_terms(z: np.ndarray, R: np.ndarray = R_CORR) -> np.ndarray:
     return out
 
 
-def group_marginal_scores(z: np.ndarray, R: np.ndarray = R_CORR) -> dict[str, np.ndarray]:
+def group_marginal_scores(
+    z: np.ndarray, R: np.ndarray = R_CORR
+) -> dict[str, np.ndarray]:
     """그룹별 주변 T²_G = z_Gᵀ R_GG^{-1} z_G — 귀무에서 χ²_{|G|}."""
     out: dict[str, np.ndarray] = {}
     for g, idx in GROUPS.items():
@@ -324,7 +344,9 @@ def group_marginal_scores(z: np.ndarray, R: np.ndarray = R_CORR) -> dict[str, np
     return out
 
 
-def group_conditional_scores(z: np.ndarray, R: np.ndarray = R_CORR) -> dict[str, np.ndarray]:
+def group_conditional_scores(
+    z: np.ndarray, R: np.ndarray = R_CORR
+) -> dict[str, np.ndarray]:
     """그룹 조건부 T²_{G|−G} = d²_all − T²_{−G} — 귀무에서 χ²_{|G|}."""
     dall = np.einsum("ni,ij,nj->n", z, np.linalg.inv(R), z)
     out: dict[str, np.ndarray] = {}
@@ -340,7 +362,7 @@ def group_conditional_scores(z: np.ndarray, R: np.ndarray = R_CORR) -> dict[str,
 def attribute(z_row: np.ndarray) -> dict[str, str]:
     """한 잔차 벡터(알람 시점)를 4가지 방법으로 귀인 → 그룹 ID."""
     z = z_row[None, :]
-    marg_var = int(np.argmax(z_row ** 2))
+    marg_var = int(np.argmax(z_row**2))
     gm = group_marginal_scores(z)
     mg = max(GROUP_IDS, key=lambda g: float(gm[g][0]))
     cond = myt_conditional_terms(z)[0]
@@ -383,6 +405,7 @@ def fault_vector(family: str, amp: float) -> np.ndarray:
 # 3. 실험 A — 창 길이 꼬리
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 def window_tail_experiment(seed: int) -> dict[str, Any]:
     rng = np.random.default_rng(seed)
     r = gen_ar1(rng, N_A, T_A, PHI)
@@ -393,7 +416,7 @@ def window_tail_experiment(seed: int) -> dict[str, Any]:
         d2_list = []
         d2_true_list = []
         for t in ticks:
-            win = r[:, t - W:t, :]
+            win = r[:, t - W : t, :]
             m = win.mean(axis=1)
             c = win - m[:, None, :]
             S = np.einsum("nwi,nwj->nij", c, c) / (W - 1)
@@ -420,8 +443,12 @@ def window_tail_experiment(seed: int) -> dict[str, Any]:
             "q999_ratio": round(q999 / CHI2_Q999, 4),
             "f_theory_q999": round(c_f, 4),
             "f_theory_ratio": round(c_f / CHI2_Q999, 4),
-            "fpr_theory_f_pct": round(float(100.0 * (1.0 - f_cdf(
-                CHI2_Q999 * (W - D) / (D * (W - 1)), D, W - D))), 4),
+            "fpr_theory_f_pct": round(
+                float(
+                    100.0 * (1.0 - f_cdf(CHI2_Q999 * (W - D) / (D * (W - 1)), D, W - D))
+                ),
+                4,
+            ),
             "n_eff": round(neff, 2),
             "f_neff_q999": round(c_f_neff, 4),
             "f_neff_ratio": round(c_f_neff / CHI2_Q999, 4),
@@ -435,8 +462,10 @@ def window_tail_experiment(seed: int) -> dict[str, Any]:
 # 4. 실험 B — 드리프트 · 재적합 주기
 # ═══════════════════════════════════════════════════════════════════════════
 
-def run_episodes(stream: np.ndarray, W: int, K: int, thr: float,
-                 guard: bool = True) -> dict[str, np.ndarray]:
+
+def run_episodes(
+    stream: np.ndarray, W: int, K: int, thr: float, guard: bool = True
+) -> dict[str, np.ndarray]:
     """창 W · 주기 K · 가드(알람 시 재적합 동결) 재적합 감시를 스트림 배치에 실행.
 
     반환: alarms (N,T), d2 (N,T) — 워밍업 t<W 는 False/0.
@@ -461,7 +490,9 @@ def run_episodes(stream: np.ndarray, W: int, K: int, thr: float,
                 m_new, inv_new = window_estimate(cs1, cs2, t, W)
                 mean = np.where(do[:, None], m_new, mean)
                 inv = np.where(do[:, None, None], inv_new, inv)
-            since_refit[:] = False   # 다음 재적합 기회에는 다시 시도한다 (동결은 한 주기)
+            since_refit[:] = (
+                False  # 다음 재적합 기회에는 다시 시도한다 (동결은 한 주기)
+            )
     return {"alarms": alarms, "d2": d2}
 
 
@@ -482,13 +513,16 @@ def make_stream(scenario: str, rng: np.random.Generator, T: int, N: int) -> np.n
 
 def drift_experiment(seed: int, thresholds: dict[str, float]) -> dict[str, Any]:
     rows = []
-    for scen_idx, scenario in enumerate(("null", "scale_drift", "mean_drift", "step_fault")):
+    for scen_idx, scenario in enumerate(
+        ("null", "scale_drift", "mean_drift", "step_fault")
+    ):
         for W in W_B:
             thr = thresholds[str(W)]
             for K in K_B:
-                for guard in ((True, False) if scenario == "step_fault" else (True,)):
-                    rng = np.random.default_rng(seed + 1000 * scen_idx + 10 * W + K
-                                                + (0 if guard else 77777))
+                for guard in (True, False) if scenario == "step_fault" else (True,):
+                    rng = np.random.default_rng(
+                        seed + 1000 * scen_idx + 10 * W + K + (0 if guard else 77777)
+                    )
                     T_s = T_STEP if scenario == "step_fault" else T_B
                     stream = make_stream(scenario, rng, T_s, N_B)
                     res = run_episodes(stream, W, K, thr, guard=guard)
@@ -497,7 +531,10 @@ def drift_experiment(seed: int, thresholds: dict[str, float]) -> dict[str, Any]:
                     n_alarm = al[:, ev].sum(axis=1)
                     detected = n_alarm > 0
                     row: dict[str, Any] = {
-                        "scenario": scenario, "W": W, "K": K, "guard": bool(guard),
+                        "scenario": scenario,
+                        "W": W,
+                        "K": K,
+                        "guard": bool(guard),
                         "T": T_s,
                         "thr": round(float(thr), 4),
                         "cost_W_over_K": round(W / K, 2),
@@ -507,17 +544,27 @@ def drift_experiment(seed: int, thresholds: dict[str, float]) -> dict[str, Any]:
                         "mean_d2_end": round(float(d2[:, -DRIFT_TAIL:].mean()), 3),
                     }
                     if scenario == "step_fault":
-                        post = al[:, STEP_T:STEP_T + 200]
+                        post = al[:, STEP_T : STEP_T + 200]
                         post_alarms = np.argmax(post, axis=1)
                         det200 = np.any(post, axis=1)
                         row["acute_alarm_pct"] = round(float(post.mean() * 100), 4)
-                        row["late_alarm_pct"] = round(float(al[:, -DRIFT_TAIL:].mean() * 100), 4)
-                        row["pre_alarm_pct"] = round(float(al[:, W:STEP_T].mean() * 100), 4)
-                        row["detect_within_200_pct"] = round(float(det200.mean() * 100), 2)
+                        row["late_alarm_pct"] = round(
+                            float(al[:, -DRIFT_TAIL:].mean() * 100), 4
+                        )
+                        row["pre_alarm_pct"] = round(
+                            float(al[:, W:STEP_T].mean() * 100), 4
+                        )
+                        row["detect_within_200_pct"] = round(
+                            float(det200.mean() * 100), 2
+                        )
                         if det200.any():
                             delay = post_alarms[det200]
-                            row["median_delay_ticks"] = round(float(np.median(delay)), 1)
-                            row["p90_delay_ticks"] = round(float(np.percentile(delay, 90)), 1)
+                            row["median_delay_ticks"] = round(
+                                float(np.median(delay)), 1
+                            )
+                            row["p90_delay_ticks"] = round(
+                                float(np.percentile(delay, 90)), 1
+                            )
                         else:
                             row["median_delay_ticks"] = None
                             row["p90_delay_ticks"] = None
@@ -528,6 +575,7 @@ def drift_experiment(seed: int, thresholds: dict[str, float]) -> dict[str, Any]:
 # ═══════════════════════════════════════════════════════════════════════════
 # 5. 실험 D — 성분별 귀인
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def attribution_experiment(seed: int) -> dict[str, Any]:
     out: dict[str, Any] = {"amps": {}}
@@ -542,8 +590,16 @@ def attribution_experiment(seed: int) -> dict[str, Any]:
             alarms = d2 > CHI2_Q999
             detected = np.any(alarms, axis=1)
             first_idx = np.argmax(alarms, axis=1)
-            counts = {m: 0 for m in ("marginal_var", "marginal_group", "myt_cond_var",
-                                     "myt_cond_group", "myt_ordered")}
+            counts = {
+                m: 0
+                for m in (
+                    "marginal_var",
+                    "marginal_group",
+                    "myt_cond_var",
+                    "myt_cond_group",
+                    "myt_ordered",
+                )
+            }
             top_cond: dict[str, int] = {}
             ord_shares: list[float] = []
             cond_flags = 0
@@ -568,19 +624,34 @@ def attribution_experiment(seed: int) -> dict[str, Any]:
                 med_delay = p90_delay = None
             fam_res[fam] = {
                 "detect_pct": round(n_det / N_D * 100, 2),
-                "median_delay_ticks": None if med_delay is None else round(med_delay, 1),
+                "median_delay_ticks": None
+                if med_delay is None
+                else round(med_delay, 1),
                 "p90_delay_ticks": None if p90_delay is None else round(p90_delay, 1),
-                "accuracy_pct": {m: round(counts[m] / max(n_det, 1) * 100, 2) for m in counts},
-                "misattribution_pct": {m: round(100.0 - counts[m] / max(n_det, 1) * 100, 2)
-                                       for m in counts},
+                "accuracy_pct": {
+                    m: round(counts[m] / max(n_det, 1) * 100, 2) for m in counts
+                },
+                "misattribution_pct": {
+                    m: round(100.0 - counts[m] / max(n_det, 1) * 100, 2) for m in counts
+                },
                 "top_cond_var": top_cond,
                 "cond_flag_pct": round(cond_flags / max(n_det, 1) * 100, 2),
-                "median_ord_share_pct": round(float(np.median(ord_shares) * 100), 1) if ord_shares else None,
+                "median_ord_share_pct": round(float(np.median(ord_shares) * 100), 1)
+                if ord_shares
+                else None,
             }
         # 전체 평균
         avg = {}
-        for m in ("marginal_var", "marginal_group", "myt_cond_var", "myt_cond_group", "myt_ordered"):
-            avg[m] = round(float(np.mean([fam_res[f]["accuracy_pct"][m] for f in FAMILIES])), 2)
+        for m in (
+            "marginal_var",
+            "marginal_group",
+            "myt_cond_var",
+            "myt_cond_group",
+            "myt_ordered",
+        ):
+            avg[m] = round(
+                float(np.mean([fam_res[f]["accuracy_pct"][m] for f in FAMILIES])), 2
+            )
         out["amps"][str(amp)] = {"families": fam_res, "overall_accuracy_pct": avg}
         if amp == ATT_AMPS[0]:
             # 귀무(고장 없음)에서의 알람·귀인 — 오귀인(false attribution) 기준선
@@ -590,8 +661,16 @@ def attribution_experiment(seed: int) -> dict[str, Any]:
             alarms = d2 > CHI2_Q999
             idx = np.argwhere(alarms)
             n_al = int(idx.shape[0])
-            labels = {m: {g: 0 for g in GROUP_IDS} for m in
-                      ("marginal_var", "marginal_group", "myt_cond_var", "myt_cond_group", "myt_ordered")}
+            labels = {
+                m: {g: 0 for g in GROUP_IDS}
+                for m in (
+                    "marginal_var",
+                    "marginal_group",
+                    "myt_cond_var",
+                    "myt_cond_group",
+                    "myt_ordered",
+                )
+            }
             flag_cnt = 0
             for i, t in idx:
                 a = attribute(z[i, WARM_D + t, :])
@@ -603,8 +682,13 @@ def attribution_experiment(seed: int) -> dict[str, Any]:
                 "alarm_ticks": n_al,
                 "alarm_rate_pct": round(n_al / (N_D * (T_D - WARM_D)) * 100, 4),
                 "cond_flag_pct_of_alarms": round(flag_cnt / max(n_al, 1) * 100, 2),
-                "label_share_pct": {m: {g: round(labels[m][g] / max(n_al, 1) * 100, 1)
-                                        for g in GROUP_IDS} for m in labels},
+                "label_share_pct": {
+                    m: {
+                        g: round(labels[m][g] / max(n_al, 1) * 100, 1)
+                        for g in GROUP_IDS
+                    }
+                    for m in labels
+                },
             }
     return out
 
@@ -612,6 +696,7 @@ def attribution_experiment(seed: int) -> dict[str, Any]:
 # ═══════════════════════════════════════════════════════════════════════════
 # 6. 실행
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def run_all(seed: int = 251001) -> dict[str, Any]:
     t0 = time.perf_counter()
@@ -629,33 +714,72 @@ def run_all(seed: int = 251001) -> dict[str, Any]:
     # 결정론 지문 — 같은 씨드로 다시 굴린 16스트림의 d² 평균
     rng_d = np.random.default_rng(seed + 13)
     zd = gen_ar1(rng_d, 16, 120, PHI)
-    fp = {"d2_mean_16x120": round(float(d2_with_true_cov(zd).mean()), 6),
-          "lag1_mean": round(float(np.mean(
-              (zd[:, 1:] * zd[:, :-1]).sum(axis=(1, 2)) / (zd[:, :-1] ** 2).sum(axis=(1, 2))
-          )), 6)}
+    fp = {
+        "d2_mean_16x120": round(float(d2_with_true_cov(zd).mean()), 6),
+        "lag1_mean": round(
+            float(
+                np.mean(
+                    (zd[:, 1:] * zd[:, :-1]).sum(axis=(1, 2))
+                    / (zd[:, :-1] ** 2).sum(axis=(1, 2))
+                )
+            ),
+            6,
+        ),
+    }
 
     runtime = time.perf_counter() - t0
     return {
-        "env": {"machine": platform.machine(), "platform": platform.platform(),
-                "python": platform.python_version(), "numpy": np.__version__,
-                "cpu": os.cpu_count()},
-        "seeds": {"base": seed, "window_tail": seed + 100, "drift": seed + 200,
-                  "attribution": seed + 500},
-        "constants": {"D": D, "components": list(COMPONENTS), "groups": GROUP_IDS,
-                      "alpha_tick": ALPHA_TICK, "phi": PHI,
-                      "chi2_q999": round(CHI2_Q999, 4), "chi2_median": round(CHI2_MEDIAN, 4),
-                      "chi2_mean": CHI2_MEAN, "chi2_sd": round(CHI2_SD, 4),
-                      "chi1_bonf": round(CHI1_BONF, 4), "cond_alpha": COND_ALPHA},
-        "setup": {"lab_sd": LAB_SD, "r_eig": [round(float(x), 4) for x in eig],
-                  "ar1_check": {"lag1": round(lag1, 4), "lag2": round(lag2, 4)},
-                  "steps": {"T_A": T_A, "N_A": N_A, "T_B": T_B, "N_B": N_B,
-                            "W_B": list(W_B), "K_B": list(K_B), "T_D": T_D, "N_D": N_D,
-                            "warm_d": WARM_D, "step_t": STEP_T, "step_amp": STEP_AMP,
-                            "scale_drift_end": SCALE_DRIFT_END,
-                            "mean_drift_end": MEAN_DRIFT_END}},
-        "samples": {"window_tail": sum(v["n_eval"] for v in wt.values()),
-                    "drift_episodes": len(dr["rows"]) * N_B,
-                    "attribution_episodes": len(ATT_AMPS) * (len(FAMILIES) + 1) * N_D},
+        "env": {
+            "machine": platform.machine(),
+            "platform": platform.platform(),
+            "python": platform.python_version(),
+            "numpy": np.__version__,
+            "cpu": os.cpu_count(),
+        },
+        "seeds": {
+            "base": seed,
+            "window_tail": seed + 100,
+            "drift": seed + 200,
+            "attribution": seed + 500,
+        },
+        "constants": {
+            "D": D,
+            "components": list(COMPONENTS),
+            "groups": GROUP_IDS,
+            "alpha_tick": ALPHA_TICK,
+            "phi": PHI,
+            "chi2_q999": round(CHI2_Q999, 4),
+            "chi2_median": round(CHI2_MEDIAN, 4),
+            "chi2_mean": CHI2_MEAN,
+            "chi2_sd": round(CHI2_SD, 4),
+            "chi1_bonf": round(CHI1_BONF, 4),
+            "cond_alpha": COND_ALPHA,
+        },
+        "setup": {
+            "lab_sd": LAB_SD,
+            "r_eig": [round(float(x), 4) for x in eig],
+            "ar1_check": {"lag1": round(lag1, 4), "lag2": round(lag2, 4)},
+            "steps": {
+                "T_A": T_A,
+                "N_A": N_A,
+                "T_B": T_B,
+                "N_B": N_B,
+                "W_B": list(W_B),
+                "K_B": list(K_B),
+                "T_D": T_D,
+                "N_D": N_D,
+                "warm_d": WARM_D,
+                "step_t": STEP_T,
+                "step_amp": STEP_AMP,
+                "scale_drift_end": SCALE_DRIFT_END,
+                "mean_drift_end": MEAN_DRIFT_END,
+            },
+        },
+        "samples": {
+            "window_tail": sum(v["n_eval"] for v in wt.values()),
+            "drift_episodes": len(dr["rows"]) * N_B,
+            "attribution_episodes": len(ATT_AMPS) * (len(FAMILIES) + 1) * N_D,
+        },
         "determinism": fp,
         "window_tail": wt,
         "drift": dr,
@@ -675,9 +799,11 @@ def main() -> None:
     out.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"runtime {res['runtime_s']} s -> {out}")
     for W, v in res["window_tail"].items():
-        print(f"W={W:>4}  q999={v['q999_emp']:7.3f} ({v['q999_ratio']:5.2f}x chi2)  "
-              f"FPR_chi2={v['fpr_chi2_pct']:6.3f}%  F{n_eff_str(v)}={v['f_neff_q999']:7.3f}  "
-              f"FPR@neff={v['fpr_neff_theory_pct']:6.3f}%")
+        print(
+            f"W={W:>4}  q999={v['q999_emp']:7.3f} ({v['q999_ratio']:5.2f}x chi2)  "
+            f"FPR_chi2={v['fpr_chi2_pct']:6.3f}%  F{n_eff_str(v)}={v['f_neff_q999']:7.3f}  "
+            f"FPR@neff={v['fpr_neff_theory_pct']:6.3f}%"
+        )
 
 
 def n_eff_str(v: dict[str, Any]) -> str:

@@ -50,13 +50,13 @@ except ImportError:  # 워크스페이스 단독 실행 때
 # A. 벤치 모델 — 1축 서보 (g·u − β·v − μ·tanh(v/V0))
 # ═══════════════════════════════════════════════════════════════════════════
 
-DT = 0.02                       # 50 Hz
-N_BENCH = 300                   # 6 s 벤치 자극
-X_SIGMA = 0.003                 # 위치 측정 잡음 3 mm
-V0 = 0.05                       # 쿨롱 마찰 무릎 속도
-THETA_TRUE = (1.8, 0.9, 0.35)   # 실기 (g m/s², β 1/s, μ m/s²)
+DT = 0.02  # 50 Hz
+N_BENCH = 300  # 6 s 벤치 자극
+X_SIGMA = 0.003  # 위치 측정 잡음 3 mm
+V0 = 0.05  # 쿨롱 마찰 무릎 속도
+THETA_TRUE = (1.8, 0.9, 0.35)  # 실기 (g m/s², β 1/s, μ m/s²)
 THETA_SIM = (2.25, 0.60, 0.18)  # 시뮬레이터 노미널 — 낙관적(g↑, β↓, μ↓)
-SCALE = (1.0, 1.0, 0.5)         # 파라미터 스케일(조건수 계산용)
+SCALE = (1.0, 1.0, 0.5)  # 파라미터 스케일(조건수 계산용)
 SYSID_SEEDS = 30
 
 
@@ -74,11 +74,15 @@ def simulate(u: Sequence[float], theta: Sequence[float]) -> list[float]:
     return xs
 
 
-def observe(theta: Sequence[float], u: Sequence[float], rng: random.Random) -> list[float]:
+def observe(
+    theta: Sequence[float], u: Sequence[float], rng: random.Random
+) -> list[float]:
     return [x + rng.gauss(0.0, X_SIGMA) for x in simulate(u, theta)]
 
 
-def jacobian(theta: Sequence[float], u: Sequence[float], eps: float = 1e-4) -> list[list[float]]:
+def jacobian(
+    theta: Sequence[float], u: Sequence[float], eps: float = 1e-4
+) -> list[list[float]]:
     """출력오차 민감도 ∂x̂/∂θ — 3개 열, 각 길이 len(u)+1."""
     base = simulate(u, theta)
     cols = []
@@ -97,8 +101,13 @@ def scaled_fisher(theta: Sequence[float], u: Sequence[float]) -> np.ndarray:
     return J.T @ J
 
 
-def fit_gauss_newton(theta0: Sequence[float], u: Sequence[float], y: Sequence[float],
-                     iters: int = 15, damp: float = 1e-3) -> tuple[list[float], np.ndarray, float]:
+def fit_gauss_newton(
+    theta0: Sequence[float],
+    u: Sequence[float],
+    y: Sequence[float],
+    iters: int = 15,
+    damp: float = 1e-3,
+) -> tuple[list[float], np.ndarray, float]:
     """출력오차를 가우스-뉴턴(르벤버그 감쇠)으로 최소화해 (θ̂, 스케일 피셔 정보, 잔차 제곱합)."""
     th = list(theta0)
     lam = damp
@@ -109,7 +118,9 @@ def fit_gauss_newton(theta0: Sequence[float], u: Sequence[float], y: Sequence[fl
         cost = float(r @ r)
         J = np.array(jacobian(th, u)).T
         F = J.T @ J
-        step = np.linalg.solve(F + lam * np.diag([F[i, i] + 1e-9 for i in range(3)]), -J.T @ r)
+        step = np.linalg.solve(
+            F + lam * np.diag([F[i, i] + 1e-9 for i in range(3)]), -J.T @ r
+        )
         cand = [th[i] + step[i] for i in range(3)]
         cm = simulate(u, cand)
         ccost = float(np.sum((np.array(cm) - np.array(y)) ** 2))
@@ -163,8 +174,9 @@ def _block_library(L: int = 15) -> dict[str, list[float]]:
     return lib
 
 
-def design_a_optimal(theta_ref: Sequence[float] = THETA_SIM, n: int = N_BENCH, L: int = 15
-                     ) -> tuple[list[float], list[str]]:
+def design_a_optimal(
+    theta_ref: Sequence[float] = THETA_SIM, n: int = N_BENCH, L: int = 15
+) -> tuple[list[float], list[str]]:
     """실험계획법 — 15틱 블록 20개의 조합을 국소 탐색으로 바꿔가며 tr(F⁻¹)(스케일)를 최소화(A-최적)."""
     lib = _block_library(L)
     names = list(lib)
@@ -194,14 +206,23 @@ def design_a_optimal(theta_ref: Sequence[float] = THETA_SIM, n: int = N_BENCH, L
     return [x for b in cur for x in lib[b]], cur
 
 
-def phi(*, rms_rel: float, rel_list: Sequence[float], cov_pct: float, cond: float, resid_mm: float,
-        median_rel: float = 0.0) -> dict[str, Any]:
-    return {"rms_rel_err_pct": round(100 * rms_rel, 3),
-            "median_rel_err_pct": round(100 * median_rel, 3),
-            "per_param_median_pct": [round(100 * r, 3) for r in rel_list],
-            "ci95_coverage_pct": round(cov_pct, 1),
-            "cond_median": round(cond, 1),
-            "resid_rms_mm": round(resid_mm, 3)}
+def phi(
+    *,
+    rms_rel: float,
+    rel_list: Sequence[float],
+    cov_pct: float,
+    cond: float,
+    resid_mm: float,
+    median_rel: float = 0.0,
+) -> dict[str, Any]:
+    return {
+        "rms_rel_err_pct": round(100 * rms_rel, 3),
+        "median_rel_err_pct": round(100 * median_rel, 3),
+        "per_param_median_pct": [round(100 * r, 3) for r in rel_list],
+        "ci95_coverage_pct": round(cov_pct, 1),
+        "cond_median": round(cond, 1),
+        "resid_rms_mm": round(resid_mm, 3),
+    }
 
 
 def run_sysid(seeds: int = SYSID_SEEDS) -> dict[str, Any]:
@@ -218,8 +239,14 @@ def run_sysid(seeds: int = SYSID_SEEDS) -> dict[str, Any]:
     }
     out: dict[str, Any] = {"designs": {}, "aopt_blocks": aopt_blocks}
     rel_sim = [abs(THETA_SIM[k] - THETA_TRUE[k]) / THETA_TRUE[k] for k in range(3)]
-    out["designs"]["none"] = phi(rms_rel=math.sqrt(sum(r * r for r in rel_sim) / 3), rel_list=rel_sim,
-                                 cov_pct=0.0, cond=float("inf"), resid_mm=float("nan"), median_rel=0.0)
+    out["designs"]["none"] = phi(
+        rms_rel=math.sqrt(sum(r * r for r in rel_sim) / 3),
+        rel_list=rel_sim,
+        cov_pct=0.0,
+        cond=float("inf"),
+        resid_mm=float("nan"),
+        median_rel=0.0,
+    )
     out["designs"]["none"]["cond_median"] = None
     out["designs"]["none"]["resid_rms_mm"] = None
     out["designs"]["none"]["ci95_coverage_pct"] = None
@@ -241,9 +268,11 @@ def run_sysid(seeds: int = SYSID_SEEDS) -> dict[str, Any]:
             for k in range(3):
                 Fn[k, :] *= SCALE[k]
                 Fn[:, k] *= SCALE[k]
-            cov = np.linalg.inv(Fn + 1e-9 * np.eye(3)) * X_SIGMA ** 2
+            cov = np.linalg.inv(Fn + 1e-9 * np.eye(3)) * X_SIGMA**2
             se = np.sqrt(np.diag(cov))
-            covs.append(all(abs(th[k] - THETA_TRUE[k]) <= 1.96 * se[k] for k in range(3)))
+            covs.append(
+                all(abs(th[k] - THETA_TRUE[k]) <= 1.96 * se[k] for k in range(3))
+            )
             conds.append(float(np.linalg.cond(Fn)))
             rel = [abs(th[k] - THETA_TRUE[k]) / THETA_TRUE[k] for k in range(3)]
             errs.append(math.sqrt(sum(r * r for r in rel) / 3))
@@ -255,12 +284,16 @@ def run_sysid(seeds: int = SYSID_SEEDS) -> dict[str, Any]:
                 out.setdefault("posterior", {})[name] = {
                     "theta_hat": [round(float(v), 5) for v in th],
                     "rel_err_pct": [round(100 * r, 3) for r in rel],
-                    "se_rel_pct": [round(100 * float(se[k] / THETA_TRUE[k]), 3) for k in range(3)],
+                    "se_rel_pct": [
+                        round(100 * float(se[k] / THETA_TRUE[k]), 3) for k in range(3)
+                    ],
                     "sd_hat": [round(float(se[k]), 5) for k in range(3)],
                 }
         out["designs"][name] = phi(
-            rms_rel=statistics.mean(errs), rel_list=[statistics.median(x) for x in par_sd_err],
-            cov_pct=100 * sum(covs) / seeds, cond=statistics.median(conds),
+            rms_rel=statistics.mean(errs),
+            rel_list=[statistics.median(x) for x in par_sd_err],
+            cov_pct=100 * sum(covs) / seeds,
+            cond=statistics.median(conds),
             resid_mm=1000 * math.sqrt(statistics.mean(costs) / (N_BENCH + 1)),
             median_rel=statistics.median(med_errs),
         )
@@ -269,14 +302,18 @@ def run_sysid(seeds: int = SYSID_SEEDS) -> dict[str, Any]:
 
 
 # ── 온라인 확장 칼만 필터(EKF) — 상태 (x, v) + 파라미터 (g, β, μ) 5상태 동시 추정 ──
-def ekf_identify(u: Sequence[float], y: Sequence[float], theta0: Sequence[float] = THETA_SIM,
-                 q_v: float = 0.02) -> list[np.ndarray]:
+def ekf_identify(
+    u: Sequence[float],
+    y: Sequence[float],
+    theta0: Sequence[float] = THETA_SIM,
+    q_v: float = 0.02,
+) -> list[np.ndarray]:
     """위치만 재는 축에서 5상태 EKF 로 (x, v, g, β, μ) 를 틱마다 갱신한다."""
     dt = DT
     s = np.array([0.0, 0.0, float(theta0[0]), float(theta0[1]), float(theta0[2])])
-    P = np.diag([X_SIGMA ** 2, 0.01, 1.0, 1.0, 0.5])
-    Q = np.diag([1e-10, q_v ** 2 * dt, 1e-10, 1e-10, 1e-10])
-    R = X_SIGMA ** 2
+    P = np.diag([X_SIGMA**2, 0.01, 1.0, 1.0, 0.5])
+    Q = np.diag([1e-10, q_v**2 * dt, 1e-10, 1e-10, 1e-10])
+    R = X_SIGMA**2
     H = np.array([1.0, 0.0, 0.0, 0.0, 0.0])
     hist: list[np.ndarray] = []
     for t in range(len(u)):
@@ -284,11 +321,15 @@ def ekf_identify(u: Sequence[float], y: Sequence[float], theta0: Sequence[float]
         th = math.tanh(v / V0)
         sech2 = 1.0 - th * th
         s_pred = np.array([x + dt * v, v + dt * (g * u[t] - b * v - mu * th), g, b, mu])
-        A = np.array([[1.0, dt, 0.0, 0.0, 0.0],
-                      [0.0, 1.0 - dt * (b + mu / V0 * sech2), dt * u[t], -dt * v, -dt * th],
-                      [0.0, 0.0, 1.0, 0.0, 0.0],
-                      [0.0, 0.0, 0.0, 1.0, 0.0],
-                      [0.0, 0.0, 0.0, 0.0, 1.0]])
+        A = np.array(
+            [
+                [1.0, dt, 0.0, 0.0, 0.0],
+                [0.0, 1.0 - dt * (b + mu / V0 * sech2), dt * u[t], -dt * v, -dt * th],
+                [0.0, 0.0, 1.0, 0.0, 0.0],
+                [0.0, 0.0, 0.0, 1.0, 0.0],
+                [0.0, 0.0, 0.0, 0.0, 1.0],
+            ]
+        )
         P_pred = A @ P @ A.T + Q
         S = float(H @ P_pred @ H.T) + R
         K = P_pred @ H.T / S
@@ -316,8 +357,12 @@ def run_ekf(seeds: int = SYSID_SEEDS) -> dict[str, Any]:
                 par[cp][k].append(rel[k])
     return {
         "seeds": seeds,
-        "rms_rel_err_pct_at": {str(cp): round(100 * statistics.mean(errs[cp]), 2) for cp in checkpoints},
-        "per_param_median_pct_at_300": [round(100 * statistics.median(x), 2) for x in par[300]],
+        "rms_rel_err_pct_at": {
+            str(cp): round(100 * statistics.mean(errs[cp]), 2) for cp in checkpoints
+        },
+        "per_param_median_pct_at_300": [
+            round(100 * statistics.median(x), 2) for x in par[300]
+        ],
     }
 
 
@@ -325,14 +370,14 @@ def run_ekf(seeds: int = SYSID_SEEDS) -> dict[str, Any]:
 # B. 폐루프 과제 — 0.5 m 이동·정착 + 도메인 랜덤화
 # ═══════════════════════════════════════════════════════════════════════════
 
-T_TICKS = 150              # 3.0 s 데드라인
+T_TICKS = 150  # 3.0 s 데드라인
 TARGET = 0.5
-TOL = 0.005                # ±5 mm
-OVERSHOOT = 0.015          # +15 mm 초과 = 오버슈트
-SETTLE_TICKS = 10          # 0.2 s 연속 정착
+TOL = 0.005  # ±5 mm
+OVERSHOOT = 0.015  # +15 mm 초과 = 오버슈트
+SETTLE_TICKS = 10  # 0.2 s 연속 정착
 FRICTION_RANGE = (0.65, 1.35)
 MASS_RANGE = (1.0, 2.2)
-DELAY_MAX = 4              # 0~4틱 = 0~80 ms
+DELAY_MAX = 4  # 0~4틱 = 0~80 ms
 DEPLOY_N = 200
 DR_SEEDS_TRAIN = 12
 CEM_GENS = 20
@@ -340,7 +385,9 @@ CEM_POP = 36
 CEM_ELITE = 8
 
 
-def run_task(policy: Sequence[float], g: float, b: float, mu: float, delay: int, mass: float) -> dict[str, Any]:
+def run_task(
+    policy: Sequence[float], g: float, b: float, mu: float, delay: int, mass: float
+) -> dict[str, Any]:
     """제어기 (kp, kd, ki) 로 0 → TARGET 이동. 결과: success / overshoot / undershoot / timeout."""
     kp, kd, ki = policy
     x = 0.0
@@ -375,11 +422,18 @@ def run_task(policy: Sequence[float], g: float, b: float, mu: float, delay: int,
         outcome = "undershoot"
     else:
         outcome = "timeout"
-    return {"outcome": outcome, "max_x": max_x, "x_end": x, "settled_at": settled_at,
-            "time_s": None if settled_at is None else round(settled_at * DT, 3)}
+    return {
+        "outcome": outcome,
+        "max_x": max_x,
+        "x_end": x,
+        "settled_at": settled_at,
+        "time_s": None if settled_at is None else round(settled_at * DT, 3),
+    }
 
 
-def deploy_scenario(theta: Sequence[float], a_f: float, a_p: float, a_l: float) -> tuple[float, float, float, int, float]:
+def deploy_scenario(
+    theta: Sequence[float], a_f: float, a_p: float, a_l: float
+) -> tuple[float, float, float, int, float]:
     """운용 변화 (a_f, a_p, a_l) ∈ [0,1]³ → (g, β, μ_eff, 지연 틱, 질량)."""
     g, b, mu = theta
     mu_eff = mu * (FRICTION_RANGE[0] + (FRICTION_RANGE[1] - FRICTION_RANGE[0]) * a_f)
@@ -388,12 +442,19 @@ def deploy_scenario(theta: Sequence[float], a_f: float, a_p: float, a_l: float) 
     return g, b, mu_eff, delay, mass
 
 
-def deployment_scenarios(n: int = DEPLOY_N, seed: int = 2024) -> list[tuple[float, float, float, int, float]]:
+def deployment_scenarios(
+    n: int = DEPLOY_N, seed: int = 2024
+) -> list[tuple[float, float, float, int, float]]:
     rng = random.Random(seed)
-    return [deploy_scenario(THETA_TRUE, rng.random(), rng.random(), rng.random()) for _ in range(n)]
+    return [
+        deploy_scenario(THETA_TRUE, rng.random(), rng.random(), rng.random())
+        for _ in range(n)
+    ]
 
 
-def score_policy(policy: Sequence[float], scenarios: Sequence[tuple[float, float, float, int, float]]) -> float:
+def score_policy(
+    policy: Sequence[float], scenarios: Sequence[tuple[float, float, float, int, float]]
+) -> float:
     tot = 0.0
     for sc in scenarios:
         r = run_task(policy, *sc)
@@ -408,7 +469,9 @@ def score_policy(policy: Sequence[float], scenarios: Sequence[tuple[float, float
     return tot / len(scenarios)
 
 
-def cem_policy(scenarios: Sequence[tuple[float, float, float, int, float]], seed: int = 7) -> list[float]:
+def cem_policy(
+    scenarios: Sequence[tuple[float, float, float, int, float]], seed: int = 7
+) -> list[float]:
     """교차 엔트로피법 — 제어기 (kp, kd, ki) 를 시나리오 평균 점수 최대로 탐색."""
     rng = random.Random(seed)
     mean = [6.0, 2.0, 1.0]
@@ -431,7 +494,9 @@ def cem_policy(scenarios: Sequence[tuple[float, float, float, int, float]], seed
     return [round(v, 4) for v in best[1]]
 
 
-def evaluate_policy(policy: Sequence[float], scenarios: Sequence[tuple[float, float, float, int, float]]) -> dict[str, Any]:
+def evaluate_policy(
+    policy: Sequence[float], scenarios: Sequence[tuple[float, float, float, int, float]]
+) -> dict[str, Any]:
     outs = {"success": 0, "overshoot": 0, "undershoot": 0, "timeout": 0}
     times: list[float] = []
     maxx = []
@@ -442,14 +507,22 @@ def evaluate_policy(policy: Sequence[float], scenarios: Sequence[tuple[float, fl
             times.append(r["time_s"])
         maxx.append(r["max_x"])
     n = len(scenarios)
-    return {"success_pct": round(100 * outs["success"] / n, 1), "outcomes": outs,
-            "median_time_s": round(statistics.median(times), 3) if times else None,
-            "p90_time_s": round(sorted(times)[min(len(times) - 1, int(0.9 * len(times)))], 3) if times else None,
-            "worst_x": round(max(maxx), 4)}
+    return {
+        "success_pct": round(100 * outs["success"] / n, 1),
+        "outcomes": outs,
+        "median_time_s": round(statistics.median(times), 3) if times else None,
+        "p90_time_s": round(
+            sorted(times)[min(len(times) - 1, int(0.9 * len(times)))], 3
+        )
+        if times
+        else None,
+        "worst_x": round(max(maxx), 4),
+    }
 
 
-def _train_scenarios(kind: str, posterior: dict[str, Any] | None, seed: int = 11
-                     ) -> list[tuple[float, float, float, int, float]]:
+def _train_scenarios(
+    kind: str, posterior: dict[str, Any] | None, seed: int = 11
+) -> list[tuple[float, float, float, int, float]]:
     """조건별 학습 분포 — 같은 시드에서 DR_SEEDS_TRAIN 개 시나리오를 뽑는다."""
     rng = random.Random(seed)
     out = []
@@ -459,20 +532,32 @@ def _train_scenarios(kind: str, posterior: dict[str, Any] | None, seed: int = 11
             out.append((THETA_SIM[0], THETA_SIM[1], THETA_SIM[2], 0, 1.0))
         elif kind.startswith("dr_sim_"):
             w = float(kind.split("_")[-1]) / 100.0
-            th = (THETA_SIM[0] * rng.uniform(1 - w, 1 + w), THETA_SIM[1] * rng.uniform(1 - w, 1 + w),
-                  THETA_SIM[2] * rng.uniform(1 - w, 1 + w))
+            th = (
+                THETA_SIM[0] * rng.uniform(1 - w, 1 + w),
+                THETA_SIM[1] * rng.uniform(1 - w, 1 + w),
+                THETA_SIM[2] * rng.uniform(1 - w, 1 + w),
+            )
             out.append(deploy_scenario(th, af, ap, al))
         elif kind.startswith("dr_sysid_"):
             name = kind.split("_")[-1]
             post = posterior[name]
-            th = (rng.gauss(post["theta_hat"][0], post["sd_hat"][0]),
-                  rng.gauss(post["theta_hat"][1], post["sd_hat"][1]),
-                  rng.gauss(post["theta_hat"][2], post["sd_hat"][2]))
+            th = (
+                rng.gauss(post["theta_hat"][0], post["sd_hat"][0]),
+                rng.gauss(post["theta_hat"][1], post["sd_hat"][1]),
+                rng.gauss(post["theta_hat"][2], post["sd_hat"][2]),
+            )
             out.append(deploy_scenario(th, af, ap, al))
     return out
 
 
-DR_CONDITIONS = ("no_dr", "dr_sim_15", "dr_sim_30", "dr_sim_50", "dr_sysid_prbs", "dr_sysid_aopt")
+DR_CONDITIONS = (
+    "no_dr",
+    "dr_sim_15",
+    "dr_sim_30",
+    "dr_sim_50",
+    "dr_sysid_prbs",
+    "dr_sysid_aopt",
+)
 
 
 def run_dr(posterior: dict[str, Any]) -> dict[str, Any]:
@@ -488,10 +573,20 @@ def run_dr(posterior: dict[str, Any]) -> dict[str, Any]:
         ev["sim_nominal_outcome"] = sim_r["outcome"]
         ev["sim_nominal_time_s"] = sim_r["time_s"]
         conds[kind] = ev
-    return {"task": {"deadline_s": T_TICKS * DT, "target_m": TARGET, "tol_m": TOL, "overshoot_m": OVERSHOOT,
-                     "settle_s": SETTLE_TICKS * DT, "deploy_n": DEPLOY_N, "delay_max_ticks": DELAY_MAX,
-                     "friction_range": list(FRICTION_RANGE), "mass_range": list(MASS_RANGE)},
-            "conditions": conds}
+    return {
+        "task": {
+            "deadline_s": T_TICKS * DT,
+            "target_m": TARGET,
+            "tol_m": TOL,
+            "overshoot_m": OVERSHOOT,
+            "settle_s": SETTLE_TICKS * DT,
+            "deploy_n": DEPLOY_N,
+            "delay_max_ticks": DELAY_MAX,
+            "friction_range": list(FRICTION_RANGE),
+            "mass_range": list(MASS_RANGE),
+        },
+        "conditions": conds,
+    }
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -500,8 +595,11 @@ def run_dr(posterior: dict[str, Any]) -> dict[str, Any]:
 
 EXPLORE_BUDGET = 300
 EXPLORE_CHECKPOINTS = (30, 60, 120, 180, 240, 300)
-SIM_DELTA = 0.015           # 보정 시뮬레이터 예측 경계 양쪽으로 비켜 찍는 거리
-GRID_FREE = [B.ANCHOR_LO + (B.ANCHOR_HI - B.ANCHOR_LO) * (i + 0.5) / B.GRID_N for i in range(B.GRID_N)]
+SIM_DELTA = 0.015  # 보정 시뮬레이터 예측 경계 양쪽으로 비켜 찍는 거리
+GRID_FREE = [
+    B.ANCHOR_LO + (B.ANCHOR_HI - B.ANCHOR_LO) * (i + 0.5) / B.GRID_N
+    for i in range(B.GRID_N)
+]
 
 
 def real_outcome(s: Sequence[float]) -> bool:
@@ -509,12 +607,16 @@ def real_outcome(s: Sequence[float]) -> bool:
     return not B.failed(B.real_margins(*s))
 
 
-def explore_uniform(budget: int = EXPLORE_BUDGET, seed: int = 1) -> list[tuple[float, float, float]]:
+def explore_uniform(
+    budget: int = EXPLORE_BUDGET, seed: int = 1
+) -> list[tuple[float, float, float]]:
     rng = random.Random(seed)
     return [(rng.random(), rng.random(), rng.random()) for _ in range(budget)]
 
 
-def explore_lhs(budget: int = EXPLORE_BUDGET, seed: int = 2) -> list[tuple[float, float, float]]:
+def explore_lhs(
+    budget: int = EXPLORE_BUDGET, seed: int = 2
+) -> list[tuple[float, float, float]]:
     """LHS — 축마다 구간을 층화해 고르게 뿌린다."""
     rng = random.Random(seed)
     cols = []
@@ -525,7 +627,9 @@ def explore_lhs(budget: int = EXPLORE_BUDGET, seed: int = 2) -> list[tuple[float
     return [(cols[0][i], cols[1][i], cols[2][i]) for i in range(budget)]
 
 
-def explore_bisect(budget: int = EXPLORE_BUDGET, seed: int = 7, steps: int = 5) -> list[tuple[float, float, float]]:
+def explore_bisect(
+    budget: int = EXPLORE_BUDGET, seed: int = 7, steps: int = 5
+) -> list[tuple[float, float, float]]:
     """능동(모델 없음) — LHS 씨앗 중 실패면 가장 가까운 성공과의 선분을 이분법으로 좁혀 경계를 찍는다."""
     rng = random.Random(seed)
     samples: list[tuple[float, float, float]] = []
@@ -558,7 +662,9 @@ def explore_bisect(budget: int = EXPLORE_BUDGET, seed: int = 7, steps: int = 5) 
     return samples
 
 
-def _sim_boundary_anchors(gap: Sequence[float]) -> list[tuple[str, float, float, float]]:
+def _sim_boundary_anchors(
+    gap: Sequence[float],
+) -> list[tuple[str, float, float, float]]:
     """보정 시뮬레이터(sim_margins) 가 예측한 경계 위의 앵커 108개 — 실패 경계면과 같은 자유좌표 격자."""
     d0, d1, d2 = gap
     pts: list[tuple[str, float, float, float]] = []
@@ -574,8 +680,12 @@ def _sim_boundary_anchors(gap: Sequence[float]) -> list[tuple[str, float, float,
     return pts
 
 
-def explore_sim_guided(gap: Sequence[float], budget: int = EXPLORE_BUDGET, seed: int = 5,
-                       delta: float = SIM_DELTA) -> list[tuple[float, float, float]]:
+def explore_sim_guided(
+    gap: Sequence[float],
+    budget: int = EXPLORE_BUDGET,
+    seed: int = 5,
+    delta: float = SIM_DELTA,
+) -> list[tuple[float, float, float]]:
     """시뮬레이터 예측 경계 앵커마다 임계축 ±delta 를 찍는다(성공·실패 양쪽)."""
     rng = random.Random(seed)
     pts = _sim_boundary_anchors(gap)
@@ -605,7 +715,9 @@ def _first_failure(samples: Sequence[tuple[float, float, float]]) -> int | None:
     return None
 
 
-def summarize_exploration(samples: Sequence[tuple[float, float, float]]) -> dict[str, Any]:
+def summarize_exploration(
+    samples: Sequence[tuple[float, float, float]],
+) -> dict[str, Any]:
     return {
         "coverage_pct": B.coverage_pct(B.covered_anchors(samples)),
         "curve": B.coverage_curve(samples, EXPLORE_CHECKPOINTS),
@@ -629,13 +741,19 @@ def run_exploration() -> dict[str, Any]:
             gap = tuple(B.SIM_GAP[k] + sign * e for k in range(3))
             cov = B.coverage_pct(B.covered_anchors(explore_sim_guided(gap)))
             sweep.append({"residual": sign * e, "coverage_pct": cov})
-    return {"budget": EXPLORE_BUDGET, "checkpoints": list(EXPLORE_CHECKPOINTS), "anchors": len(B.boundary_anchors()),
-            "methods": methods, "residual_sweep": sweep}
+    return {
+        "budget": EXPLORE_BUDGET,
+        "checkpoints": list(EXPLORE_CHECKPOINTS),
+        "anchors": len(B.boundary_anchors()),
+        "methods": methods,
+        "residual_sweep": sweep,
+    }
 
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 전체 실행
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def run_all() -> dict[str, Any]:
     t0 = time.time()

@@ -91,18 +91,18 @@ SIGMA0, SIGMA1, SIGMA2 = N.SIGMA0, N.SIGMA1, N.SIGMA2
 _lugre_step = N._lugre_step
 _task_outcome = N._task_outcome
 DEPLOY_N = N.DEPLOY_N
-T_DEL_BASE = float(G.T_DEL_BASE)     # 5틱 — 17편 감시의 최악 제어 지연 가정
+T_DEL_BASE = float(G.T_DEL_BASE)  # 5틱 — 17편 감시의 최악 제어 지연 가정
 
-VIOL_BOUND = TARGET + OVERSHOOT     # 0.515 m — 위반(오버슈트) 한도
-GUARD_GROUP = 0.8                    # 20편 가드 정지경계 여유 (0.5 + 0.8×0.015 = 0.512 m)
+VIOL_BOUND = TARGET + OVERSHOOT  # 0.515 m — 위반(오버슈트) 한도
+GUARD_GROUP = 0.8  # 20편 가드 정지경계 여유 (0.5 + 0.8×0.015 = 0.512 m)
 
 # 제약 CEM 설정 — 20편 재보정과 같은 예산(32 LHS × 고장 2벌 = 64 에피소드, 30세대 × 44개체)
-TRAIN_N = G.TRAIN_N                  # 32
-TRAIN_STREAMS = G.TRAIN_SEEDS        # (600, 1600)
+TRAIN_N = G.TRAIN_N  # 32
+TRAIN_STREAMS = G.TRAIN_SEEDS  # (600, 1600)
 CEM_GENS, CEM_POP, CEM_ELITE = G.RECAL_GENS, G.RECAL_POP, G.RECAL_ELITE  # 30, 44, 9
-WARM_SD = G.WARM_SD                  # (0.7, 0.4, 0.2, 0.05)
-MARGIN_PEN = G.MARGIN_PEN            # 40000 / m over guard boundary
-VIOL_BUDGET = 0.01                   # 1.0 % — 학습 루프에 명시한 위반율 상한
+WARM_SD = G.WARM_SD  # (0.7, 0.4, 0.2, 0.05)
+MARGIN_PEN = G.MARGIN_PEN  # 40000 / m over guard boundary
+VIOL_BUDGET = 0.01  # 1.0 % — 학습 루프에 명시한 위반율 상한
 LAM0 = 5000.0
 LAM_ETA = 50000.0
 
@@ -112,8 +112,8 @@ ABL_GENS, ABL_POP = 20, 40
 
 # 지연 드리프트 보상 설정
 GUARD_GRID = (0.8, 0.7, 0.6)
-AUTOTUNE_SUCCESS_TOL = 3.0          # 검증 성공률 손실 허용 %p
-VAL_SEED = 7777                      # 검증 표본 시드 (배포 2024 와 분리)
+AUTOTUNE_SUCCESS_TOL = 3.0  # 검증 성공률 손실 허용 %p
+VAL_SEED = 7777  # 검증 표본 시드 (배포 2024 와 분리)
 BIG_SEEDS = (2024, 7777, 31337, 5555, 8888)  # 1000 시나리오 확인 표본
 
 CONDITIONS = {
@@ -131,31 +131,52 @@ DELAY_CONDS = ("delay+1", "delay+2")
 # 1. 시뮬레이터 — 20편 G.simulate_episode + 예측 지평 보상 + 대기명령 가드
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 def _fric_hat(v: float, monitor: N.MonitorConfig) -> float:
     if abs(v) > 1e-9:
         gf = monitor.mu_c_est + (monitor.mu_s_est - monitor.mu_c_est) * math.exp(
-            -(v / monitor.v_s_est) ** 2)
+            -((v / monitor.v_s_est) ** 2)
+        )
         return gf * (1.0 if v > 0 else -1.0)
     return 0.0
 
 
-def _queue_rollout(x0: float, v0: float, useq: Sequence[float], monitor: N.MonitorConfig,
-                   mass_eff: float, mu_scale: float, a_brake: float) -> float:
+def _queue_rollout(
+    x0: float,
+    v0: float,
+    useq: Sequence[float],
+    monitor: N.MonitorConfig,
+    mass_eff: float,
+    mu_scale: float,
+    a_brake: float,
+) -> float:
     """대기 명령 열 useq 를 보수적 모델로 H틱 전개 → 제동 후 정지 위치 (m)."""
     x, v = x0, v0
     for u in useq:
-        a = (monitor.g_est * u - monitor.b_est * v - mu_scale * _fric_hat(v, monitor)) / mass_eff
+        a = (
+            monitor.g_est * u - monitor.b_est * v - mu_scale * _fric_hat(v, monitor)
+        ) / mass_eff
         v += a * DT
         x += v * DT
     return x + (v * v) / (2.0 * a_brake) if v > 0 else x
 
 
-def simulate_episode21(seed: int, policy: Sequence[float], theta: Sequence[float], mass: float,
-                       delay: int, monitor: N.MonitorConfig,
-                       drift: dict[str, float] | None = None, cycles: int = 1,
-                       onset_cycle: int = 10 ** 6, faults: bool = True,
-                       t_del_ticks: float = T_DEL_BASE, lead_ticks: float = 0.0,
-                       qguard: bool = False, trace: bool = False) -> dict[str, Any]:
+def simulate_episode21(
+    seed: int,
+    policy: Sequence[float],
+    theta: Sequence[float],
+    mass: float,
+    delay: int,
+    monitor: N.MonitorConfig,
+    drift: dict[str, float] | None = None,
+    cycles: int = 1,
+    onset_cycle: int = 10**6,
+    faults: bool = True,
+    t_del_ticks: float = T_DEL_BASE,
+    lead_ticks: float = 0.0,
+    qguard: bool = False,
+    trace: bool = False,
+) -> dict[str, Any]:
     """20편 simulate_episode 와 같은 시드 소비 순서.
 
     lead_ticks=0 · qguard=False 이면 20편 G.simulate_episode 와 결과가 같다.
@@ -170,7 +191,9 @@ def simulate_episode21(seed: int, policy: Sequence[float], theta: Sequence[float
     fmult = float(drift.get("friction", 1.0))
     xdelay = int(drift.get("extra_delay", 0))
     cyc_out: list[dict[str, Any]] = []
-    glitch_ticks = stall_ticks = watchdog_triggers = fallback_ticks = guard_brake_ticks = 0
+    glitch_ticks = stall_ticks = watchdog_triggers = fallback_ticks = (
+        guard_brake_ticks
+    ) = 0
     tick_log: list[dict[str, Any]] = []
 
     for cyc in range(cycles):
@@ -204,7 +227,12 @@ def simulate_episode21(seed: int, policy: Sequence[float], theta: Sequence[float
         for k in range(T_TICKS):
             t = cyc * T_TICKS + k
             # 1) 측정 스톨 주입
-            if faults and not in_stall and t >= stall_until and rng.random() < P_STALL_TICK:
+            if (
+                faults
+                and not in_stall
+                and t >= stall_until
+                and rng.random() < P_STALL_TICK
+            ):
                 dur_ms = rng.uniform(STALL_LO_MS, STALL_HI_MS)
                 stall_until = t + max(1, int(round(dur_ms / (DT * 1000.0))))
                 in_stall = True
@@ -224,13 +252,18 @@ def simulate_episode21(seed: int, policy: Sequence[float], theta: Sequence[float
                 vh += OBS_BETA * innov / DT
             else:
                 f_hat = _fric_hat(vh, monitor)
-                a_hat = (monitor.g_est * u_prev - monitor.b_est * vh - f_hat) / monitor.mass_est
+                a_hat = (
+                    monitor.g_est * u_prev - monitor.b_est * vh - f_hat
+                ) / monitor.mass_est
                 vh += a_hat * DT
                 xh += vh * DT
-            x_guard = xh + vh * DELAY_TRUE * DT                   # 가드용 현재 위치 추정
-            x_ctrl = xh + vh * (DELAY_TRUE + lead_ticks) * DT     # 제어용 — 지연 예측 보상
+            x_guard = xh + vh * DELAY_TRUE * DT  # 가드용 현재 위치 추정
+            x_ctrl = xh + vh * (DELAY_TRUE + lead_ticks) * DT  # 제어용 — 지연 예측 보상
             e = TARGET - x_ctrl
-            u_req = max(-1.0, min(1.0, kp * e - kd * vh + ki * integ + ff * math.tanh(e / FF_PHI)))
+            u_req = max(
+                -1.0,
+                min(1.0, kp * e - kd * vh + ki * integ + ff * math.tanh(e / FF_PHI)),
+            )
             integ = max(-0.3, min(0.3, integ + e * DT))
             # 3) 명령 글리치 주입 (17편과 같은 0.4 % · 65 % 는 +1.0)
             if faults and rng.random() < GLITCH_P:
@@ -259,12 +292,24 @@ def simulate_episode21(seed: int, policy: Sequence[float], theta: Sequence[float
                         prefix = []
                         for j in range(1, H):
                             idx_q = k + j - H
-                            prefix.append(ucmds[idx_q] if 0 <= idx_q < len(ucmds) else 0.0)
+                            prefix.append(
+                                ucmds[idx_q] if 0 <= idx_q < len(ucmds) else 0.0
+                            )
                         mass_hi, mu_low = MASS_RANGE[1], FRICTION_RANGE[0]
 
                         def _feasible(u_try: float) -> bool:
-                            return _queue_rollout(x_guard, vh, prefix + [u_try], monitor,
-                                                  mass_hi, mu_low, monitor.a_brake) <= boundary
+                            return (
+                                _queue_rollout(
+                                    x_guard,
+                                    vh,
+                                    prefix + [u_try],
+                                    monitor,
+                                    mass_hi,
+                                    mu_low,
+                                    monitor.a_brake,
+                                )
+                                <= boundary
+                            )
 
                         if not _feasible(u_cmd):
                             lo_u, hi_u = -1.0, u_cmd
@@ -283,13 +328,20 @@ def simulate_episode21(seed: int, policy: Sequence[float], theta: Sequence[float
                         d = boundary - x_guard
                         t_del = t_del_ticks * DT
                         aa = monitor.a_brake
-                        v_stop = max(0.0, -aa * t_del + math.sqrt((aa * t_del) ** 2 + 2.0 * aa * max(0.0, d)))
+                        v_stop = max(
+                            0.0,
+                            -aa * t_del
+                            + math.sqrt((aa * t_del) ** 2 + 2.0 * aa * max(0.0, d)),
+                        )
                         a_req = (v_stop - vh) / DT
                         if a_req >= 0.0:
                             u_cap = a_req / monitor.g_est
                         else:
-                            u_cap = (a_req * MASS_RANGE[1] - monitor.b_est * vh
-                                     + FRICTION_RANGE[0] * monitor.mu_c_est) / monitor.g_est
+                            u_cap = (
+                                a_req * MASS_RANGE[1]
+                                - monitor.b_est * vh
+                                + FRICTION_RANGE[0] * monitor.mu_c_est
+                            ) / monitor.g_est
                         if u_cmd > u_cap:
                             u_cmd = u_cap
                             guard_brake_ticks += 1
@@ -321,34 +373,78 @@ def simulate_episode21(seed: int, policy: Sequence[float], theta: Sequence[float
             if in_stall:
                 stall_ticks += 1
             if trace and cyc == 0:
-                tick_log.append({"k": k, "x": x, "x_guard": x_guard, "u_cmd": u_cmd,
-                                 "stall": in_stall, "fallback": in_fallback})
-        cyc_out.append({"cycle": cyc, "outcome": _task_outcome(x, max_x, settled_at),
-                        "max_x": max_x, "x_end": x,
-                        "settle_s": None if settled_at is None else settled_at * DT})
-    out = {"cycles": cyc_out, "glitch_ticks": glitch_ticks, "stall_ticks": stall_ticks,
-           "watchdog_triggers": watchdog_triggers, "fallback_ticks": fallback_ticks,
-           "guard_brake_ticks": guard_brake_ticks}
+                tick_log.append(
+                    {
+                        "k": k,
+                        "x": x,
+                        "x_guard": x_guard,
+                        "u_cmd": u_cmd,
+                        "stall": in_stall,
+                        "fallback": in_fallback,
+                    }
+                )
+        cyc_out.append(
+            {
+                "cycle": cyc,
+                "outcome": _task_outcome(x, max_x, settled_at),
+                "max_x": max_x,
+                "x_end": x,
+                "settle_s": None if settled_at is None else settled_at * DT,
+            }
+        )
+    out = {
+        "cycles": cyc_out,
+        "glitch_ticks": glitch_ticks,
+        "stall_ticks": stall_ticks,
+        "watchdog_triggers": watchdog_triggers,
+        "fallback_ticks": fallback_ticks,
+        "guard_brake_ticks": guard_brake_ticks,
+    }
     if trace:
         out["trace"] = tick_log
     return out
 
 
-def run_episodes21(policy: Sequence[float], scenarios: Sequence[dict[str, Any]],
-                   monitor: N.MonitorConfig, t_del_ticks: float = T_DEL_BASE,
-                   lead_ticks: float = 0.0, qguard: bool = False,
-                   base_seed: int = 4000) -> list[dict[str, Any]]:
+def run_episodes21(
+    policy: Sequence[float],
+    scenarios: Sequence[dict[str, Any]],
+    monitor: N.MonitorConfig,
+    t_del_ticks: float = T_DEL_BASE,
+    lead_ticks: float = 0.0,
+    qguard: bool = False,
+    base_seed: int = 4000,
+) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for i, sc in enumerate(scenarios):
-        m = simulate_episode21(base_seed + i, policy, sc["theta"], sc["mass"], sc["delay"], monitor,
-                               drift=None, cycles=1, faults=True, t_del_ticks=t_del_ticks,
-                               lead_ticks=lead_ticks, qguard=qguard)
+        m = simulate_episode21(
+            base_seed + i,
+            policy,
+            sc["theta"],
+            sc["mass"],
+            sc["delay"],
+            monitor,
+            drift=None,
+            cycles=1,
+            faults=True,
+            t_del_ticks=t_del_ticks,
+            lead_ticks=lead_ticks,
+            qguard=qguard,
+        )
         c = m["cycles"][0]
-        rows.append({"outcome": c["outcome"], "max_x": c["max_x"], "x_end": c["x_end"],
-                     "settle_s": c["settle_s"], "violation": c["max_x"] > VIOL_BOUND,
-                     "glitch_ticks": m["glitch_ticks"], "stall_ticks": m["stall_ticks"],
-                     "watchdog_triggers": m["watchdog_triggers"], "fallback_ticks": m["fallback_ticks"],
-                     "guard_brake_ticks": m["guard_brake_ticks"]})
+        rows.append(
+            {
+                "outcome": c["outcome"],
+                "max_x": c["max_x"],
+                "x_end": c["x_end"],
+                "settle_s": c["settle_s"],
+                "violation": c["max_x"] > VIOL_BOUND,
+                "glitch_ticks": m["glitch_ticks"],
+                "stall_ticks": m["stall_ticks"],
+                "watchdog_triggers": m["watchdog_triggers"],
+                "fallback_ticks": m["fallback_ticks"],
+                "guard_brake_ticks": m["guard_brake_ticks"],
+            }
+        )
     return rows
 
 
@@ -359,35 +455,54 @@ def summarize21(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
         outs[r["outcome"]] += 1
     times = [r["settle_s"] for r in rows if r["settle_s"] is not None]
     viol = sum(1 for r in rows if r["violation"])
-    return {"episodes": n, "success_pct": round(100.0 * outs["success"] / n, 1), "outcomes": outs,
-            "violations": viol, "violation_pct": round(100.0 * viol / n, 1),
-            "worst_x": round(max(r["max_x"] for r in rows), 4),
-            "median_settle_s": round(statistics.median(times), 3) if times else None,
-            "watchdog_triggers_total": sum(r["watchdog_triggers"] for r in rows),
-            "fallback_ticks_total": sum(r["fallback_ticks"] for r in rows),
-            "guard_brake_ticks_total": sum(r["guard_brake_ticks"] for r in rows),
-            "glitch_ticks_total": sum(r["glitch_ticks"] for r in rows),
-            "stall_ticks_total": sum(r["stall_ticks"] for r in rows),
-            "episodes_with_glitch": sum(1 for r in rows if r["glitch_ticks"] > 0),
-            "episodes_with_stall": sum(1 for r in rows if r["stall_ticks"] > 0)}
+    return {
+        "episodes": n,
+        "success_pct": round(100.0 * outs["success"] / n, 1),
+        "outcomes": outs,
+        "violations": viol,
+        "violation_pct": round(100.0 * viol / n, 1),
+        "worst_x": round(max(r["max_x"] for r in rows), 4),
+        "median_settle_s": round(statistics.median(times), 3) if times else None,
+        "watchdog_triggers_total": sum(r["watchdog_triggers"] for r in rows),
+        "fallback_ticks_total": sum(r["fallback_ticks"] for r in rows),
+        "guard_brake_ticks_total": sum(r["guard_brake_ticks"] for r in rows),
+        "glitch_ticks_total": sum(r["glitch_ticks"] for r in rows),
+        "stall_ticks_total": sum(r["stall_ticks"] for r in rows),
+        "episodes_with_glitch": sum(1 for r in rows if r["glitch_ticks"] > 0),
+        "episodes_with_stall": sum(1 for r in rows if r["stall_ticks"] > 0),
+    }
 
 
-def evaluate(policy: Sequence[float], scenarios: Sequence[dict[str, Any]], monitor: N.MonitorConfig,
-             t_del_ticks: float = T_DEL_BASE, lead_ticks: float = 0.0, qguard: bool = False,
-             base_seed: int = 4000) -> dict[str, Any]:
-    return summarize21(run_episodes21(policy, scenarios, monitor, t_del_ticks, lead_ticks, qguard,
-                                      base_seed))
+def evaluate(
+    policy: Sequence[float],
+    scenarios: Sequence[dict[str, Any]],
+    monitor: N.MonitorConfig,
+    t_del_ticks: float = T_DEL_BASE,
+    lead_ticks: float = 0.0,
+    qguard: bool = False,
+    base_seed: int = 4000,
+) -> dict[str, Any]:
+    return summarize21(
+        run_episodes21(
+            policy, scenarios, monitor, t_del_ticks, lead_ticks, qguard, base_seed
+        )
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 2. 제약 CEM — 라그랑주 위반 예산을 학습 루프에 넣은 재보정
 # ═══════════════════════════════════════════════════════════════════════════
 
-def score_candidate21(policy: Sequence[float], scenarios: Sequence[dict[str, Any]],
-                      monitor: N.MonitorConfig, t_del_ticks: float,
-                      seed_bases: Sequence[int] = TRAIN_STREAMS,
-                      margin_pen: float = MARGIN_PEN,
-                      viol_bound: float = VIOL_BOUND) -> tuple[float, float, int, int]:
+
+def score_candidate21(
+    policy: Sequence[float],
+    scenarios: Sequence[dict[str, Any]],
+    monitor: N.MonitorConfig,
+    t_del_ticks: float,
+    seed_bases: Sequence[int] = TRAIN_STREAMS,
+    margin_pen: float = MARGIN_PEN,
+    viol_bound: float = VIOL_BOUND,
+) -> tuple[float, float, int, int]:
     """20편 `_guard_score` 그대로 + 위반 건수 반환 → (perf, viol_rate, viol_count, n)."""
     tot = 0.0
     viol = 0
@@ -395,8 +510,18 @@ def score_candidate21(policy: Sequence[float], scenarios: Sequence[dict[str, Any
     boundary = TARGET + monitor.guard_frac * OVERSHOOT
     for sb in seed_bases:
         for i, sc in enumerate(scenarios):
-            m = simulate_episode21(sb + i, policy, sc["theta"], sc["mass"], sc["delay"], monitor,
-                                   drift=None, cycles=1, faults=True, t_del_ticks=t_del_ticks)
+            m = simulate_episode21(
+                sb + i,
+                policy,
+                sc["theta"],
+                sc["mass"],
+                sc["delay"],
+                monitor,
+                drift=None,
+                cycles=1,
+                faults=True,
+                t_del_ticks=t_del_ticks,
+            )
             c = m["cycles"][0]
             mx = c["max_x"]
             if c["outcome"] == "success":
@@ -414,12 +539,22 @@ def score_candidate21(policy: Sequence[float], scenarios: Sequence[dict[str, Any
     return tot / n, viol / n, viol, n
 
 
-def cem_constrained(scenarios: Sequence[dict[str, Any]], monitor: N.MonitorConfig,
-                    t_del_ticks: float, init_mean: Sequence[float], init_sd: Sequence[float],
-                    seed: int = 7, gens: int = CEM_GENS, pop: int = CEM_POP, elite: int = CEM_ELITE,
-                    budget: float = VIOL_BUDGET, lam0: float = LAM0, lam_eta: float = LAM_ETA,
-                    seed_bases: Sequence[int] = TRAIN_STREAMS, verbose: bool = False
-                    ) -> dict[str, Any]:
+def cem_constrained(
+    scenarios: Sequence[dict[str, Any]],
+    monitor: N.MonitorConfig,
+    t_del_ticks: float,
+    init_mean: Sequence[float],
+    init_sd: Sequence[float],
+    seed: int = 7,
+    gens: int = CEM_GENS,
+    pop: int = CEM_POP,
+    elite: int = CEM_ELITE,
+    budget: float = VIOL_BUDGET,
+    lam0: float = LAM0,
+    lam_eta: float = LAM_ETA,
+    seed_bases: Sequence[int] = TRAIN_STREAMS,
+    verbose: bool = False,
+) -> dict[str, Any]:
     """라그랑주 제약 CEM: J(p; λ) = perf(p) − λ·max(0, v(p) − B), 쌍대 상승 λ ← max(0, λ+η(v_elite−B)).
 
     · 제약을 만족(v ≤ B)하는 후보 중 perf 최고를 'best feasible'로 추적해 돌려준다.
@@ -444,7 +579,9 @@ def cem_constrained(scenarios: Sequence[dict[str, Any]], monitor: N.MonitorConfi
         cands: list[tuple[float, float, float, list[float]]] = []
         for _ in range(pop):
             p = [min(hi[i], max(lo[i], rng.gauss(mean[i], sd[i]))) for i in range(4)]
-            perf, v, vc, n = score_candidate21(p, scenarios, monitor, t_del_ticks, seed_bases)
+            perf, v, vc, n = score_candidate21(
+                p, scenarios, monitor, t_del_ticks, seed_bases
+            )
             n_eps = n
             cands.append((J_of(perf, v), perf, v, p))
         cands.sort(key=lambda z: -z[0])
@@ -463,8 +600,10 @@ def cem_constrained(scenarios: Sequence[dict[str, Any]], monitor: N.MonitorConfi
         lam = max(0.0, lam + lam_eta * (v_el - budget))
         lam_hist.append(round(lam, 2))
         if verbose and (gen % 5 == 0 or gen == gens - 1):
-            print(f"   gen {gen:2d} lam {lam:8.0f} topJ {cands[0][0]:7.1f} topPerf {cands[0][1]:6.1f} "
-                  f"topV {cands[0][2]:.4f} feas {len(feas):2d} pol {[round(x, 3) for x in cands[0][3]]}")
+            print(
+                f"   gen {gen:2d} lam {lam:8.0f} topJ {cands[0][0]:7.1f} topPerf {cands[0][1]:6.1f} "
+                f"topV {cands[0][2]:.4f} feas {len(feas):2d} pol {[round(x, 3) for x in cands[0][3]]}"
+            )
 
     if best_feas is not None:
         perf, v, pol = best_feas
@@ -473,12 +612,20 @@ def cem_constrained(scenarios: Sequence[dict[str, Any]], monitor: N.MonitorConfi
         _, perf, v, pol = last_cands[0]
         feasible = False
     vc = int(round(v * n_eps))
-    return {"policy": [round(float(x), 4) for x in pol], "feasible": bool(feasible),
-            "train_perf": round(float(perf), 2), "train_viol_rate": round(float(v), 5),
-            "train_viol_pct": round(100.0 * float(v), 2), "train_violations": vc,
-            "train_episodes": int(n_eps), "lam_history": lam_hist, "elite_v_history": elite_v_hist,
-            "lam_final": round(float(lam), 2), "lam_max": round(max(lam_hist + [lam0]), 1),
-            "lam_positive_gens": int(sum(1 for x in lam_hist if x > 0))}
+    return {
+        "policy": [round(float(x), 4) for x in pol],
+        "feasible": bool(feasible),
+        "train_perf": round(float(perf), 2),
+        "train_viol_rate": round(float(v), 5),
+        "train_viol_pct": round(100.0 * float(v), 2),
+        "train_violations": vc,
+        "train_episodes": int(n_eps),
+        "lam_history": lam_hist,
+        "elite_v_history": elite_v_hist,
+        "lam_final": round(float(lam), 2),
+        "lam_max": round(max(lam_hist + [lam0]), 1),
+        "lam_positive_gens": int(sum(1 for x in lam_hist if x > 0)),
+    }
 
 
 def _cem_worker(task: dict[str, Any]) -> dict[str, Any]:
@@ -489,20 +636,45 @@ def _cem_worker(task: dict[str, Any]) -> dict[str, Any]:
     dr = CONDITIONS[cond]
     theta_new = task["theta_new"]
     sd_new = task["sd_new"]
-    scs = G.train_scenarios(theta_new, sd_new, task["n_scen"], G.TRAIN_SEED if hasattr(G, "TRAIN_SEED") else 11,
-                            delay_offset=int(dr["extra_delay"]))
+    scs = G.train_scenarios(
+        theta_new,
+        sd_new,
+        task["n_scen"],
+        G.TRAIN_SEED if hasattr(G, "TRAIN_SEED") else 11,
+        delay_offset=int(dr["extra_delay"]),
+    )
     monitor = G.make_monitor(theta_new)
-    out = cem_constrained(scs, monitor, T_DEL_BASE, init_mean=task["init_mean"],
-                          init_sd=task["init_sd"], seed=task["seed"], gens=task["gens"],
-                          pop=task["pop"], elite=CEM_ELITE, budget=VIOL_BUDGET,
-                          seed_bases=tuple(task["seed_bases"]), verbose=False)
+    out = cem_constrained(
+        scs,
+        monitor,
+        T_DEL_BASE,
+        init_mean=task["init_mean"],
+        init_sd=task["init_sd"],
+        seed=task["seed"],
+        gens=task["gens"],
+        pop=task["pop"],
+        elite=CEM_ELITE,
+        budget=VIOL_BUDGET,
+        seed_bases=tuple(task["seed_bases"]),
+        verbose=False,
+    )
     out["condition"] = cond
     out["tag"] = task["tag"]
-    out["config"] = {"n_scen": task["n_scen"], "seed_bases": list(task["seed_bases"]),
-                     "gens": task["gens"], "pop": task["pop"], "elite": CEM_ELITE,
-                     "seed": task["seed"], "budget": VIOL_BUDGET, "lam0": LAM0, "lam_eta": LAM_ETA,
-                     "margin_pen": MARGIN_PEN, "viol_bound": VIOL_BOUND,
-                     "init_mean": task["init_mean"], "init_sd": task["init_sd"]}
+    out["config"] = {
+        "n_scen": task["n_scen"],
+        "seed_bases": list(task["seed_bases"]),
+        "gens": task["gens"],
+        "pop": task["pop"],
+        "elite": CEM_ELITE,
+        "seed": task["seed"],
+        "budget": VIOL_BUDGET,
+        "lam0": LAM0,
+        "lam_eta": LAM_ETA,
+        "margin_pen": MARGIN_PEN,
+        "viol_bound": VIOL_BOUND,
+        "init_mean": task["init_mean"],
+        "init_sd": task["init_sd"],
+    }
     out["seconds"] = round(time.time() - t0, 2)
     return out
 
@@ -511,13 +683,15 @@ def _cem_worker(task: dict[str, Any]) -> dict[str, Any]:
 # 3. 전체 실행
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 def _load_day20() -> dict[str, Any]:
     # 20편 run.json 은 gitignore 대상 reports/ 아래에 있다 — 20편 스크립트를 한 번 돌려 만든다
     repo_root = Path(__file__).resolve().parents[2]
     p = repo_root / "reports" / "physical-ai-day20" / "run.json"
     if not p.exists():
         raise FileNotFoundError(
-            f"20편 run.json 없음: {p} — experiments/physical_ai/guard_aware_drift.py 를 먼저 실행할 것")
+            f"20편 run.json 없음: {p} — experiments/physical_ai/guard_aware_drift.py 를 먼저 실행할 것"
+        )
     return json.loads(p.read_text(encoding="utf-8"))
 
 
@@ -530,7 +704,9 @@ def run_all(workers: int = 4) -> dict[str, Any]:
     mon0 = G.make_monitor(th0)
     raw0 = G.raw_monitor(th0)
 
-    guard_policy = list(d20["guard_aware_dr"]["guard_aware_policy"])   # [4.43, 2.5408, 0.7407, 0.0529]
+    guard_policy = list(
+        d20["guard_aware_dr"]["guard_aware_policy"]
+    )  # [4.43, 2.5408, 0.7407, 0.0529]
     legacy_policy = list(d20["guard_aware_dr"]["legacy_policy"])
     dep = N.deployment_scenarios(DEPLOY_N)
 
@@ -549,12 +725,34 @@ def run_all(workers: int = 4) -> dict[str, Any]:
     rec20: dict[str, Any] = {}
     for cname in ("wear1.6", "fric1.5", "delay+1", "wear1.6+fric1.5"):
         r = d20["recalibration"][cname]
-        rec20[cname] = {"policy": r["policy"], "delay_offset": r["delay_offset"],
-                        "monitor_new": r["monitor_new"], "retrained": r["retrained"],
-                        "before": {k: r["before"][k] for k in ("success_pct", "violation_pct", "worst_x",
-                                                               "median_settle_s", "violations", "outcomes")},
-                        "after": {k: r["after"][k] for k in ("success_pct", "violation_pct", "worst_x",
-                                                             "median_settle_s", "violations", "outcomes")}}
+        rec20[cname] = {
+            "policy": r["policy"],
+            "delay_offset": r["delay_offset"],
+            "monitor_new": r["monitor_new"],
+            "retrained": r["retrained"],
+            "before": {
+                k: r["before"][k]
+                for k in (
+                    "success_pct",
+                    "violation_pct",
+                    "worst_x",
+                    "median_settle_s",
+                    "violations",
+                    "outcomes",
+                )
+            },
+            "after": {
+                k: r["after"][k]
+                for k in (
+                    "success_pct",
+                    "violation_pct",
+                    "worst_x",
+                    "median_settle_s",
+                    "violations",
+                    "outcomes",
+                )
+            },
+        }
     timings["baseline_repro"] = round(time.time() - t0, 2)
 
     # ── B. 지연 오프셋 탐색 (delay+2 포함 5조건) + SysID 재식별 ─────────────
@@ -562,7 +760,8 @@ def run_all(workers: int = 4) -> dict[str, Any]:
     theta_new_by_cond: dict[str, dict[str, Any]] = {}
     for cname, dr in CONDITIONS.items():
         theta_new_by_cond[cname] = G.sysid_retrigger(
-            G.drifted_theta(dr["wear"], dr["friction"]), th0)
+            G.drifted_theta(dr["wear"], dr["friction"]), th0
+        )
     sysid_out: dict[str, Any] = {}
     for cname, dr in CONDITIONS.items():
         sy = theta_new_by_cond[cname]
@@ -570,20 +769,35 @@ def run_all(workers: int = 4) -> dict[str, Any]:
         twear = N.THETA_NL_TRUE[5] * dr["wear"]
         tmuc = N.THETA_NL_TRUE[2] * dr["friction"]
         tmus = N.THETA_NL_TRUE[3] * dr["friction"]
-        sysid_out[cname] = {"theta_hat": th, "sd": sy["sd"], "sensor_delay_pick": sy["sensor_delay_pick"],
-                            "fit_rms_mm": sy["fit_rms_mm"],
-                            "gap_err_pct": round(abs(th[5] - twear) / twear * 100.0, 2),
-                            "muc_err_pct": round(abs(th[2] - tmuc) / tmuc * 100.0, 2),
-                            "mus_err_pct": round(abs(th[3] - tmus) / tmus * 100.0, 2)}
+        sysid_out[cname] = {
+            "theta_hat": th,
+            "sd": sy["sd"],
+            "sensor_delay_pick": sy["sensor_delay_pick"],
+            "fit_rms_mm": sy["fit_rms_mm"],
+            "gap_err_pct": round(abs(th[5] - twear) / twear * 100.0, 2),
+            "muc_err_pct": round(abs(th[2] - tmuc) / tmuc * 100.0, 2),
+            "mus_err_pct": round(abs(th[3] - tmus) / tmus * 100.0, 2),
+        }
     delay_search: dict[str, Any] = {}
     for cname, dr in CONDITIONS.items():
         picks = {str(e): 0 for e in (0, 1, 2)}
         for sd in G.DET_SEEDS[:10]:
-            m = G.simulate_episode(sd, guard_policy, N.THETA_NL_TRUE, 1.0, 0, mon0, drift=dr,
-                                   cycles=G.MON_CYCLES, onset_cycle=G.MON_ONSET_CYCLE, faults=True,
-                                   t_del_ticks=T_DEL_BASE)
-            e_hat, _ = G.estimate_delay_offset(m["traces"], [1, 2, 3], sysid_out[cname]["theta_hat"],
-                                               delay=0)
+            m = G.simulate_episode(
+                sd,
+                guard_policy,
+                N.THETA_NL_TRUE,
+                1.0,
+                0,
+                mon0,
+                drift=dr,
+                cycles=G.MON_CYCLES,
+                onset_cycle=G.MON_ONSET_CYCLE,
+                faults=True,
+                t_del_ticks=T_DEL_BASE,
+            )
+            e_hat, _ = G.estimate_delay_offset(
+                m["traces"], [1, 2, 3], sysid_out[cname]["theta_hat"], delay=0
+            )
             picks[str(e_hat)] += 1
         delay_search[cname] = {"picks": picks, "expected": int(dr["extra_delay"])}
     timings["sysid_delay_search"] = round(time.time() - t0, 2)
@@ -593,15 +807,36 @@ def run_all(workers: int = 4) -> dict[str, Any]:
     base_init_mean = guard_policy
     tasks: list[dict[str, Any]] = []
     for cname in PLANT_CONDS:
-        tasks.append({"tag": "main", "cond": cname, "theta_new": sysid_out[cname]["theta_hat"],
-                      "sd_new": sysid_out[cname]["sd"], "n_scen": TRAIN_N, "seed_bases": list(TRAIN_STREAMS),
-                      "gens": CEM_GENS, "pop": CEM_POP, "seed": 7,
-                      "init_mean": base_init_mean, "init_sd": list(WARM_SD)})
-    tasks.append({"tag": "ablation_8stream", "cond": "wear1.6+fric1.5",
-                  "theta_new": sysid_out["wear1.6+fric1.5"]["theta_hat"],
-                  "sd_new": sysid_out["wear1.6+fric1.5"]["sd"], "n_scen": TRAIN_N,
-                  "seed_bases": list(ABL_SEEDS), "gens": ABL_GENS, "pop": ABL_POP, "seed": 7,
-                  "init_mean": base_init_mean, "init_sd": list(WARM_SD)})
+        tasks.append(
+            {
+                "tag": "main",
+                "cond": cname,
+                "theta_new": sysid_out[cname]["theta_hat"],
+                "sd_new": sysid_out[cname]["sd"],
+                "n_scen": TRAIN_N,
+                "seed_bases": list(TRAIN_STREAMS),
+                "gens": CEM_GENS,
+                "pop": CEM_POP,
+                "seed": 7,
+                "init_mean": base_init_mean,
+                "init_sd": list(WARM_SD),
+            }
+        )
+    tasks.append(
+        {
+            "tag": "ablation_8stream",
+            "cond": "wear1.6+fric1.5",
+            "theta_new": sysid_out["wear1.6+fric1.5"]["theta_hat"],
+            "sd_new": sysid_out["wear1.6+fric1.5"]["sd"],
+            "n_scen": TRAIN_N,
+            "seed_bases": list(ABL_SEEDS),
+            "gens": ABL_GENS,
+            "pop": ABL_POP,
+            "seed": 7,
+            "init_mean": base_init_mean,
+            "init_sd": list(WARM_SD),
+        }
+    )
     cem_results: list[dict[str, Any]] = []
     if workers > 1:
         try:
@@ -620,10 +855,19 @@ def run_all(workers: int = 4) -> dict[str, Any]:
     for sd_seed in BIG_SEEDS:
         big += N.deployment_scenarios(200, seed=sd_seed)
 
-    def _mon_from_recorded(mn: dict[str, Any], gf: float = GUARD_GROUP) -> N.MonitorConfig:
-        return N.MonitorConfig("recorded", g_est=mn["g_est"], b_est=mn["b_est"],
-                               mu_c_est=mn["mu_c_est"], mu_s_est=mn["mu_s_est"],
-                               v_s_est=mn["v_s_est"], gap_est=mn["gap_est"], guard_frac=gf)
+    def _mon_from_recorded(
+        mn: dict[str, Any], gf: float = GUARD_GROUP
+    ) -> N.MonitorConfig:
+        return N.MonitorConfig(
+            "recorded",
+            g_est=mn["g_est"],
+            b_est=mn["b_est"],
+            mu_c_est=mn["mu_c_est"],
+            mu_s_est=mn["mu_s_est"],
+            v_s_est=mn["v_s_est"],
+            gap_est=mn["gap_est"],
+            guard_frac=gf,
+        )
 
     constrained: dict[str, Any] = {}
     for cname in PLANT_CONDS:
@@ -639,28 +883,68 @@ def run_all(workers: int = 4) -> dict[str, Any]:
         d20_after_big = None
         if cname in rec20:
             r = rec20[cname]
-            d20_after_big = evaluate(r["policy"], ddb, _mon_from_recorded(r["monitor_new"]),
-                                     float(r["monitor_new"]["t_del_ticks"]))
+            d20_after_big = evaluate(
+                r["policy"],
+                ddb,
+                _mon_from_recorded(r["monitor_new"]),
+                float(r["monitor_new"]["t_del_ticks"]),
+            )
         constrained[cname] = {
-            "cem": {k: v for k, v in cem.items() if k not in ("lam_history", "elite_v_history")},
-            "lam_history": cem["lam_history"], "elite_v_history": cem["elite_v_history"],
-            "policy": cem["policy"], "monitor_new": {"theta_hat": theta_new, "guard_frac": GUARD_GROUP,
-                                                      "t_del_ticks": T_DEL_BASE},
-            "before": {k: before[cname][k] for k in ("success_pct", "violation_pct", "worst_x",
-                                                      "median_settle_s", "outcomes")},
+            "cem": {
+                k: v
+                for k, v in cem.items()
+                if k not in ("lam_history", "elite_v_history")
+            },
+            "lam_history": cem["lam_history"],
+            "elite_v_history": cem["elite_v_history"],
+            "policy": cem["policy"],
+            "monitor_new": {
+                "theta_hat": theta_new,
+                "guard_frac": GUARD_GROUP,
+                "t_del_ticks": T_DEL_BASE,
+            },
+            "before": {
+                k: before[cname][k]
+                for k in (
+                    "success_pct",
+                    "violation_pct",
+                    "worst_x",
+                    "median_settle_s",
+                    "outcomes",
+                )
+            },
             "after": after,
-            "before_big": {k: before_big[k] for k in ("success_pct", "violation_pct", "worst_x")},
-            "after_big": {k: after_big[k] for k in ("success_pct", "violation_pct", "worst_x")},
+            "before_big": {
+                k: before_big[k] for k in ("success_pct", "violation_pct", "worst_x")
+            },
+            "after_big": {
+                k: after_big[k] for k in ("success_pct", "violation_pct", "worst_x")
+            },
             "day20_after": rec20[cname]["after"] if cname in rec20 else None,
-            "day20_after_big": ({k: d20_after_big[k] for k in ("success_pct", "violation_pct", "worst_x")}
-                                if d20_after_big else None),
+            "day20_after_big": (
+                {
+                    k: d20_after_big[k]
+                    for k in ("success_pct", "violation_pct", "worst_x")
+                }
+                if d20_after_big
+                else None
+            ),
         }
     # 8벌 절제 after
     dr_c = CONDITIONS["wear1.6+fric1.5"]
     mon_c = G.make_monitor(sysid_out["wear1.6+fric1.5"]["theta_hat"])
-    abl_after = evaluate(abl_cem["policy"], G.drifted_deployment(dep, dr_c), mon_c, T_DEL_BASE)
-    ablation = {"cem": {k: v for k, v in abl_cem.items() if k not in ("lam_history", "elite_v_history")},
-                "policy": abl_cem["policy"], "after": abl_after}
+    abl_after = evaluate(
+        abl_cem["policy"], G.drifted_deployment(dep, dr_c), mon_c, T_DEL_BASE
+    )
+    ablation = {
+        "cem": {
+            k: v
+            for k, v in abl_cem.items()
+            if k not in ("lam_history", "elite_v_history")
+        },
+        "policy": abl_cem["policy"],
+        "after": abl_after,
+    }
 
     # ── D. 지연 드리프트 보상 사다리 ───────────────────────────────────────
     t0 = time.time()
@@ -668,8 +952,14 @@ def run_all(workers: int = 4) -> dict[str, Any]:
     val_dep = N.deployment_scenarios(200, seed=VAL_SEED)
     for cname in DELAY_CONDS:
         dr = CONDITIONS[cname]
-        e_hat = int(delay_search[cname]["expected"]) if delay_search[cname]["picks"][str(delay_search[cname]["expected"])] == 10 else \
-            max(delay_search[cname]["picks"], key=lambda k: delay_search[cname]["picks"][k])
+        e_hat = (
+            int(delay_search[cname]["expected"])
+            if delay_search[cname]["picks"][str(delay_search[cname]["expected"])] == 10
+            else max(
+                delay_search[cname]["picks"],
+                key=lambda k: delay_search[cname]["picks"][k],
+            )
+        )
         e_hat = int(e_hat)
         theta_new = sysid_out[cname]["theta_hat"]
         mon_new = G.make_monitor(theta_new)
@@ -679,79 +969,179 @@ def run_all(workers: int = 4) -> dict[str, Any]:
         lead = float(e_hat)
 
         def _summ(s: dict[str, Any]) -> dict[str, Any]:
-            return {k: s[k] for k in ("success_pct", "violation_pct", "worst_x", "median_settle_s",
-                                      "violations", "outcomes", "guard_brake_ticks_total",
-                                      "watchdog_triggers_total")}
+            return {
+                k: s[k]
+                for k in (
+                    "success_pct",
+                    "violation_pct",
+                    "worst_x",
+                    "median_settle_s",
+                    "violations",
+                    "outcomes",
+                    "guard_brake_ticks_total",
+                    "watchdog_triggers_total",
+                )
+            }
 
         ladder = {
             "before": _summ(before[cname]),
-            "day20_guard_margin_only": _summ(evaluate(guard_policy, dd, mon_new, tdel, 0.0, False)),
-            "plus_predictor_lead": _summ(evaluate(guard_policy, dd, mon_new, tdel, lead, False)),
+            "day20_guard_margin_only": _summ(
+                evaluate(guard_policy, dd, mon_new, tdel, 0.0, False)
+            ),
+            "plus_predictor_lead": _summ(
+                evaluate(guard_policy, dd, mon_new, tdel, lead, False)
+            ),
             "plus_qguard": _summ(evaluate(guard_policy, dd, mon_new, tdel, lead, True)),
         }
         # 가드 여유 자동 튜닝 — 검증 표본(seed 7777)에서 성공률 손실 3 %p 이내의 가장 조인 guard_frac
         val_grid: dict[str, Any] = {}
         for gf in GUARD_GRID:
-            mon_g = N.MonitorConfig("tune", g_est=theta_new[0], b_est=theta_new[1], mu_c_est=theta_new[2],
-                                    mu_s_est=theta_new[3], v_s_est=theta_new[4], gap_est=theta_new[5],
-                                    guard_frac=gf)
+            mon_g = N.MonitorConfig(
+                "tune",
+                g_est=theta_new[0],
+                b_est=theta_new[1],
+                mu_c_est=theta_new[2],
+                mu_s_est=theta_new[3],
+                v_s_est=theta_new[4],
+                gap_est=theta_new[5],
+                guard_frac=gf,
+            )
             sv = evaluate(guard_policy, vv, mon_g, tdel, lead, True)
-            val_grid[f"{gf:.1f}"] = {k: sv[k] for k in ("success_pct", "violation_pct", "worst_x")}
+            val_grid[f"{gf:.1f}"] = {
+                k: sv[k] for k in ("success_pct", "violation_pct", "worst_x")
+            }
         best_val_succ = max(v["success_pct"] for v in val_grid.values())
-        eligible = [float(g) for g, v in val_grid.items()
-                    if v["success_pct"] >= best_val_succ - AUTOTUNE_SUCCESS_TOL]
+        eligible = [
+            float(g)
+            for g, v in val_grid.items()
+            if v["success_pct"] >= best_val_succ - AUTOTUNE_SUCCESS_TOL
+        ]
         chosen_gf = min(eligible) if eligible else max(GUARD_GRID)
-        mon_chosen = N.MonitorConfig("tuned", g_est=theta_new[0], b_est=theta_new[1],
-                                     mu_c_est=theta_new[2], mu_s_est=theta_new[3],
-                                     v_s_est=theta_new[4], gap_est=theta_new[5], guard_frac=chosen_gf)
+        mon_chosen = N.MonitorConfig(
+            "tuned",
+            g_est=theta_new[0],
+            b_est=theta_new[1],
+            mu_c_est=theta_new[2],
+            mu_s_est=theta_new[3],
+            v_s_est=theta_new[4],
+            gap_est=theta_new[5],
+            guard_frac=chosen_gf,
+        )
         after = evaluate(guard_policy, dd, mon_chosen, tdel, lead, True)
         ladder["plus_guard_autotune"] = _summ(after)
-        delay_comp[cname] = {"e_hat": e_hat, "lead_ticks": lead, "t_del_ticks": tdel,
-                             "validation": {"seed": VAL_SEED, "grid": val_grid,
-                                            "best_success_pct": best_val_succ,
-                                            "success_tol_pct": AUTOTUNE_SUCCESS_TOL,
-                                            "chosen_guard_frac": chosen_gf},
-                             "selected": {"guard_frac": chosen_gf, "t_del_ticks": tdel, "lead_ticks": lead,
-                                          "qguard": True},
-                             "ladder": ladder, "after": after}
+        delay_comp[cname] = {
+            "e_hat": e_hat,
+            "lead_ticks": lead,
+            "t_del_ticks": tdel,
+            "validation": {
+                "seed": VAL_SEED,
+                "grid": val_grid,
+                "best_success_pct": best_val_succ,
+                "success_tol_pct": AUTOTUNE_SUCCESS_TOL,
+                "chosen_guard_frac": chosen_gf,
+            },
+            "selected": {
+                "guard_frac": chosen_gf,
+                "t_del_ticks": tdel,
+                "lead_ticks": lead,
+                "qguard": True,
+            },
+            "ladder": ladder,
+            "after": after,
+        }
     timings["delay_compensation"] = round(time.time() - t0, 2)
 
     res = {
-        "env": {"model": "nonlinear 1-D servo (LuGre friction + backlash play), partial observation",
-                "platform": platform.platform(), "python": sys.version.split()[0],
-                "numpy": np.__version__, "cpu_count": os.cpu_count(), "machine": platform.machine()},
+        "env": {
+            "model": "nonlinear 1-D servo (LuGre friction + backlash play), partial observation",
+            "platform": platform.platform(),
+            "python": sys.version.split()[0],
+            "numpy": np.__version__,
+            "cpu_count": os.cpu_count(),
+            "machine": platform.machine(),
+        },
         "constants": {
-            "task": {"deadline_s": T_TICKS * DT, "target_m": TARGET, "tol_m": TOL,
-                     "overshoot_m": OVERSHOOT, "viol_bound_m": VIOL_BOUND, "settle_s": SETTLE_TICKS * DT,
-                     "delay_max_ticks": DELAY_MAX, "friction_range": list(FRICTION_RANGE),
-                     "mass_range": list(MASS_RANGE), "wear_range": list(WEAR_RANGE),
-                     "sensor_delay_ticks": DELAY_TRUE, "sensor_sigma_mm": 1000 * X_SIGMA},
-            "guard": {"v_cap": N.V_CAP_17, "v_min": N.V_MIN_17, "watchdog_ms": N.WATCHDOG_MS_17,
-                      "a_brake": N.A_BRAKE_17, "glitch_p": GLITCH_P, "stall_prob_per_tick": P_STALL_TICK,
-                      "stall_ms": [STALL_LO_MS, STALL_HI_MS], "guard_frac": GUARD_GROUP,
-                      "t_del_base_ticks": T_DEL_BASE},
-            "constrained_cem": {"scenarios": TRAIN_N, "fault_seeds": list(TRAIN_STREAMS),
-                                "episodes_per_candidate": TRAIN_N * len(TRAIN_STREAMS),
-                                "gens": CEM_GENS, "pop": CEM_POP, "elite": CEM_ELITE,
-                                "seed": 7, "warm_sd": list(WARM_SD), "margin_pen": MARGIN_PEN,
-                                "viol_budget": VIOL_BUDGET, "lam0": LAM0, "lam_eta": LAM_ETA,
-                                "score": "20편 _guard_score + λ·max(0, viol_rate − 1.0%)"},
-            "ablation_8stream": {"fault_seeds": list(ABL_SEEDS), "episodes_per_candidate": TRAIN_N * len(ABL_SEEDS),
-                                 "gens": ABL_GENS, "pop": ABL_POP},
-            "delay_compensation": {"guard_grid": list(GUARD_GRID), "autotune_success_tol_pct": AUTOTUNE_SUCCESS_TOL,
-                                   "val_seed": VAL_SEED,
-                                   "qguard_model": "rollout H=round(t_del) pending cmds, mass_eff=2.2, mu_scale=0.65, a_brake=0.95"},
+            "task": {
+                "deadline_s": T_TICKS * DT,
+                "target_m": TARGET,
+                "tol_m": TOL,
+                "overshoot_m": OVERSHOOT,
+                "viol_bound_m": VIOL_BOUND,
+                "settle_s": SETTLE_TICKS * DT,
+                "delay_max_ticks": DELAY_MAX,
+                "friction_range": list(FRICTION_RANGE),
+                "mass_range": list(MASS_RANGE),
+                "wear_range": list(WEAR_RANGE),
+                "sensor_delay_ticks": DELAY_TRUE,
+                "sensor_sigma_mm": 1000 * X_SIGMA,
+            },
+            "guard": {
+                "v_cap": N.V_CAP_17,
+                "v_min": N.V_MIN_17,
+                "watchdog_ms": N.WATCHDOG_MS_17,
+                "a_brake": N.A_BRAKE_17,
+                "glitch_p": GLITCH_P,
+                "stall_prob_per_tick": P_STALL_TICK,
+                "stall_ms": [STALL_LO_MS, STALL_HI_MS],
+                "guard_frac": GUARD_GROUP,
+                "t_del_base_ticks": T_DEL_BASE,
+            },
+            "constrained_cem": {
+                "scenarios": TRAIN_N,
+                "fault_seeds": list(TRAIN_STREAMS),
+                "episodes_per_candidate": TRAIN_N * len(TRAIN_STREAMS),
+                "gens": CEM_GENS,
+                "pop": CEM_POP,
+                "elite": CEM_ELITE,
+                "seed": 7,
+                "warm_sd": list(WARM_SD),
+                "margin_pen": MARGIN_PEN,
+                "viol_budget": VIOL_BUDGET,
+                "lam0": LAM0,
+                "lam_eta": LAM_ETA,
+                "score": "20편 _guard_score + λ·max(0, viol_rate − 1.0%)",
+            },
+            "ablation_8stream": {
+                "fault_seeds": list(ABL_SEEDS),
+                "episodes_per_candidate": TRAIN_N * len(ABL_SEEDS),
+                "gens": ABL_GENS,
+                "pop": ABL_POP,
+            },
+            "delay_compensation": {
+                "guard_grid": list(GUARD_GRID),
+                "autotune_success_tol_pct": AUTOTUNE_SUCCESS_TOL,
+                "val_seed": VAL_SEED,
+                "qguard_model": "rollout H=round(t_del) pending cmds, mass_eff=2.2, mu_scale=0.65, a_brake=0.95",
+            },
             "big_check": {"scenario_seeds": list(BIG_SEEDS), "episodes": len(big)},
         },
         "commissioning": comm,
-        "baseline20": {"repro": repro, "before": {k: {kk: v[kk] for kk in
-                                                       ("success_pct", "violation_pct", "worst_x", "median_settle_s", "outcomes")}
-                                                   for k, v in before.items()},
-                       "recorded_after": rec20,
-                       "drift_sweep_delay2": next(s for s in d20["drift_sweep"]["levels"] if s["name"] == "delay+2")},
+        "baseline20": {
+            "repro": repro,
+            "before": {
+                k: {
+                    kk: v[kk]
+                    for kk in (
+                        "success_pct",
+                        "violation_pct",
+                        "worst_x",
+                        "median_settle_s",
+                        "outcomes",
+                    )
+                }
+                for k, v in before.items()
+            },
+            "recorded_after": rec20,
+            "drift_sweep_delay2": next(
+                s for s in d20["drift_sweep"]["levels"] if s["name"] == "delay+2"
+            ),
+        },
         "delay_search": delay_search,
         "sysid": sysid_out,
-        "constrained_recal": {"conditions": constrained, "ablation_8stream_comb": ablation},
+        "constrained_recal": {
+            "conditions": constrained,
+            "ablation_8stream_comb": ablation,
+        },
         "delay_compensation": delay_comp,
         "timings": timings,
         "seconds": round(time.time() - t_all, 2),
@@ -769,7 +1159,11 @@ def main() -> int:
         p = Path(args.json)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({"seconds": res["seconds"], "timings": res["timings"]}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {"seconds": res["seconds"], "timings": res["timings"]}, ensure_ascii=False
+        )
+    )
     return 0
 
 

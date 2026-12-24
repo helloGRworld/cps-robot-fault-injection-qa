@@ -69,82 +69,150 @@ import numpy as np
 # 0. 과제·센서·판단기 상수
 # ═══════════════════════════════════════════════════════════════════════════
 
-DT = 0.01                 # s — 10 ms 제어 주기
-TICKS = 260               # 2.6 s 에피소드
-K_RELEASE = 100           # 1.0 s 에서 그리퍼 개방
-SETTLE_TICKS = 5          # 마지막 5틱(50 ms) 정지 창
+DT = 0.01  # s — 10 ms 제어 주기
+TICKS = 260  # 2.6 s 에피소드
+K_RELEASE = 100  # 1.0 s 에서 그리퍼 개방
+SETTLE_TICKS = 5  # 마지막 5틱(50 ms) 정지 창
 
-TOL_X = 0.004             # 4 mm — 위치 오차 허용
-TOL_YAW = 3.0             # deg — 자세 오차 허용
-CLEAR_X = 0.008           # 8 mm — 슬롯 유격(넘으면 얹힘 = 걸림)
-CLEAR_YAW = 6.0           # deg
-CONTACT_TRIP = 2.0        # N — 안착 접촉 트립
-CONTACT_CLEAR = 0.8       # N — 래치 해제(히스테리시스)
-DEBOUNCE = 3              # 틱 — 연속 트립 요구
-APERTURE_OPEN = 0.030     # m — 그리퍼 개방 문턱
-RELEASE_CLEAR = 0.030     # m — 손-박스 상단 여유
-VEL_EPS = 0.02            # m/s
-YAWRATE_EPS = 2.0         # deg/s
+TOL_X = 0.004  # 4 mm — 위치 오차 허용
+TOL_YAW = 3.0  # deg — 자세 오차 허용
+CLEAR_X = 0.008  # 8 mm — 슬롯 유격(넘으면 얹힘 = 걸림)
+CLEAR_YAW = 6.0  # deg
+CONTACT_TRIP = 2.0  # N — 안착 접촉 트립
+CONTACT_CLEAR = 0.8  # N — 래치 해제(히스테리시스)
+DEBOUNCE = 3  # 틱 — 연속 트립 요구
+APERTURE_OPEN = 0.030  # m — 그리퍼 개방 문턱
+RELEASE_CLEAR = 0.030  # m — 손-박스 상단 여유
+VEL_EPS = 0.02  # m/s
+YAWRATE_EPS = 2.0  # deg/s
 
-BOX_H = 0.020             # m — 박스 높이
-HAND_Z_PLACE = 0.030      # m — 놓는 높이(박스 바닥)
-HAND_Z_TOP = 0.120        # m — 후퇴 높이
-HAND_Z_SHORT = 0.045      # m — 짧은 후퇴(여유 25 mm < 30 mm)
-RIM_Z = 0.015             # m — 슬롯 턱에 걸친 높이
-SEAT_Z = 0.001            # m — 참 안착 판정(박스 바닥)
+BOX_H = 0.020  # m — 박스 높이
+HAND_Z_PLACE = 0.030  # m — 놓는 높이(박스 바닥)
+HAND_Z_TOP = 0.120  # m — 후퇴 높이
+HAND_Z_SHORT = 0.045  # m — 짧은 후퇴(여유 25 mm < 30 mm)
+RIM_Z = 0.015  # m — 슬롯 턱에 걸친 높이
+SEAT_Z = 0.001  # m — 참 안착 판정(박스 바닥)
 
 # 센서 잡음
-SIG_X = 0.0005            # 0.5 mm
-SIG_YAW = 0.25            # deg
-SIG_F = 0.12              # N
-SIG_AP = 0.0002           # 0.2 mm
-SIG_HZ = 0.0003           # 0.3 mm
-SIG_BZ = 0.0003           # 0.3 mm
-SIG_V = 0.003             # 0.003 m/s
-SIG_W = 0.25              # deg/s
+SIG_X = 0.0005  # 0.5 mm
+SIG_YAW = 0.25  # deg
+SIG_F = 0.12  # N
+SIG_AP = 0.0002  # 0.2 mm
+SIG_HZ = 0.0003  # 0.3 mm
+SIG_BZ = 0.0003  # 0.3 mm
+SIG_V = 0.003  # 0.003 m/s
+SIG_W = 0.25  # deg/s
 
 # 판단기 모사
-JUDGE_BLIND_DONE = 0.90   # 가림이면 "안 보이니 완료" 낙관 편향
-JUDGE_DONE_ON_TRUE = 0.97 # 참 성공에서 완료라고 할 확률 (오경보 3 %)
+JUDGE_BLIND_DONE = 0.90  # 가림이면 "안 보이니 완료" 낙관 편향
+JUDGE_DONE_ON_TRUE = 0.97  # 참 성공에서 완료라고 할 확률 (오경보 3 %)
 DET_JAM = 0.95
 DET_NO_RELEASE = 0.80
 DET_OFFSET_MAX = 0.70
 DET_YAW_MAX = 0.60
 DET_SLIDING = 0.15
-DET_WRONG_ITEM = 0.85     # 다른 박스(색·모델 불일치) — 오라클 제약 5개에는 없는 '의미' 실패
+DET_WRONG_ITEM = (
+    0.85  # 다른 박스(색·모델 불일치) — 오라클 제약 5개에는 없는 '의미' 실패
+)
 
 # 표본·신뢰한도
-ALPHA = 0.05              # 단측 95 %
-BUDGET = 0.01             # 위반율 예산 1.0 %
+ALPHA = 0.05  # 단측 95 %
+BUDGET = 0.01  # 위반율 예산 1.0 %
 
 EPISODES_PER_SCENARIO = 5000
 SEED0 = 20261222
 
 SCENARIOS: dict[str, dict[str, Any]] = {
-    "S0_nominal": dict(label="S0 명목", sigma_x=0.0012, sigma_yaw=0.45,
-                       p_stuck=0.004, p_short=0.004, p_blunder=0.0, p_yaw_blunder=0.0, p_wrong_item=0.010,
-                       p_slip=0.010, p_creep=0.004, occlusion=0.00,
-                       p_glitch=0.0015, p_stall=0.0015),
-    "S1_tight": dict(label="S1 위치 경계", sigma_x=0.0020, sigma_yaw=0.80,
-                     p_stuck=0.010, p_short=0.010, p_blunder=0.0, p_yaw_blunder=0.02, p_wrong_item=0.010,
-                     p_slip=0.015, p_creep=0.010, occlusion=0.10,
-                     p_glitch=0.0015, p_stall=0.0015),
-    "S2_slip": dict(label="S2 저마찰 미끄럼", sigma_x=0.0014, sigma_yaw=0.50,
-                    p_stuck=0.005, p_short=0.005, p_blunder=0.0, p_yaw_blunder=0.01, p_wrong_item=0.010,
-                    p_slip=0.30, p_creep=0.04, occlusion=0.15,
-                    p_glitch=0.0015, p_stall=0.0015),
-    "S3_release": dict(label="S3 손 뗌·안착 불량", sigma_x=0.0015, sigma_yaw=0.55,
-                       p_stuck=0.10, p_short=0.08, p_blunder=0.05, p_yaw_blunder=0.02, p_wrong_item=0.030,
-                       p_slip=0.02, p_creep=0.01, occlusion=0.15,
-                       p_glitch=0.0015, p_stall=0.0015),
-    "S4_occluded": dict(label="S4 카메라 가림", sigma_x=0.0020, sigma_yaw=0.80,
-                        p_stuck=0.010, p_short=0.010, p_blunder=0.0, p_yaw_blunder=0.02, p_wrong_item=0.010,
-                        p_slip=0.015, p_creep=0.010, occlusion=0.55,
-                        p_glitch=0.0015, p_stall=0.0015),
-    "S5_mixed": dict(label="S5 복합 주입", sigma_x=0.0018, sigma_yaw=0.70,
-                     p_stuck=0.05, p_short=0.04, p_blunder=0.02, p_yaw_blunder=0.03, p_wrong_item=0.040,
-                     p_slip=0.15, p_creep=0.02, occlusion=0.35,
-                     p_glitch=0.0020, p_stall=0.0020),
+    "S0_nominal": dict(
+        label="S0 명목",
+        sigma_x=0.0012,
+        sigma_yaw=0.45,
+        p_stuck=0.004,
+        p_short=0.004,
+        p_blunder=0.0,
+        p_yaw_blunder=0.0,
+        p_wrong_item=0.010,
+        p_slip=0.010,
+        p_creep=0.004,
+        occlusion=0.00,
+        p_glitch=0.0015,
+        p_stall=0.0015,
+    ),
+    "S1_tight": dict(
+        label="S1 위치 경계",
+        sigma_x=0.0020,
+        sigma_yaw=0.80,
+        p_stuck=0.010,
+        p_short=0.010,
+        p_blunder=0.0,
+        p_yaw_blunder=0.02,
+        p_wrong_item=0.010,
+        p_slip=0.015,
+        p_creep=0.010,
+        occlusion=0.10,
+        p_glitch=0.0015,
+        p_stall=0.0015,
+    ),
+    "S2_slip": dict(
+        label="S2 저마찰 미끄럼",
+        sigma_x=0.0014,
+        sigma_yaw=0.50,
+        p_stuck=0.005,
+        p_short=0.005,
+        p_blunder=0.0,
+        p_yaw_blunder=0.01,
+        p_wrong_item=0.010,
+        p_slip=0.30,
+        p_creep=0.04,
+        occlusion=0.15,
+        p_glitch=0.0015,
+        p_stall=0.0015,
+    ),
+    "S3_release": dict(
+        label="S3 손 뗌·안착 불량",
+        sigma_x=0.0015,
+        sigma_yaw=0.55,
+        p_stuck=0.10,
+        p_short=0.08,
+        p_blunder=0.05,
+        p_yaw_blunder=0.02,
+        p_wrong_item=0.030,
+        p_slip=0.02,
+        p_creep=0.01,
+        occlusion=0.15,
+        p_glitch=0.0015,
+        p_stall=0.0015,
+    ),
+    "S4_occluded": dict(
+        label="S4 카메라 가림",
+        sigma_x=0.0020,
+        sigma_yaw=0.80,
+        p_stuck=0.010,
+        p_short=0.010,
+        p_blunder=0.0,
+        p_yaw_blunder=0.02,
+        p_wrong_item=0.010,
+        p_slip=0.015,
+        p_creep=0.010,
+        occlusion=0.55,
+        p_glitch=0.0015,
+        p_stall=0.0015,
+    ),
+    "S5_mixed": dict(
+        label="S5 복합 주입",
+        sigma_x=0.0018,
+        sigma_yaw=0.70,
+        p_stuck=0.05,
+        p_short=0.04,
+        p_blunder=0.02,
+        p_yaw_blunder=0.03,
+        p_wrong_item=0.040,
+        p_slip=0.15,
+        p_creep=0.02,
+        occlusion=0.35,
+        p_glitch=0.0020,
+        p_stall=0.0020,
+    ),
 }
 SCENARIO_IDS = tuple(SCENARIOS)
 
@@ -155,6 +223,7 @@ GUARD_BAND_FACTORS = (1.00, 0.95, 0.90, 0.85, 0.80)
 # ═══════════════════════════════════════════════════════════════════════════
 # 1. 박스 안착 시뮬레이터 (결정론적 · 고정 시드)
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def _sigmoid(z: float) -> float:
     if z >= 0:
@@ -202,7 +271,9 @@ def simulate_episode(scenario: str, seed: int) -> dict[str, Any]:
     slip_v0 = rng.uniform(0.03, 0.09) if slip else 0.0
     slip_a = rng.uniform(0.10, 0.22) if slip else 0.0
     slip_sign = 1.0 if rng.random() < 0.5 else -1.0
-    vib_vamp = rng.uniform(0.035, 0.08) if vib else 0.0      # 정지 실패 — 미세 진동의 속도 진폭
+    vib_vamp = (
+        rng.uniform(0.035, 0.08) if vib else 0.0
+    )  # 정지 실패 — 미세 진동의 속도 진폭
     vib_f = rng.uniform(6.0, 12.0) if vib else 0.0
     vib_a = vib_vamp / (2.0 * math.pi * vib_f) if vib else 0.0
     vib_sign = 1.0 if rng.random() < 0.5 else -1.0
@@ -216,7 +287,9 @@ def simulate_episode(scenario: str, seed: int) -> dict[str, Any]:
     run = 0
     stall_left = 0
     last_f = 0.0
-    tail: dict[str, list[float]] = {k: [] for k in ("x", "yaw", "ap", "hz", "bz", "v", "w")}
+    tail: dict[str, list[float]] = {
+        k: [] for k in ("x", "yaw", "ap", "hz", "bz", "v", "w")
+    }
     v_tail_true: list[float] = []
 
     x_end = e0
@@ -225,7 +298,7 @@ def simulate_episode(scenario: str, seed: int) -> dict[str, Any]:
 
     for k in range(K_RELEASE, TICKS):
         t = (k - K_RELEASE) * DT
-        drop = min(1.0, (k - K_RELEASE) / 5.0)      # 방출 후 5틱(50 ms) 낙하
+        drop = min(1.0, (k - K_RELEASE) / 5.0)  # 방출 후 5틱(50 ms) 낙하
 
         # ── 참 상태 ───────────────────────────────────────────────────────
         if not seated_possible:
@@ -239,8 +312,11 @@ def simulate_episode(scenario: str, seed: int) -> dict[str, Any]:
                 f_true = 0.0
             else:
                 tb = (k - K_RELEASE - 5) * DT
-                f_true = 2.6 + (0.6 * math.exp(-tb / 0.03) * math.sin(2.0 * math.pi * tb / 0.04)
-                                if tb < 0.15 else 0.0)
+                f_true = 2.6 + (
+                    0.6 * math.exp(-tb / 0.03) * math.sin(2.0 * math.pi * tb / 0.04)
+                    if tb < 0.15
+                    else 0.0
+                )
             v_slip = 0.0
             d_slip = 0.0
             if slip and t > 0:
@@ -265,15 +341,17 @@ def simulate_episode(scenario: str, seed: int) -> dict[str, Any]:
             stall_left -= 1
             f_meas = last_f
         elif rng.random() < sc["p_stall"]:
-            stall_left = rng.randint(15, 40)        # 150~400 ms 동결
+            stall_left = rng.randint(15, 40)  # 150~400 ms 동결
             f_meas = last_f
         else:
             f_meas = f_true + rng.gauss(0.0, SIG_F)
             if rng.random() < sc["p_glitch"]:
                 if rng.random() < 0.5:
-                    f_meas = rng.uniform(3.0, 6.0)  # 단발 스파이크 — 디바운스가 무시해야 한다
+                    f_meas = rng.uniform(
+                        3.0, 6.0
+                    )  # 단발 스파이크 — 디바운스가 무시해야 한다
                 else:
-                    f_meas = 0.0                    # 단발 드롭아웃 — 래치를 풀 수 있다
+                    f_meas = 0.0  # 단발 드롭아웃 — 래치를 풀 수 있다
             last_f = f_meas
 
         # 디바운스 + 히스테리시스 래치
@@ -306,7 +384,9 @@ def simulate_episode(scenario: str, seed: int) -> dict[str, Any]:
     m_abs_x = abs(sum(tail["x"]) / SETTLE_TICKS)
     m_abs_yaw = abs(sum(tail["yaw"]) / SETTLE_TICKS)
     m_ap_min = min(tail["ap"])
-    m_clear_min = min(tail["hz"][i] - tail["bz"][i] - BOX_H for i in range(SETTLE_TICKS))
+    m_clear_min = min(
+        tail["hz"][i] - tail["bz"][i] - BOX_H for i in range(SETTLE_TICKS)
+    )
     m_v_max = max(abs(v) for v in tail["v"])
     m_w_max = max(abs(w) for w in tail["w"])
     m_bz_mean = sum(tail["bz"]) / SETTLE_TICKS
@@ -352,9 +432,13 @@ def simulate_episode(scenario: str, seed: int) -> dict[str, Any]:
         if "no_release" in modes:
             p_det = max(p_det, DET_NO_RELEASE)
         if "offset" in modes:
-            p_det = max(p_det, DET_OFFSET_MAX * _sigmoid((abs(x_end) / TOL_X - 1.6) * 2.0))
+            p_det = max(
+                p_det, DET_OFFSET_MAX * _sigmoid((abs(x_end) / TOL_X - 1.6) * 2.0)
+            )
         if "yaw" in modes:
-            p_det = max(p_det, DET_YAW_MAX * _sigmoid((abs(phi0) / TOL_YAW - 1.6) * 2.0))
+            p_det = max(
+                p_det, DET_YAW_MAX * _sigmoid((abs(phi0) / TOL_YAW - 1.6) * 2.0)
+            )
         if "still_sliding" in modes:
             p_det = max(p_det, DET_SLIDING)
         if "wrong_item" in modes:
@@ -369,9 +453,15 @@ def simulate_episode(scenario: str, seed: int) -> dict[str, Any]:
         "occluded": occluded,
         "judge_done": bool(judge_done),
         "oracle_pass": oracle_rule(1.0),
-        "m": {"abs_x": m_abs_x, "abs_yaw": m_abs_yaw, "seated": m_seated,
-              "ap_min": m_ap_min, "clear_min": m_clear_min,
-              "v_max": m_v_max, "w_max": m_w_max},
+        "m": {
+            "abs_x": m_abs_x,
+            "abs_yaw": m_abs_yaw,
+            "seated": m_seated,
+            "ap_min": m_ap_min,
+            "clear_min": m_clear_min,
+            "v_max": m_v_max,
+            "w_max": m_w_max,
+        },
     }
 
 
@@ -379,7 +469,10 @@ def simulate_episode(scenario: str, seed: int) -> dict[str, Any]:
 # 2. 시나리오 실행 — 세 판정의 거짓 성공 · 거짓 거부 · 채택 위반율
 # ═══════════════════════════════════════════════════════════════════════════
 
-def _gate_stats(accept_flags: Sequence[bool], violations: Sequence[bool]) -> dict[str, Any]:
+
+def _gate_stats(
+    accept_flags: Sequence[bool], violations: Sequence[bool]
+) -> dict[str, Any]:
     n = len(accept_flags)
     n_viol = sum(1 for v in violations if v)
     n_succ = n - n_viol
@@ -393,10 +486,10 @@ def _gate_stats(accept_flags: Sequence[bool], violations: Sequence[bool]) -> dic
     return {
         "accepted": accepted,
         "accept_pct": pct(accepted, n),
-        "false_success_pct": pct(yes_viol, n_viol),          # P(통과 | 참 위반)
-        "detection_pct": pct(n_viol - yes_viol, n_viol),      # P(거부 | 참 위반)
-        "false_reject_pct": pct(no_succ, n_succ),             # P(거부 | 참 성공)
-        "accepted_violation_pct": pct(yes_viol, accepted),     # P(참 위반 | 통과)
+        "false_success_pct": pct(yes_viol, n_viol),  # P(통과 | 참 위반)
+        "detection_pct": pct(n_viol - yes_viol, n_viol),  # P(거부 | 참 위반)
+        "false_reject_pct": pct(no_succ, n_succ),  # P(거부 | 참 성공)
+        "accepted_violation_pct": pct(yes_viol, accepted),  # P(참 위반 | 통과)
         "accepted_violations": yes_viol,
     }
 
@@ -424,9 +517,15 @@ def run_scenario(scenario: str, episodes: int, seed: int) -> dict[str, Any]:
             continue
         by_mode[m] = {
             "episodes": c,
-            "judge_detect_pct": round(100.0 * sum(1 for i in sub if not judge[i]) / c, 2),
-            "oracle_detect_pct": round(100.0 * sum(1 for i in sub if not oracle[i]) / c, 2),
-            "cross_detect_pct": round(100.0 * sum(1 for i in sub if not cross[i]) / c, 2),
+            "judge_detect_pct": round(
+                100.0 * sum(1 for i in sub if not judge[i]) / c, 2
+            ),
+            "oracle_detect_pct": round(
+                100.0 * sum(1 for i in sub if not oracle[i]) / c, 2
+            ),
+            "cross_detect_pct": round(
+                100.0 * sum(1 for i in sub if not cross[i]) / c, 2
+            ),
         }
 
     # 가드밴드 스윕 — 오라클 임계값을 g 배로 조임 (측정 통계만 있으므로 배율만 바꿔 다시 판정)
@@ -435,9 +534,15 @@ def run_scenario(scenario: str, episodes: int, seed: int) -> dict[str, Any]:
         pass_flags = []
         for e in eps:
             mm = e["m"]
-            ok = (mm["abs_x"] <= TOL_X * g and mm["abs_yaw"] <= TOL_YAW * g and mm["seated"]
-                  and mm["ap_min"] >= APERTURE_OPEN and mm["clear_min"] >= RELEASE_CLEAR * (2.0 - g)
-                  and mm["v_max"] <= VEL_EPS * g and mm["w_max"] <= YAWRATE_EPS * g)
+            ok = (
+                mm["abs_x"] <= TOL_X * g
+                and mm["abs_yaw"] <= TOL_YAW * g
+                and mm["seated"]
+                and mm["ap_min"] >= APERTURE_OPEN
+                and mm["clear_min"] >= RELEASE_CLEAR * (2.0 - g)
+                and mm["v_max"] <= VEL_EPS * g
+                and mm["w_max"] <= YAWRATE_EPS * g
+            )
             pass_flags.append(bool(ok))
         if g == 1.0:
             assert all(p == e["oracle_pass"] for p, e in zip(pass_flags, eps))
@@ -449,9 +554,13 @@ def run_scenario(scenario: str, episodes: int, seed: int) -> dict[str, Any]:
         c_acc = sum(cflags)
         guard_band[f"{g:.2f}"] = {
             "false_pass_pct": round(100.0 * fp / n_viol, 2) if n_viol else 0.0,
-            "false_reject_pct": round(100.0 * fr / (n - n_viol), 2) if (n - n_viol) else 0.0,
+            "false_reject_pct": round(100.0 * fr / (n - n_viol), 2)
+            if (n - n_viol)
+            else 0.0,
             "accepted_violation_pct": round(100.0 * fp / acc, 2) if acc else 0.0,
-            "cross_accepted_violation_pct": round(100.0 * c_fp / c_acc, 2) if c_acc else 0.0,
+            "cross_accepted_violation_pct": round(100.0 * c_fp / c_acc, 2)
+            if c_acc
+            else 0.0,
             "cross_accept_pct": round(100.0 * c_acc / n, 2),
             "false_pass_n": fp,
             "false_reject_n": fr,
@@ -479,6 +588,7 @@ def run_scenario(scenario: str, episodes: int, seed: int) -> dict[str, Any]:
 # ═══════════════════════════════════════════════════════════════════════════
 # 3. 이항 통계 — 정확 이항 CDF · Clopper-Pearson · Wilson · 커버리지 · 표본 크기
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def binom_pmf(k: int, n: int, p: float) -> float:
     if p <= 0.0:
@@ -565,8 +675,9 @@ def coverage(n: int, p: float, upper_fn, alpha: float = ALPHA) -> float:
     return 1.0 - (binom_cdf(k - 1, n, p) if k > 0 else 0.0)
 
 
-def min_coverage(n: int, upper_fn, alpha: float = ALPHA,
-                 p_grid: Sequence[float] | None = None) -> dict[str, float]:
+def min_coverage(
+    n: int, upper_fn, alpha: float = ALPHA, p_grid: Sequence[float] | None = None
+) -> dict[str, float]:
     """p 격자에서 잰 최소 커버리지와 그 지점."""
     if p_grid is None:
         p_grid = [0.0005 + i * (0.05 - 0.0005) / 199 for i in range(200)]
@@ -575,7 +686,10 @@ def min_coverage(n: int, upper_fn, alpha: float = ALPHA,
         c = coverage(n, p, upper_fn, alpha)
         if c < worst:
             worst_p, worst = p, c
-    return {"min_coverage_pct": round(100.0 * worst, 3), "at_p_pct": round(100.0 * worst_p, 4)}
+    return {
+        "min_coverage_pct": round(100.0 * worst, 3),
+        "at_p_pct": round(100.0 * worst_p, 4),
+    }
 
 
 def k_max_for_budget(n: int, budget: float, upper_fn, alpha: float = ALPHA) -> int:
@@ -601,10 +715,13 @@ def expected_audits(n: int, k_max: int, p: float) -> float:
 # 4. 전체 실행
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 def bounds_block() -> dict[str, Any]:
     """상단 신뢰한도 · 최소 표본 크기 · 커버리지 (전부 결정론적 정확 이항)."""
-    zero_closed = {str(n): round(100.0 * (1.0 - ALPHA ** (1.0 / n)), 4)
-                   for n in (64, 100, 189, 256, 268, 298, 299, 300, 400, 600, 765)}
+    zero_closed = {
+        str(n): round(100.0 * (1.0 - ALPHA ** (1.0 / n)), 4)
+        for n in (64, 100, 189, 256, 268, 298, 299, 300, 400, 600, 765)
+    }
     budgets = (0.005, 0.01, 0.02, 0.05)
     alphas = (0.10, 0.05, 0.01)
     n_min_zero: dict[str, Any] = {}
@@ -624,7 +741,9 @@ def bounds_block() -> dict[str, Any]:
     # n=299 에서 k 관측별 상단한도
     upper_at_299 = {
         "cp": {str(k): round(100.0 * cp_upper(k, 299, ALPHA), 4) for k in range(0, 6)},
-        "wilson": {str(k): round(100.0 * wilson_upper(k, 299, ALPHA), 4) for k in range(0, 6)},
+        "wilson": {
+            str(k): round(100.0 * wilson_upper(k, 299, ALPHA), 4) for k in range(0, 6)
+        },
     }
     cov = {
         "cp_299": min_coverage(299, cp_upper),
@@ -632,13 +751,22 @@ def bounds_block() -> dict[str, Any]:
         "wilson_299": min_coverage(299, wilson_upper),
         "cp_64": min_coverage(64, cp_upper),
     }
+
     # 커버리지 지점 몇 개 — 예산 1.0 % 근처
     def spot(n: int, fn) -> dict[str, float]:
-        return {f"{p:.3f}": round(100.0 * coverage(n, p, fn), 3) for p in (0.005, 0.008, 0.0099, 0.0101, 0.012, 0.02)}
-    coverage_spot = {"cp_299": spot(299, cp_upper), "wilson_268": spot(268, wilson_upper),
-                     "wilson_299": spot(299, wilson_upper)}
+        return {
+            f"{p:.3f}": round(100.0 * coverage(n, p, fn), 3)
+            for p in (0.005, 0.008, 0.0099, 0.0101, 0.012, 0.02)
+        }
+
+    coverage_spot = {
+        "cp_299": spot(299, cp_upper),
+        "wilson_268": spot(268, wilson_upper),
+        "wilson_299": spot(299, wilson_upper),
+    }
     return {
-        "alpha": ALPHA, "budget": BUDGET,
+        "alpha": ALPHA,
+        "budget": BUDGET,
         "zero_upper_pct": zero_closed,
         "n_min_zero": n_min_zero,
         "n_min_by_k": n_min_by_k,
@@ -650,22 +778,45 @@ def bounds_block() -> dict[str, Any]:
 
 def audit_block(scenarios: dict[str, Any]) -> dict[str, Any]:
     """감사 표본 게이트 — 규칙별 통과 확률 곡선 · 기대 감사 건수 · 시나리오별 검거."""
-    n_cp0 = n_min(cp_upper, 0, BUDGET, ALPHA)          # 299
-    n_cp1 = n_min(cp_upper, 1, BUDGET, ALPHA)          # 1건 허용
-    n_w0 = n_min(wilson_upper, 0, BUDGET, ALPHA)       # 268
+    n_cp0 = n_min(cp_upper, 0, BUDGET, ALPHA)  # 299
+    n_cp1 = n_min(cp_upper, 1, BUDGET, ALPHA)  # 1건 허용
+    n_w0 = n_min(wilson_upper, 0, BUDGET, ALPHA)  # 268
     rules = {
-        "NAIVE_100": {"n": 100, "k_max": 0, "fn": "cp", "note": "0/100 이면 통과 (규칙 없음)"},
+        "NAIVE_100": {
+            "n": 100,
+            "k_max": 0,
+            "fn": "cp",
+            "note": "0/100 이면 통과 (규칙 없음)",
+        },
         "WILSON_268": {"n": n_w0, "k_max": 0, "fn": "wilson"},
         "CP_299": {"n": n_cp0, "k_max": 0, "fn": "cp"},
         f"CP_{n_cp1}_k1": {"n": n_cp1, "k_max": 1, "fn": "cp"},
     }
-    p_grid = [0.0, 0.001, 0.002, 0.003, 0.005, 0.0075, 0.01, 0.0125, 0.015, 0.02, 0.03, 0.04, 0.05]
+    p_grid = [
+        0.0,
+        0.001,
+        0.002,
+        0.003,
+        0.005,
+        0.0075,
+        0.01,
+        0.0125,
+        0.015,
+        0.02,
+        0.03,
+        0.04,
+        0.05,
+    ]
     curves: dict[str, list[float]] = {}
     at_budget: dict[str, float] = {}
     exp_audits: dict[str, list[float]] = {}
     for name, r in rules.items():
         fn = cp_upper if r["fn"] == "cp" else wilson_upper
-        k_max = k_max_for_budget(r["n"], BUDGET, fn, ALPHA) if r["k_max"] is None else r["k_max"]
+        k_max = (
+            k_max_for_budget(r["n"], BUDGET, fn, ALPHA)
+            if r["k_max"] is None
+            else r["k_max"]
+        )
         r["k_max"] = k_max
         curves[name] = [round(100.0 * binom_cdf(k_max, r["n"], p), 3) for p in p_grid]
         at_budget[name] = round(100.0 * binom_cdf(k_max, r["n"], BUDGET), 3)
@@ -678,8 +829,15 @@ def audit_block(scenarios: dict[str, Any]) -> dict[str, Any]:
         bounds = {}
         for gate in ("judge", "oracle", "cross"):
             g = s[gate]
-            ub = cp_upper(g["accepted_violations"], g["accepted"], ALPHA) if g["accepted"] else 1.0
-            bounds[gate] = {"upper_pct": round(100.0 * ub, 3), "passes_budget": ub <= BUDGET}
+            ub = (
+                cp_upper(g["accepted_violations"], g["accepted"], ALPHA)
+                if g["accepted"]
+                else 1.0
+            )
+            bounds[gate] = {
+                "upper_pct": round(100.0 * ub, 3),
+                "passes_budget": ub <= BUDGET,
+            }
         # 감사 표본은 '통과 판정을 받은 에피소드'에서 뽑으므로 적중률은
         # P(위반 | 판단기 완료) = accepted_violation_pct 다
         q_judge = s["judge"]["accepted_violation_pct"] / 100.0
@@ -687,17 +845,25 @@ def audit_block(scenarios: dict[str, Any]) -> dict[str, Any]:
         per_scenario[sid] = {
             "judge_accepted_violation_pct": s["judge"]["accepted_violation_pct"],
             "cross_accepted_violation_pct": s["cross"]["accepted_violation_pct"],
-            "judge_expected_audits_to_first": round(1.0 / q_judge, 2) if q_judge > 0 else None,
+            "judge_expected_audits_to_first": round(1.0 / q_judge, 2)
+            if q_judge > 0
+            else None,
             "judge_p_clean_in_299_pct": round(100.0 * (1.0 - q_judge) ** 299, 4),
-            "cross_expected_audits_to_first": round(1.0 / q_cross, 2) if q_cross > 0 else None,
+            "cross_expected_audits_to_first": round(1.0 / q_cross, 2)
+            if q_cross > 0
+            else None,
             "cross_p_clean_in_299_pct": round(100.0 * (1.0 - q_cross) ** 299, 4),
             "full_sample_cp_bound": bounds,
         }
 
     return {
-        "budget": BUDGET, "alpha": ALPHA,
+        "budget": BUDGET,
+        "alpha": ALPHA,
         "p_grid": p_grid,
-        "rules": {k: {"n": v["n"], "k_max": v["k_max"], "fn": v["fn"]} for k, v in rules.items()},
+        "rules": {
+            k: {"n": v["n"], "k_max": v["k_max"], "fn": v["fn"]}
+            for k, v in rules.items()
+        },
         "accept_prob_pct": curves,
         "accept_at_budget_pct": at_budget,
         "expected_audits_early_stop": exp_audits,
@@ -705,7 +871,9 @@ def audit_block(scenarios: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def run_all(episodes: int = EPISODES_PER_SCENARIO, seed0: int = SEED0) -> dict[str, Any]:
+def run_all(
+    episodes: int = EPISODES_PER_SCENARIO, seed0: int = SEED0
+) -> dict[str, Any]:
     t_all = time.time()
     timings: dict[str, float] = {}
 
@@ -742,7 +910,9 @@ def run_all(episodes: int = EPISODES_PER_SCENARIO, seed0: int = SEED0) -> dict[s
         pooled["per_factor"][key] = {
             "false_pass_pct": round(100.0 * fp_tot / viol_tot, 2),
             "false_reject_pct": round(100.0 * fr_tot / succ_tot, 2),
-            "cross_accepted_violation_pct": round(100.0 * c_fp_tot / c_acc_tot, 2) if c_acc_tot else 0.0,
+            "cross_accepted_violation_pct": round(100.0 * c_fp_tot / c_acc_tot, 2)
+            if c_acc_tot
+            else 0.0,
         }
 
     # 모드별 합산 — 여섯 시나리오의 건수 가중 평균
@@ -765,26 +935,61 @@ def run_all(episodes: int = EPISODES_PER_SCENARIO, seed0: int = SEED0) -> dict[s
         }
 
     res = {
-        "env": {"model": "1-D box seating + hand release (deterministic, fixed seeds)",
-                "platform": platform.platform(), "python": sys.version.split()[0],
-                "numpy": np.__version__, "cpu_count": os.cpu_count(), "machine": platform.machine()},
+        "env": {
+            "model": "1-D box seating + hand release (deterministic, fixed seeds)",
+            "platform": platform.platform(),
+            "python": sys.version.split()[0],
+            "numpy": np.__version__,
+            "cpu_count": os.cpu_count(),
+            "machine": platform.machine(),
+        },
         "constants": {
-            "task": {"dt_s": DT, "ticks": TICKS, "episode_s": TICKS * DT, "release_tick": K_RELEASE,
-                     "settle_ticks": SETTLE_TICKS, "tol_x_mm": TOL_X * 1000, "tol_yaw_deg": TOL_YAW,
-                     "slot_clearance_x_mm": CLEAR_X * 1000, "slot_clearance_yaw_deg": CLEAR_YAW,
-                     "contact_trip_n": CONTACT_TRIP, "contact_clear_n": CONTACT_CLEAR,
-                     "debounce_ticks": DEBOUNCE, "aperture_open_mm": APERTURE_OPEN * 1000,
-                     "release_clear_mm": RELEASE_CLEAR * 1000, "vel_eps_m_s": VEL_EPS,
-                     "yawrate_eps_deg_s": YAWRATE_EPS, "box_h_mm": BOX_H * 1000},
-            "sensors": {"sigma_x_mm": SIG_X * 1000, "sigma_yaw_deg": SIG_YAW, "sigma_force_n": SIG_F,
-                        "sigma_aperture_mm": SIG_AP * 1000, "sigma_hand_z_mm": SIG_HZ * 1000,
-                        "sigma_box_z_mm": SIG_BZ * 1000, "sigma_v_m_s": SIG_V, "sigma_w_deg_s": SIG_W},
-            "judge": {"blind_done_when_occluded": JUDGE_BLIND_DONE, "done_on_true_success": JUDGE_DONE_ON_TRUE,
-                      "det_jam": DET_JAM, "det_no_release": DET_NO_RELEASE,
-                      "det_offset_max": DET_OFFSET_MAX, "det_yaw_max": DET_YAW_MAX,
-                      "det_sliding": DET_SLIDING, "det_wrong_item": DET_WRONG_ITEM},
+            "task": {
+                "dt_s": DT,
+                "ticks": TICKS,
+                "episode_s": TICKS * DT,
+                "release_tick": K_RELEASE,
+                "settle_ticks": SETTLE_TICKS,
+                "tol_x_mm": TOL_X * 1000,
+                "tol_yaw_deg": TOL_YAW,
+                "slot_clearance_x_mm": CLEAR_X * 1000,
+                "slot_clearance_yaw_deg": CLEAR_YAW,
+                "contact_trip_n": CONTACT_TRIP,
+                "contact_clear_n": CONTACT_CLEAR,
+                "debounce_ticks": DEBOUNCE,
+                "aperture_open_mm": APERTURE_OPEN * 1000,
+                "release_clear_mm": RELEASE_CLEAR * 1000,
+                "vel_eps_m_s": VEL_EPS,
+                "yawrate_eps_deg_s": YAWRATE_EPS,
+                "box_h_mm": BOX_H * 1000,
+            },
+            "sensors": {
+                "sigma_x_mm": SIG_X * 1000,
+                "sigma_yaw_deg": SIG_YAW,
+                "sigma_force_n": SIG_F,
+                "sigma_aperture_mm": SIG_AP * 1000,
+                "sigma_hand_z_mm": SIG_HZ * 1000,
+                "sigma_box_z_mm": SIG_BZ * 1000,
+                "sigma_v_m_s": SIG_V,
+                "sigma_w_deg_s": SIG_W,
+            },
+            "judge": {
+                "blind_done_when_occluded": JUDGE_BLIND_DONE,
+                "done_on_true_success": JUDGE_DONE_ON_TRUE,
+                "det_jam": DET_JAM,
+                "det_no_release": DET_NO_RELEASE,
+                "det_offset_max": DET_OFFSET_MAX,
+                "det_yaw_max": DET_YAW_MAX,
+                "det_sliding": DET_SLIDING,
+                "det_wrong_item": DET_WRONG_ITEM,
+            },
             "scenarios": SCENARIOS,
-            "bounds": {"alpha": ALPHA, "budget": BUDGET, "episodes_per_scenario": episodes, "seed0": seed0},
+            "bounds": {
+                "alpha": ALPHA,
+                "budget": BUDGET,
+                "episodes_per_scenario": episodes,
+                "seed0": seed0,
+            },
             "guard_band_factors": list(GUARD_BAND_FACTORS),
         },
         "scenarios": scenarios,
@@ -808,7 +1013,11 @@ def main() -> int:
         p = Path(args.json)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(json.dumps({"seconds": res["seconds"], "timings": res["timings"]}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {"seconds": res["seconds"], "timings": res["timings"]}, ensure_ascii=False
+        )
+    )
     return 0
 
 

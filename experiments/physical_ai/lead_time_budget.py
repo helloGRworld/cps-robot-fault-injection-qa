@@ -68,17 +68,17 @@ IU = D25.IU
 # 0. 상수 — 창 W · 검증 V · 리드 타임 L · 만료 나이
 # ═══════════════════════════════════════════════════════════════════════════
 
-W0 = 200                    # 기준선 창 길이(틱)
-V0 = 100                    # 홀드아웃 검증 길이(틱)
-L0 = W0 + V0                # 리드 타임 = 창 채우기 + 검증 = 300틱
+W0 = 200  # 기준선 창 길이(틱)
+V0 = 100  # 홀드아웃 검증 길이(틱)
+L0 = W0 + V0  # 리드 타임 = 창 채우기 + 검증 = 300틱
 
 # W=200 창의 Hotelling T² → F(6, W−6) 99.9 % 임계값 (25편 f_theory_q999 ≈ 24.16)
 THR = float(D * (W0 - 1) / (W0 - D) * D25.f_quantile(0.999, D, W0 - D))
 
-ALPHA_BUDGET = 0.001        # 틱당 오탐 예산 0.1 %
-LAM0 = None                 # 유효 영가설 비중심도 — THR 에서 χ²₆(λ₀) 꼬리 = 0.1 %
-LAM1 = None                 # 틱당 1 %(예산의 10배)에 닿는 비중심도
-LAM10 = None                # 틱당 10 %
+ALPHA_BUDGET = 0.001  # 틱당 오탐 예산 0.1 %
+LAM0 = None  # 유효 영가설 비중심도 — THR 에서 χ²₆(λ₀) 꼬리 = 0.1 %
+LAM1 = None  # 틱당 1 %(예산의 10배)에 닿는 비중심도
+LAM10 = None  # 틱당 10 %
 
 
 def nc_chi2_sf(x: float, df: int, lam: float) -> float:
@@ -93,7 +93,7 @@ def nc_chi2_sf(x: float, df: int, lam: float) -> float:
     half = lam / 2.0
     k0 = df // 2
     p = math.exp(-half)
-    t = math.exp(-h)                     # e^{−h} h^{j} / j!, j = 0
+    t = math.exp(-h)  # e^{−h} h^{j} / j!, j = 0
     s = 0.0
     for j in range(0, k0):
         if j > 0:
@@ -126,53 +126,60 @@ LAM0 = solve_lambda(THR, D, ALPHA_BUDGET)
 LAM1 = solve_lambda(THR, D, 0.01)
 LAM10 = solve_lambda(THR, D, 0.10)
 
-LAM_SPAN = LAM1 - LAM0          # 1 % 오탐까지 남은 비중심도 여유 ≈ 2.67
-C_HOTELLING = 1.25           # 창 추정 공분산(W=200) 보정 — 비중심도 = λ0 + c·(δd)²(R⁻¹)₀₀ (δ 0.002~0.010 적합)
-DELTA_COEF = math.sqrt(LAM_SPAN / RINV00)   # a*(δ) = W/2 + (DELTA_COEF/√c)/δ
-A_STAR_CONST = DELTA_COEF / math.sqrt(C_HOTELLING)   # 1.241 — 보정한 수명 상수
+LAM_SPAN = LAM1 - LAM0  # 1 % 오탐까지 남은 비중심도 여유 ≈ 2.67
+C_HOTELLING = 1.25  # 창 추정 공분산(W=200) 보정 — 비중심도 = λ0 + c·(δd)²(R⁻¹)₀₀ (δ 0.002~0.010 적합)
+DELTA_COEF = math.sqrt(LAM_SPAN / RINV00)  # a*(δ) = W/2 + (DELTA_COEF/√c)/δ
+A_STAR_CONST = DELTA_COEF / math.sqrt(C_HOTELLING)  # 1.241 — 보정한 수명 상수
 
 # 만료 나이 하한 — 승격 직후 기준선 나이는 V + W/2 = 200, 거기에 리드 타임 L 을 더하면
 # "다음 교체를 미리 시작할 수 있는" 최소 만료 나이 A_min = W/2 + V + L = 1.5W + 2V = 500
-AGE_AT_PROMOTION = V0 + W0 / 2        # 200
-A_MIN = int(W0 / 2 + V0 + L0)         # 500
+AGE_AT_PROMOTION = V0 + W0 / 2  # 200
+A_MIN = int(W0 / 2 + V0 + L0)  # 500
 A_MAX = 1500
 # A_min 안에 수명이 안 들어오는 드리프트 = DELTA_CRIT — 이보다 빠른 드리프트는 A_min 만으로는 못 버틴다
-DELTA_CRIT = A_STAR_CONST / (A_MIN - W0 / 2)   # ≈ 0.0031 σ/틱
+DELTA_CRIT = A_STAR_CONST / (A_MIN - W0 / 2)  # ≈ 0.0031 σ/틱
 
 # A. 리드 타임 해부
-T_RIG = 400                 # 트리거 틱 (기준선은 [0, W0) 에서 잡음)
+T_RIG = 400  # 트리거 틱 (기준선은 [0, W0) 에서 잡음)
 T_A = 1200
 N_A = 600
-DELTA_A = 0.005             # 리드 타임 해부용 평균 드리프트 (σ/틱)
-STEP_OFFSET_A = 50          # 계단 고장을 트리거 + 50 틱(리드 타임 한가운데)에 주입
+DELTA_A = 0.005  # 리드 타임 해부용 평균 드리프트 (σ/틱)
+STEP_OFFSET_A = 50  # 계단 고장을 트리거 + 50 틱(리드 타임 한가운데)에 주입
 STEP_AMP = 2.0
-W_PRIOR = W0                # SHRINK 혼합의 사전 표본 수
+W_PRIOR = W0  # SHRINK 혼합의 사전 표본 수
 
 # B. 기준선 수명
 DELTAS_B = (0.001, 0.002, 0.003, 0.004, 0.006, 0.008, 0.010)
 AGES_B = (100, 150, 200, 300, 400, 500, 600, 800, 1000, 1200, 1400)
-AGES_FINE = tuple(range(100, 1451, 25))    # 수명 교차점 보간용 - 나이 25틱 격자
+AGES_FINE = tuple(range(100, 1451, 25))  # 수명 교차점 보간용 - 나이 25틱 격자
 T_B = 1600
 N_B = 600
-KAPPAS_B = (0.0001, 0.0002, 0.0004)   # 분산 스케일 1 → 1 + κ(t−W) 선형 드리프트
+KAPPAS_B = (0.0001, 0.0002, 0.0004)  # 분산 스케일 1 → 1 + κ(t−W) 선형 드리프트
 
 # C. 폐기 규칙 폐루프
 T_C = 4800
 N_C = 100
-STEP_T_C = (2000, 2600)     # 계단 고장 주입 시각 — 에피소드마다 이 구간에서 균일 난수
+STEP_T_C = (2000, 2600)  # 계단 고장 주입 시각 — 에피소드마다 이 구간에서 균일 난수
 DRIFT_SCEN_C = (0.002, 0.004)
 SCEN_C = ("null", "drift_002", "drift_004", "var_drift", "step", "drift_step")
 DELTA_DRIFT_STEP = 0.003
 VAR_DRIFT_END = 1.5
-POLICIES_C = ("NEVER", "FIXED_EVICT", "FIXED_HOLD", "FIXED_PROACTIVE",
-              "ADAPT_EVICT", "ADAPT_HOLD", "ADAPT_PROACTIVE")
-A_FIXED = 500               # 고정 만료 나이 (A_min 과 같은 값)
-DETECT_WIN_C = 200          # 계단 주입 뒤 검출 창(틱)
-LATE_WIN_C = (300, 600)     # 계단 주입 뒤 300~600틱 = 승격·흡수 뒤 알람률
+POLICIES_C = (
+    "NEVER",
+    "FIXED_EVICT",
+    "FIXED_HOLD",
+    "FIXED_PROACTIVE",
+    "ADAPT_EVICT",
+    "ADAPT_HOLD",
+    "ADAPT_PROACTIVE",
+)
+A_FIXED = 500  # 고정 만료 나이 (A_min 과 같은 값)
+DETECT_WIN_C = 200  # 계단 주입 뒤 검출 창(틱)
+LATE_WIN_C = (300, 600)  # 계단 주입 뒤 300~600틱 = 승격·흡수 뒤 알람률
 
 # D. 홀드아웃 검증
 V_GRID = (25, 50, 100, 200)
-H_ALLOW = 1                 # 홀드아웃에서 허용하는 알람 수
+H_ALLOW = 1  # 홀드아웃에서 허용하는 알람 수
 DELTAS_D = (0.0, 0.002, 0.004, 0.006, 0.008, 0.010)
 N_D = 400
 T_D = 2 * W0 + max(V_GRID)  # 600
@@ -182,8 +189,10 @@ T_D = 2 * W0 + max(V_GRID)  # 600
 # 1. 창 통계 도우미
 # ═══════════════════════════════════════════════════════════════════════════
 
-def win_stats(cs1: np.ndarray, cs2: np.ndarray, t_end, W: int,
-              idx: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+
+def win_stats(
+    cs1: np.ndarray, cs2: np.ndarray, t_end, W: int, idx: np.ndarray | None = None
+) -> tuple[np.ndarray, np.ndarray]:
     """[t_end−W, t_end) 창의 표본 평균·표본 공분산(ddof=1)의 역행렬 — idx 로 에피소드 부분선택.
 
     t_end 는 스칼라(전체 에피소드 공통) 또는 idx 와 같은 길이의 배열(에피소드별 끝 틱).
@@ -213,14 +222,17 @@ def mahal(x: np.ndarray, inv: np.ndarray) -> np.ndarray:
 # 2. 실험 A — 리드 타임 해부 (HOLD · EVICT · SHRINK)
 # ═══════════════════════════════════════════════════════════════════════════
 
-def _lead_streams(scenario: str, rng: np.random.Generator, n: int, T: int) -> np.ndarray:
+
+def _lead_streams(
+    scenario: str, rng: np.random.Generator, n: int, T: int
+) -> np.ndarray:
     z = D25.gen_ar1(rng, n, T, PHI)
     tt = np.arange(T, dtype=float)
     if scenario == "drift":
         dz = np.clip(tt - W0 + 1.0, 0.0, None)
         z[:, :, 0] += DELTA_A * dz[None, :]
     elif scenario == "step":
-        z[:, T_RIG + STEP_OFFSET_A:, 0] += STEP_AMP
+        z[:, T_RIG + STEP_OFFSET_A :, 0] += STEP_AMP
     elif scenario != "null":
         raise ValueError(scenario)
     return z
@@ -232,7 +244,7 @@ def lead_time_experiment(seed: int) -> dict[str, Any]:
         rng = np.random.default_rng(seed + {"null": 0, "drift": 100, "step": 200}[scen])
         z = _lead_streams(scen, rng, N_A, T_A)
         cs1, cs2 = D25.rolling_sums(z)
-        m_old, inv_old = win_stats(cs1, cs2, W0, W0)        # 창 [0, W0)
+        m_old, inv_old = win_stats(cs1, cs2, W0, W0)  # 창 [0, W0)
         x_old = z - m_old[:, None, :]
         d2_hold = np.einsum("nti,nij,ntj->nt", x_old, inv_old, x_old)
         al_hold = d2_hold > THR
@@ -261,8 +273,10 @@ def lead_time_experiment(seed: int) -> dict[str, Any]:
         }
 
         # 승격 뒤 기준선은 세 정책 모두 후보 창 [T_RIG, T_RIG+W0) 에서 잡은 기준선
-        m_full, inv_full = win_stats(cs1, cs2, T_RIG + W0, W0)     # 후보 창 [T_RIG, T_RIG+W0)
-        x_new = z[:, T_RIG + L0:] - m_full[:, None, :]
+        m_full, inv_full = win_stats(
+            cs1, cs2, T_RIG + W0, W0
+        )  # 후보 창 [T_RIG, T_RIG+W0)
+        x_new = z[:, T_RIG + L0 :] - m_full[:, None, :]
         d2_post = np.einsum("nti,nij,ntj->nt", x_new, inv_full, x_new)
         al_post = d2_post > THR
         post_alarm = round(float(al_post.mean() * 100), 4)
@@ -293,7 +307,9 @@ def lead_time_experiment(seed: int) -> dict[str, Any]:
             else:
                 S_n = np.empty((N_A, D, D))
                 for k, (i, j) in enumerate(zip(*IU)):
-                    val = q_n[:, k] - (cs1[:, s, i] - cs1[:, T_RIG, i]) * (cs1[:, s, j] - cs1[:, T_RIG, j]) / ((n - 1) * n)
+                    val = q_n[:, k] - (cs1[:, s, i] - cs1[:, T_RIG, i]) * (
+                        cs1[:, s, j] - cs1[:, T_RIG, j]
+                    ) / ((n - 1) * n)
                     S_n[:, i, j] = val
                     S_n[:, j, i] = val
             m_bl = (1 - w) * m_old + w * m_n
@@ -310,7 +326,7 @@ def lead_time_experiment(seed: int) -> dict[str, Any]:
             d2t = mahal(z[:, s] - m_bl, inv_bl)
             d2_sh[:, s] = d2t
             al_sh[:, s] = d2t > THR
-        al_sh[:, T_RIG + L0:] = al_post
+        al_sh[:, T_RIG + L0 :] = al_post
         rec["HOLD"]["post_alarm_pct"] = post_alarm
         rec["EVICT"]["post_alarm_pct"] = post_alarm
         rec["SHRINK"] = {
@@ -335,7 +351,9 @@ def lead_time_experiment(seed: int) -> dict[str, Any]:
                 rec[pol]["lead_step_detect_pct"] = pct
                 rec[pol]["lead_step_median_delay"] = med
                 # 승격 뒤(검증 끝, 후보 기준선 단독) 300틱 알람 = 흡수 여부
-                rec[pol]["promoted_alarm_pct"] = round(float(al_post[:, :300].mean() * 100), 4)
+                rec[pol]["promoted_alarm_pct"] = round(
+                    float(al_post[:, :300].mean() * 100), 4
+                )
         out[scen] = rec
     return out
 
@@ -348,6 +366,7 @@ def _inv_to_cov(inv: np.ndarray) -> np.ndarray:
 # 3. 실험 B — 기준선 수명 (나이 a 에서의 오탐 · a*(δ))
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 def _cross_age_cummax(fpr: list[float], ages: tuple[int, ...], level: float = 1.0):
     """누적 최댓값(단조 포락선)이 처음 level 을 넘는 나이 — 잡음 급등을 무시한다."""
     env = []
@@ -358,13 +377,16 @@ def _cross_age_cummax(fpr: list[float], ages: tuple[int, ...], level: float = 1.
     for i in range(1, len(ages)):
         if env[i - 1] < level <= env[i]:
             f0, f1 = env[i - 1], env[i]
-            lo = ages[i - 1] + (level - f0) / max(f1 - f0, 1e-12) * (ages[i] - ages[i - 1])
+            lo = ages[i - 1] + (level - f0) / max(f1 - f0, 1e-12) * (
+                ages[i] - ages[i - 1]
+            )
             return round(float(lo), 1)
     return None
 
 
-def _lifetime_counts(kind: str, param: float, sd: int, n_total: int, chunk: int = 500
-                     ) -> tuple[np.ndarray, np.ndarray, int]:
+def _lifetime_counts(
+    kind: str, param: float, sd: int, n_total: int, chunk: int = 500
+) -> tuple[np.ndarray, np.ndarray, int]:
     """나이 격자별 알람 건수와 d² 합 — 청크로 생성해 메모리를 잡는다."""
     t_list = np.array([int(a + W0 / 2) for a in AGES_FINE])
     hits = np.zeros(len(AGES_FINE), dtype=int)
@@ -384,8 +406,8 @@ def _lifetime_counts(kind: str, param: float, sd: int, n_total: int, chunk: int 
         c = win - m[:, None, :]
         S = np.einsum("nwi,nwj->nij", c, c) / (W0 - 1)
         inv = np.linalg.inv(S)
-        x = z[:, t_list, :] - m[:, None, :]                         # (n, na, D)
-        d2 = np.einsum("nai,nij,naj->na", x, inv, x)               # (n, na)
+        x = z[:, t_list, :] - m[:, None, :]  # (n, na, D)
+        d2 = np.einsum("nai,nij,naj->na", x, inv, x)  # (n, na)
         hits += (d2 > THR).sum(axis=0)
         d2sum += d2.sum(axis=0)
         n_done += n
@@ -394,7 +416,7 @@ def _lifetime_counts(kind: str, param: float, sd: int, n_total: int, chunk: int 
 
 def lifetime_experiment(seed: int) -> dict[str, Any]:
     out_mean: dict[str, Any] = {}
-    n_total = 6 * N_B                                         # 청크 6개 × 600 = 3,000 에피소드
+    n_total = 6 * N_B  # 청크 6개 × 600 = 3,000 에피소드
     for di, delta in enumerate(DELTAS_B):
         hits, d2sum, nd = _lifetime_counts("mean", delta, seed + di * 100, n_total)
         fpr_sim = [round(float(h / nd * 100), 4) for h in hits]
@@ -429,23 +451,39 @@ def lifetime_experiment(seed: int) -> dict[str, Any]:
         fpr_theo = []
         for a in AGES_FINE:
             s_a = 1.0 + kappa * max(a - W0 / 2, 0)
-            fpr_theo.append(round(float((1.0 - D25.f_cdf(THR / (k_f * s_a * s_a), D, W0 - D)) * 100), 4))
+            fpr_theo.append(
+                round(
+                    float((1.0 - D25.f_cdf(THR / (k_f * s_a * s_a), D, W0 - D)) * 100),
+                    4,
+                )
+            )
         a_star_var = round(W0 / 2 + (s_star - 1.0) / kappa, 1)
         a1_sim = _cross_age_cummax(fpr, AGES_FINE)
         sel = [AGES_FINE.index(a) for a in AGES_B]
         out_var[str(kappa)] = {
-            "kappa": kappa, "ages": list(AGES_B), "fpr_sim_pct": [fpr[i] for i in sel],
+            "kappa": kappa,
+            "ages": list(AGES_B),
+            "fpr_sim_pct": [fpr[i] for i in sel],
             "fpr_theo_pct": [fpr_theo[i] for i in sel],
-            "s_star": round(s_star, 4), "a_star_theory": a_star_var, "a_1pct_sim": a1_sim,
+            "s_star": round(s_star, 4),
+            "a_star_theory": a_star_var,
+            "a_1pct_sim": a1_sim,
         }
-    return {"mean_drift": out_mean, "var_drift": out_var, "n_episodes_per_delta": n_total}
+    return {
+        "mean_drift": out_mean,
+        "var_drift": out_var,
+        "n_episodes_per_delta": n_total,
+    }
 
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 4. 실험 C — 폐기 규칙 폐루프
 # ═══════════════════════════════════════════════════════════════════════════
 
-def _closed_stream(scen: str, rng: np.random.Generator, n: int, T: int) -> tuple[np.ndarray, np.ndarray]:
+
+def _closed_stream(
+    scen: str, rng: np.random.Generator, n: int, T: int
+) -> tuple[np.ndarray, np.ndarray]:
     z = D25.gen_ar1(rng, n, T, PHI)
     tt = np.arange(T, dtype=float)
     step_t = np.full(n, -1, dtype=int)
@@ -458,19 +496,25 @@ def _closed_stream(scen: str, rng: np.random.Generator, n: int, T: int) -> tuple
     elif scen == "step":
         step_t = rng.integers(STEP_T_C[0], STEP_T_C[1], size=n)
         for i in range(n):
-            z[i, step_t[i]:, 0] += STEP_AMP
+            z[i, step_t[i] :, 0] += STEP_AMP
     elif scen == "drift_step":
         z[:, :, 0] += DELTA_DRIFT_STEP * tt[None, :]
         step_t = rng.integers(STEP_T_C[0], STEP_T_C[1], size=n)
         for i in range(n):
-            z[i, step_t[i]:, 0] += STEP_AMP
+            z[i, step_t[i] :, 0] += STEP_AMP
     elif scen != "null":
         raise ValueError(scen)
     return z, step_t
 
 
-def run_closed_loop(z: np.ndarray, step_t: np.ndarray, policy: str, W: int = W0, V: int = V0,
-                    thr: float = THR) -> dict[str, Any]:
+def run_closed_loop(
+    z: np.ndarray,
+    step_t: np.ndarray,
+    policy: str,
+    W: int = W0,
+    V: int = V0,
+    thr: float = THR,
+) -> dict[str, Any]:
     """만료 나이 규칙 하나로 창 W·검증 V 감시를 에피소드 배치에 실행한다."""
     N, T, _ = z.shape
     cs1, cs2 = D25.rolling_sums(z)
@@ -481,9 +525,9 @@ def run_closed_loop(z: np.ndarray, step_t: np.ndarray, policy: str, W: int = W0,
 
     m_act = np.zeros((N, D))
     inv_act = np.zeros((N, D, D))
-    t_est = np.zeros(N, dtype=int)            # 기준선 창의 끝 틱
+    t_est = np.zeros(N, dtype=int)  # 기준선 창의 끝 틱
     active = np.zeros(N, dtype=bool)
-    phase = np.zeros(N, dtype=int)            # 0 ACTIVE, 1 COLLECT, 2 VERIFY
+    phase = np.zeros(N, dtype=int)  # 0 ACTIVE, 1 COLLECT, 2 VERIFY
     collect_start = np.zeros(N, dtype=int)
     verify_cnt = np.zeros(N, dtype=int)
     cand_m = np.zeros((N, D))
@@ -630,13 +674,19 @@ def eviction_experiment(seed: int) -> dict[str, Any]:
             r = run_closed_loop(z, step_t, policy)
             r["scenario"] = scen
             rows.append(r)
-    return {"rows": rows, "scenarios": list(SCEN_C), "policies": list(POLICIES_C),
-            "T": T_C, "N": N_C}
+    return {
+        "rows": rows,
+        "scenarios": list(SCEN_C),
+        "policies": list(POLICIES_C),
+        "T": T_C,
+        "N": N_C,
+    }
 
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 5. 실험 D — 홀드아웃 검증 V
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def holdout_experiment(seed: int) -> dict[str, Any]:
     out: dict[str, Any] = {}
@@ -648,11 +698,11 @@ def holdout_experiment(seed: int) -> dict[str, Any]:
         if kind == "drift":
             z[:, :, 0] += delta * tt[None, :]
         elif kind == "step_holdout":
-            z[:, 2 * W0:, 0] += STEP_AMP            # 홀드아웃 첫 틱(2W)부터 계단
+            z[:, 2 * W0 :, 0] += STEP_AMP  # 홀드아웃 첫 틱(2W)부터 계단
         elif kind == "step_window":
-            z[:, W0:, 0] += STEP_AMP                # 후보 창 첫 틱(W)부터 계단 → 창 자체 오염
+            z[:, W0:, 0] += STEP_AMP  # 후보 창 첫 틱(W)부터 계단 → 창 자체 오염
         cs1, cs2 = D25.rolling_sums(z)
-        m, inv = win_stats(cs1, cs2, 2 * W0, W0)    # 후보 창 [W0, 2W0)
+        m, inv = win_stats(cs1, cs2, 2 * W0, W0)  # 후보 창 [W0, 2W0)
         d2 = np.empty((N_D, T_D - 2 * W0))
         for j, t in enumerate(range(2 * W0, T_D)):
             d2[:, j] = mahal(z[:, t] - m, inv)
@@ -685,6 +735,7 @@ def holdout_experiment(seed: int) -> dict[str, Any]:
 # 6. 실행
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 def run_all(seed: int = 261001) -> dict[str, Any]:
     t0 = time.perf_counter()
     eig = np.sort(np.linalg.eigvalsh(D25.R_CORR))
@@ -698,36 +749,79 @@ def run_all(seed: int = 261001) -> dict[str, Any]:
 
     rng_d = np.random.default_rng(seed + 13)
     zd = D25.gen_ar1(rng_d, 16, 120, PHI)
-    fp = {"d2_mean_16x120": round(float(D25.d2_with_true_cov(zd).mean()), 6),
-          "lag1_mean": round(float(np.mean(
-              (zd[:, 1:] * zd[:, :-1]).sum(axis=(1, 2)) / (zd[:, :-1] ** 2).sum(axis=(1, 2))
-          )), 6)}
+    fp = {
+        "d2_mean_16x120": round(float(D25.d2_with_true_cov(zd).mean()), 6),
+        "lag1_mean": round(
+            float(
+                np.mean(
+                    (zd[:, 1:] * zd[:, :-1]).sum(axis=(1, 2))
+                    / (zd[:, :-1] ** 2).sum(axis=(1, 2))
+                )
+            ),
+            6,
+        ),
+    }
 
     runtime = time.perf_counter() - t0
     return {
-        "env": {"machine": platform.machine(), "platform": platform.platform(),
-                "python": platform.python_version(), "numpy": np.__version__,
-                "cpu": os.cpu_count()},
-        "seeds": {"base": seed, "lead_time": seed + 100, "lifetime": seed + 200,
-                  "eviction": seed + 300, "holdout": seed + 400},
-        "constants": {
-            "D": D, "phi": PHI, "W": W0, "V": V0, "L": L0, "thr_w200": round(THR, 4),
-            "lam0": round(LAM0, 4), "lam1": round(LAM1, 4), "lam10": round(LAM10, 4),
-            "delta_coef": round(DELTA_COEF, 4), "a_star_const": round(A_STAR_CONST, 4),
-            "c_hotelling": C_HOTELLING, "age_at_promotion": AGE_AT_PROMOTION,
-            "a_min": A_MIN, "a_max": A_MAX, "a_fixed": A_FIXED,
-            "delta_crit": round(DELTA_CRIT, 5), "rinv00": round(RINV00, 4),
-            "alpha_budget": ALPHA_BUDGET, "h_allow": H_ALLOW,
+        "env": {
+            "machine": platform.machine(),
+            "platform": platform.platform(),
+            "python": platform.python_version(),
+            "numpy": np.__version__,
+            "cpu": os.cpu_count(),
         },
-        "setup": {"r_eig": [round(float(x), 4) for x in eig],
-                  "ar1_check": {"lag1": round(lag1, 4)},
-                  "sizes": {"N_A": N_A, "T_A": T_A, "N_B": N_B, "T_B": T_B,
-                            "N_C": N_C, "T_C": T_C, "N_D": N_D, "T_D": T_D,
-                            "n_policies": len(POLICIES_C), "n_scenarios": len(SCEN_C)}},
-        "samples": {"lead_time": 3 * N_A * (T_A - W0),
-                    "lifetime": (len(DELTAS_B) + len(KAPPAS_B)) * 6 * N_B * len(AGES_FINE),
-                    "eviction_ticks": len(POLICIES_C) * len(SCEN_C) * N_C * (T_C - W0),
-                    "holdout": (3 + len(DELTAS_D) - 1) * N_D * max(V_GRID)},
+        "seeds": {
+            "base": seed,
+            "lead_time": seed + 100,
+            "lifetime": seed + 200,
+            "eviction": seed + 300,
+            "holdout": seed + 400,
+        },
+        "constants": {
+            "D": D,
+            "phi": PHI,
+            "W": W0,
+            "V": V0,
+            "L": L0,
+            "thr_w200": round(THR, 4),
+            "lam0": round(LAM0, 4),  # type: ignore[arg-type]
+            "lam1": round(LAM1, 4),  # type: ignore[arg-type]
+            "lam10": round(LAM10, 4),  # type: ignore[arg-type]
+            "delta_coef": round(DELTA_COEF, 4),
+            "a_star_const": round(A_STAR_CONST, 4),
+            "c_hotelling": C_HOTELLING,
+            "age_at_promotion": AGE_AT_PROMOTION,
+            "a_min": A_MIN,
+            "a_max": A_MAX,
+            "a_fixed": A_FIXED,
+            "delta_crit": round(DELTA_CRIT, 5),
+            "rinv00": round(RINV00, 4),
+            "alpha_budget": ALPHA_BUDGET,
+            "h_allow": H_ALLOW,
+        },
+        "setup": {
+            "r_eig": [round(float(x), 4) for x in eig],
+            "ar1_check": {"lag1": round(lag1, 4)},
+            "sizes": {
+                "N_A": N_A,
+                "T_A": T_A,
+                "N_B": N_B,
+                "T_B": T_B,
+                "N_C": N_C,
+                "T_C": T_C,
+                "N_D": N_D,
+                "T_D": T_D,
+                "n_policies": len(POLICIES_C),
+                "n_scenarios": len(SCEN_C),
+            },
+        },
+        "samples": {
+            "lead_time": 3 * N_A * (T_A - W0),
+            "lifetime": (len(DELTAS_B) + len(KAPPAS_B)) * 6 * N_B * len(AGES_FINE),
+            "eviction_ticks": len(POLICIES_C) * len(SCEN_C) * N_C * (T_C - W0),
+            "holdout": (3 + len(DELTAS_D) - 1) * N_D * max(V_GRID),
+        },
         "determinism": fp,
         "lead_time": lt,
         "lifetime": lf,
@@ -748,17 +842,54 @@ def main() -> None:
     out.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     c = res["constants"]
     print(f"runtime {res['runtime_s']} s -> {out}")
-    print(f"thr(W=200) {c['thr_w200']} · lam0 {c['lam0']} · lam1 {c['lam1']} · delta_coef {c['delta_coef']} · a_min {c['a_min']} · delta_crit {c['delta_crit']}")
+    print(
+        f"thr(W=200) {c['thr_w200']} · lam0 {c['lam0']} · lam1 {c['lam1']} · delta_coef {c['delta_coef']} · a_min {c['a_min']} · delta_crit {c['delta_crit']}"
+    )
     for scen, rec in res["lead_time"].items():
-        print(scen, {k: (v.get("lead_alarm_pct"), v.get("lead_d2_mean"), v.get("lead_step_detect_pct")) for k, v in rec.items()})
+        print(
+            scen,
+            {
+                k: (
+                    v.get("lead_alarm_pct"),
+                    v.get("lead_d2_mean"),
+                    v.get("lead_step_detect_pct"),
+                )
+                for k, v in rec.items()
+            },
+        )
     for d, v in res["lifetime"]["mean_drift"].items():
-        print("delta", d, "a*_theo", v["a_star_theory"], "sim1%", v["a_1pct_sim"], "fpr600", v["fpr_sim_pct"][AGES_B.index(600)], "theo600", v["fpr_theo_pct"][AGES_B.index(600)])
+        print(
+            "delta",
+            d,
+            "a*_theo",
+            v["a_star_theory"],
+            "sim1%",
+            v["a_1pct_sim"],
+            "fpr600",
+            v["fpr_sim_pct"][AGES_B.index(600)],
+            "theo600",
+            v["fpr_theo_pct"][AGES_B.index(600)],
+        )
     for k, v in res["lifetime"]["var_drift"].items():
         print("kappa", k, "a*_theo", v["a_star_theory"], "sim1%", v["a_1pct_sim"])
-    print("holdout null/step", {k: {kk: res["holdout"][k][kk]["refuse_h1_pct"] for kk in ("25", "50", "100", "200")} for k in ("null", "step_holdout", "step_window")})
-    print("holdout drift V=100", {k: v["100"]["refuse_h1_pct"] for k, v in res["holdout"]["drift"].items()})
+    print(
+        "holdout null/step",
+        {
+            k: {
+                kk: res["holdout"][k][kk]["refuse_h1_pct"]
+                for kk in ("25", "50", "100", "200")
+            }
+            for k in ("null", "step_holdout", "step_window")
+        },
+    )
+    print(
+        "holdout drift V=100",
+        {k: v["100"]["refuse_h1_pct"] for k, v in res["holdout"]["drift"].items()},
+    )
     for r in res["eviction"]["rows"]:
-        print(f"{r['scenario']:<11} {r['policy']:<17} alarm {r['alarm_pct']:6.3f} act {r['active_pct']:5.1f} blind {r['blind_pct']:5.1f} prom {r['promotions_per_episode']:4.1f} age {r['mean_age']:6.1f} det {r.get('detect_200_pct', '-')} late {r.get('late_alarm_pct', '-')}")
+        print(
+            f"{r['scenario']:<11} {r['policy']:<17} alarm {r['alarm_pct']:6.3f} act {r['active_pct']:5.1f} blind {r['blind_pct']:5.1f} prom {r['promotions_per_episode']:4.1f} age {r['mean_age']:6.1f} det {r.get('detect_200_pct', '-')} late {r.get('late_alarm_pct', '-')}"
+        )
 
 
 if __name__ == "__main__":

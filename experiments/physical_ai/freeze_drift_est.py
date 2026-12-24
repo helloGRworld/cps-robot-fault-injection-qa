@@ -76,36 +76,36 @@ PHI = D25.PHI
 R_INV = D25.R_INV
 R_CORR = D25.R_CORR
 
-W0 = C28.W0                 # 200 — 기준선 창
-V0 = C28.V0                 # 100 — 홀드아웃 검증
-L0 = C28.L0                 # 300 — 표준 리드 타임
-THR = C28.THR               # 24.1625 — W=200 Hotelling 보정 99.9 % 임계값
+W0 = C28.W0  # 200 — 기준선 창
+V0 = C28.V0  # 100 — 홀드아웃 검증
+L0 = C28.L0  # 300 — 표준 리드 타임
+THR = C28.THR  # 24.1625 — W=200 Hotelling 보정 99.9 % 임계값
 A_MIN = C28.A_MIN
 A_MAX = C28.A_MAX
 A_STAR_CONST = C28.A_STAR_CONST
 
-BLK_L = C28.BLK_L           # 10
-BLK_B = C28.BLK_B           # 80
-BLK_SPAN = C28.BLK_SPAN     # 800
-G_BLK = C28.G_BLK           # 블록 평균을 R-공분산 단위로 되돌리는 배율 2.4007
-TH_STEP = C28.TH_STEP       # 20.0
-TH_DRIFT = C28.TH_DRIFT     # 20.0
-TH_KINK = C28.TH_KINK       # 30.0
-TH_SLOPE = C28.TH_SLOPE     # 20.0
-TH_VAR = C28.TH_VAR         # 1.30
-CHECK_C = C28.CHECK_C       # 25
-CLEAR_Q = C28.CLEAR_Q       # 50
+BLK_L = C28.BLK_L  # 10
+BLK_B = C28.BLK_B  # 80
+BLK_SPAN = C28.BLK_SPAN  # 800
+G_BLK = C28.G_BLK  # 블록 평균을 R-공분산 단위로 되돌리는 배율 2.4007
+TH_STEP = C28.TH_STEP  # 20.0
+TH_DRIFT = C28.TH_DRIFT  # 20.0
+TH_KINK = C28.TH_KINK  # 30.0
+TH_SLOPE = C28.TH_SLOPE  # 20.0
+TH_VAR = C28.TH_VAR  # 1.30
+CHECK_C = C28.CHECK_C  # 25
+CLEAR_Q = C28.CLEAR_Q  # 50
 CLEAR_HOLD = C28.CLEAR_HOLD  # 2
-H_ALLOW = C28.H_ALLOW       # 1
-C_FRESH = C28.C_FRESH       # 68
+H_ALLOW = C28.H_ALLOW  # 1
+C_FRESH = C28.C_FRESH  # 68
 COMP_CONFIRM = C28.COMP_CONFIRM  # 2
-X_BLK = C28.X_BLK           # 블록 인덱스 — 평균 0, 평균 제곱 1
+X_BLK = C28.X_BLK  # 블록 인덱스 — 평균 0, 평균 제곱 1
 CLEAR_THR = C28.CLEAR_THR
 
 # ── A. 평행선 회귀(변화점 하나 + 공통 기울기) ──────────────────────────────
-C_GRID = np.arange(4, 77)   # 변화점 후보 블록 c (앞뒤 최소 4블록 = 40틱씩)
+C_GRID = np.arange(4, 77)  # 변화점 후보 블록 c (앞뒤 최소 4블록 = 40틱씩)
 _B = np.arange(BLK_B, dtype=float)
-_SX = float(np.sqrt(((_B - _B.mean()) ** 2).mean()))   # 23.0922 — x 단위의 블록 환산
+_SX = float(np.sqrt(((_B - _B.mean()) ** 2).mean()))  # 23.0922 — x 단위의 블록 환산
 _S0 = np.zeros((len(C_GRID), BLK_B))
 _XC = np.zeros((len(C_GRID), BLK_B))
 _BCO = np.zeros(len(C_GRID))
@@ -113,9 +113,9 @@ _NS0 = np.zeros(len(C_GRID))
 _NXC = np.zeros(len(C_GRID))
 for _j, _c in enumerate(C_GRID):
     _s = (_B >= _c).astype(float)
-    _s -= _s.mean()                       # 중심화된 계단 지시자 s0
+    _s -= _s.mean()  # 중심화된 계단 지시자 s0
     _bco = float((X_BLK @ _s) / (_s @ _s))
-    _xc = X_BLK - _bco * _s               # x 를 [1, s0] 에 직교화한 잔차 — 기울기 방향
+    _xc = X_BLK - _bco * _s  # x 를 [1, s0] 에 직교화한 잔차 — 기울기 방향
     _S0[_j] = _s
     _XC[_j] = _xc
     _BCO[_j] = _bco
@@ -124,42 +124,71 @@ for _j, _c in enumerate(C_GRID):
 del _j, _c, _s, _bco, _xc
 
 # 통계 단위: x 한 단위가 블록 _SX 개 = _SX*BLK_L 틱, 블록 평균은 G_BLK 배로 스케일됨
-Z_PER_X = _SX * BLK_L * G_BLK          # 554.2 — x-기울기 → z/틱
-X_AT_WINDOW_END = (BLK_B - 0.5 - 0.5 - (BLK_B - 1) / 2.0) / _SX   # 1.7348 — 창 끝의 x 좌표
-T_CENTER_FROM_END = BLK_SPAN - ((BLK_B - 1) / 2.0 * BLK_L + BLK_L / 2.0 - 0.5)   # 400.5 — x=0(블록 39.5 중심) 시각이 창 끝보다 앞선 틱
+Z_PER_X = _SX * BLK_L * G_BLK  # 554.2 — x-기울기 → z/틱
+X_AT_WINDOW_END = (
+    BLK_B - 0.5 - 0.5 - (BLK_B - 1) / 2.0
+) / _SX  # 1.7348 — 창 끝의 x 좌표
+T_CENTER_FROM_END = BLK_SPAN - (
+    (BLK_B - 1) / 2.0 * BLK_L + BLK_L / 2.0 - 0.5
+)  # 400.5 — x=0(블록 39.5 중심) 시각이 창 끝보다 앞선 틱
 # (블록 k 중심 = 창 시작 + 10k + 4.5 틱, x=0 은 블록 39.5 중심 = 창 시작 + 399.5 = 창 끝 − 400.5)
 
 # ── B. 분할 재동결 가드 — 200틱 창(10틱 블록 20개)의 블록 경계 검정 ──────────
-SPLIT_BLOCKS = 20            # W0 / BLK_L
-SPLIT_GRID = np.arange(4, 17)   # 창 앞에서부터의 블록 경계 c (양쪽 40틱 이상)
-TH_TRACK = 32.0              # 기울기 게이트 — 정상 2,000표본 99.5 % 분위 31.98 (오탐 0.5 %)
-TH_JUMP = 1.5                # 절편 이동(계단) 증거 — 정상 99.5 % 분위 1.10 (1200표본)
-TH_SPLIT = 31.0              # 창 분할 검정 — 정상 최댓값 q995 26.4(4,000표본) 위. 정상 0.3 % · 드리프트 0.5 % 오탐
+SPLIT_BLOCKS = 20  # W0 / BLK_L
+SPLIT_GRID = np.arange(4, 17)  # 창 앞에서부터의 블록 경계 c (양쪽 40틱 이상)
+TH_TRACK = 32.0  # 기울기 게이트 — 정상 2,000표본 99.5 % 분위 31.98 (오탐 0.5 %)
+TH_JUMP = 1.5  # 절편 이동(계단) 증거 — 정상 99.5 % 분위 1.10 (1200표본)
+TH_SPLIT = 31.0  # 창 분할 검정 — 정상 최댓값 q995 26.4(4,000표본) 위. 정상 0.3 % · 드리프트 0.5 % 오탐
 TRACK_MODES = (None, "seg", "naive")
 
 # ── C. 폐루프 정책 ──────────────────────────────────────────────────────────
 FLAGS29: dict[str, dict[str, Any]] = {
     # 28편 기준선 — 추적 없음 · 분할 가드 없음 (run_policy28 과 같은 경로)
-    "CAUSE_K_F1200": dict(cause=True, cause_k=True, lifetime=1200, track=None, gate=None, split=False),
+    "CAUSE_K_F1200": dict(
+        cause=True, cause_k=True, lifetime=1200, track=None, gate=None, split=False
+    ),
     # 동결 중 드리프트 추적(게이트 있음) — 재동결은 28편과 같은 전체 창
-    "TRACK_F1200": dict(cause=True, cause_k=True, lifetime=1200, track="seg", gate=TH_TRACK, split=False),
+    "TRACK_F1200": dict(
+        cause=True, cause_k=True, lifetime=1200, track="seg", gate=TH_TRACK, split=False
+    ),
     # 추적 + 분할 재동결 가드
-    "TRACK_SPLIT_F1200": dict(cause=True, cause_k=True, lifetime=1200, track="seg", gate=TH_TRACK, split=True),
+    "TRACK_SPLIT_F1200": dict(
+        cause=True, cause_k=True, lifetime=1200, track="seg", gate=TH_TRACK, split=True
+    ),
     # 게이트 없이 항상 추적 — 잡음 기울기의 비용 확인용
-    "TRACK_NG_F1200": dict(cause=True, cause_k=True, lifetime=1200, track="seg", gate=None, split=False),
+    "TRACK_NG_F1200": dict(
+        cause=True, cause_k=True, lifetime=1200, track="seg", gate=None, split=False
+    ),
     # 28편이 거절한 3W 이동평균 차분 추적 — 계단 흡수 확인용
-    "NAIVE_F1200": dict(cause=True, cause_k=True, lifetime=1200, track="naive", gate=None, split=False),
+    "NAIVE_F1200": dict(
+        cause=True, cause_k=True, lifetime=1200, track="naive", gate=None, split=False
+    ),
 }
 
 # 28편과 같은 시나리오 순서(같은 씨드 → 같은 스트림) — 앞 8개가 28편 loop_stream 그대로
-LOOP_SCEN = ("null", "drift_002", "drift_004", "var_drift", "step", "step_clear", "drift_step", "step_two")
-LOOP_POL = ("CAUSE_K_F1200", "TRACK_F1200", "TRACK_SPLIT_F1200", "TRACK_NG_F1200", "NAIVE_F1200")
-T_C = C28.T_C                # 4800
-N_C = C28.N_C                # 60
-WARM = C28.WARM              # 800
-DRIFT_STEP_D = C28.DRIFT_STEP_D   # 0.002
-STEP_TWO_T = C28.STEP_TWO_T       # (1800, 2200)
-STEP_TWO_GAP = C28.STEP_TWO_GAP   # 1600
+LOOP_SCEN = (
+    "null",
+    "drift_002",
+    "drift_004",
+    "var_drift",
+    "step",
+    "step_clear",
+    "drift_step",
+    "step_two",
+)
+LOOP_POL = (
+    "CAUSE_K_F1200",
+    "TRACK_F1200",
+    "TRACK_SPLIT_F1200",
+    "TRACK_NG_F1200",
+    "NAIVE_F1200",
+)
+T_C = C28.T_C  # 4800
+N_C = C28.N_C  # 60
+WARM = C28.WARM  # 800
+DRIFT_STEP_D = C28.DRIFT_STEP_D  # 0.002
+STEP_TWO_T = C28.STEP_TWO_T  # (1800, 2200)
+STEP_TWO_GAP = C28.STEP_TWO_GAP  # 1600
 
 BOUNDARY_GAPS = (1000, 1100, 1200, 1300, 1400, 1500)
 BOUNDARY_POL = ("CAUSE_K_F1200", "TRACK_F1200", "TRACK_SPLIT_F1200")
@@ -168,6 +197,7 @@ BOUNDARY_POL = ("CAUSE_K_F1200", "TRACK_F1200", "TRACK_SPLIT_F1200")
 # ═══════════════════════════════════════════════════════════════════════════
 # 1. 추정기 — 변화점 하나를 허용한 평행선 회귀 기울기
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def seg_slope(cs1: np.ndarray, ts) -> dict[str, np.ndarray]:
     """마지막 800틱의 블록 평균 U(m, 80, 6) 에 U_b = α + β·x_b + γ·1[b ≥ c] 를 적는다.
@@ -190,11 +220,14 @@ def seg_slope(cs1: np.ndarray, ts) -> dict[str, np.ndarray]:
     m = U.shape[0]
     mean = U.mean(axis=1, keepdims=True)
     U0 = U - mean
-    tot = (U0 ** 2).sum(axis=(1, 2))
+    tot = (U0**2).sum(axis=(1, 2))
     gam = np.einsum("cb,mbk->mck", _S0, U0) / _NS0[None, :, None]
     bet = np.einsum("cb,mbk->mck", _XC, U0) / _NXC[None, :, None]
-    sse = (tot[:, None] - _NS0[None, :] * (gam ** 2).sum(axis=2)
-           - _NXC[None, :] * (bet ** 2).sum(axis=2))
+    sse = (
+        tot[:, None]
+        - _NS0[None, :] * (gam**2).sum(axis=2)
+        - _NXC[None, :] * (bet**2).sum(axis=2)
+    )
     j = sse.argmin(axis=1)
     ar = np.arange(m)
     c_star = C_GRID[j]
@@ -202,7 +235,9 @@ def seg_slope(cs1: np.ndarray, ts) -> dict[str, np.ndarray]:
     bet_s = bet[ar, j]
     s0_s = _S0[j]
     xc_s = _XC[j]
-    res = U0 - s0_s[:, :, None] * gam_s[:, None, :] - xc_s[:, :, None] * bet_s[:, None, :]
+    res = (
+        U0 - s0_s[:, :, None] * gam_s[:, None, :] - xc_s[:, :, None] * bet_s[:, None, :]
+    )
     Sig = np.einsum("mbi,mbj->mij", res, res) / (BLK_B - 3)
     sol = np.linalg.solve(Sig, bet_s[:, :, None])[:, :, 0]
     tstat = _NXC[j] * (bet_s * sol).sum(axis=1)
@@ -210,13 +245,25 @@ def seg_slope(cs1: np.ndarray, ts) -> dict[str, np.ndarray]:
     shift = gam_s - _BCO[j][:, None] * bet_s
     alpha_pre = (mean[:, 0, :] - shift * ((BLK_B - c_star)[:, None] / BLK_B)) / G_BLK
     jump = shift / G_BLK
-    se = np.sqrt(np.maximum(np.diagonal(Sig, axis1=1, axis2=2), 1e-12)) / np.sqrt(_NXC[j])[:, None] / Z_PER_X
+    se = (
+        np.sqrt(np.maximum(np.diagonal(Sig, axis1=1, axis2=2), 1e-12))
+        / np.sqrt(_NXC[j])[:, None]
+        / Z_PER_X
+    )
     line_t = alpha_pre + beta * T_CENTER_FROM_END
     beta_plain = np.einsum("b,mbk->mk", X_BLK, U0) / BLK_B / Z_PER_X
     jump_ev = np.einsum("ni,ij,nj->n", jump, R_INV, jump)
-    return {"beta": beta, "alpha_pre": alpha_pre, "line_t": line_t, "jump": jump,
-            "tstat": tstat, "cstar": c_star, "se": se,
-            "beta_plain": beta_plain, "jump_ev": jump_ev}
+    return {
+        "beta": beta,
+        "alpha_pre": alpha_pre,
+        "line_t": line_t,
+        "jump": jump,
+        "tstat": tstat,
+        "cstar": c_star,
+        "se": se,
+        "beta_plain": beta_plain,
+        "jump_ev": jump_ev,
+    }
 
 
 def naive_track(cs1: np.ndarray, t: int, W: int = W0) -> tuple[np.ndarray, np.ndarray]:
@@ -240,7 +287,7 @@ def split_stat(cs1: np.ndarray, ts, W: int = W0) -> tuple[np.ndarray, np.ndarray
     """
     ts_b = np.broadcast_to(np.asarray(ts, dtype=int), (cs1.shape[0],))
     U = C28._blocks(cs1, ts_b)
-    V = U[:, BLK_B - SPLIT_BLOCKS:, :]
+    V = U[:, BLK_B - SPLIT_BLOCKS :, :]
     m = V.shape[0]
     Tmax = np.zeros(m)
     cbest = np.zeros(m, dtype=int)
@@ -259,9 +306,9 @@ def split_stat(cs1: np.ndarray, ts, W: int = W0) -> tuple[np.ndarray, np.ndarray
 # ═══════════════════════════════════════════════════════════════════════════
 
 N_SLOPE = 600
-N_SLOPE_NULL = 1000          # × 2 씨드 = 정상 2,000표본
+N_SLOPE_NULL = 1000  # × 2 씨드 = 정상 2,000표본
 T_SLOPE = 1700
-T_OBS_SLOPE = 1300           # 창 [500, 1300) — 계단은 1100~1250
+T_OBS_SLOPE = 1300  # 창 [500, 1300) — 계단은 1100~1250
 
 SLOPE_SCEN: list[tuple[str, dict[str, Any]]] = [
     ("null", {}),
@@ -284,7 +331,7 @@ def _slope_stream(kw: dict[str, Any], seed: int, n: int, T: int):
     if "amp" in kw:
         tstep = rng.integers(1100, 1250, size=n)
         for i in range(n):
-            z[i, tstep[i]:, 0] += kw["amp"]
+            z[i, tstep[i] :, 0] += kw["amp"]
     return z
 
 
@@ -293,7 +340,9 @@ def slope_experiment(seed: int) -> dict[str, Any]:
     # 정상 분포에서 게이트 문턱 교정(2000표본 — null 1,500 + 다른 씨드)
     nulls = []
     for k in range(2):
-        z = D25.gen_ar1(np.random.default_rng(seed + 900 + k), N_SLOPE_NULL, T_SLOPE, PHI)
+        z = D25.gen_ar1(
+            np.random.default_rng(seed + 900 + k), N_SLOPE_NULL, T_SLOPE, PHI
+        )
         cs1, _ = D25.rolling_sums(z)
         r = seg_slope(cs1, T_OBS_SLOPE)
         nulls.append(r["tstat"])
@@ -338,7 +387,7 @@ def slope_experiment(seed: int) -> dict[str, Any]:
 N_SPLIT_NULL = 1500
 N_SPLIT_POS = 400
 T_SPLIT = 1500
-T_OBS_SPLIT = 1250           # 창 [1050, 1250)
+T_OBS_SPLIT = 1250  # 창 [1050, 1250)
 SPLIT_POS = (4, 6, 8, 10, 12, 14, 16, 18)
 
 
@@ -377,7 +426,7 @@ def split_experiment(seed: int) -> dict[str, Any]:
             n = N_SPLIT_POS
             z = D25.gen_ar1(rng, n, T_SPLIT, PHI)
             for i in range(n):
-                z[i, (T_OBS_SPLIT - W0) + c0 * BLK_L:, 0] += amp
+                z[i, (T_OBS_SPLIT - W0) + c0 * BLK_L :, 0] += amp
             cs1, _ = D25.rolling_sums(z)
             Tp, cbp = split_stat(cs1, np.full(n, T_OBS_SPLIT))
             ok = Tp >= TH_SPLIT
@@ -396,6 +445,7 @@ def split_experiment(seed: int) -> dict[str, Any]:
 # 4. 실험 C — 폐루프: 추적 · 분할 재동결 가드
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 def loop_stream29(scen: str, rng: np.random.Generator, n: int):
     """28편 loop_stream + gap 지정 step_two_g<gap> 시나리오."""
     if scen.startswith("step_two_g"):
@@ -404,16 +454,20 @@ def loop_stream29(scen: str, rng: np.random.Generator, n: int):
         t1 = rng.integers(STEP_TWO_T[0], STEP_TWO_T[1], size=n)
         t2 = t1 + gap
         for i in range(n):
-            z[i, t1[i]:, 0] += 2.0
+            z[i, t1[i] :, 0] += 2.0
             if t2[i] < T_C:
-                z[i, t2[i]:, 0] += 2.0
+                z[i, t2[i] :, 0] += 2.0
         return z, t1, None, t2
     return C28.loop_stream(scen, rng, n)
 
 
-def run_policy29(z: np.ndarray, step_t: np.ndarray | None, policy: str,
-                 clear_t: np.ndarray | None = None,
-                 step2_t: np.ndarray | None = None) -> dict[str, Any]:
+def run_policy29(
+    z: np.ndarray,
+    step_t: np.ndarray | None,
+    policy: str,
+    clear_t: np.ndarray | None = None,
+    step2_t: np.ndarray | None = None,
+) -> dict[str, Any]:
     """28편 run_policy28 의 확장 — 동결 중 드리프트 추적(track)과 분할 재동결 가드(split).
 
     track=None · split=False 이면 28편과 같은 경로(같은 수치)를 돈다.
@@ -548,7 +602,9 @@ def run_policy29(z: np.ndarray, step_t: np.ndarray | None, policy: str,
         # 4) 진단 체크(25틱마다)
         if fl["cause"] and ((t - WARM) % CHECK_C == 0):
             d = C28.diag28(cs1, cs2, t, S_act)
-            pred = C28.classify5(d["tlin"], d["tstep"], d["var"], d["tkink"], d["cstar"])
+            pred = C28.classify5(
+                d["tlin"], d["tstep"], d["var"], d["tkink"], d["cstar"]
+            )
             va_scaled = np.maximum(d["var"], 1e-6)
             drift_pred = pred == C28.PRED_DRIFT
             var_pred = pred == C28.PRED_VAR
@@ -556,7 +612,8 @@ def run_policy29(z: np.ndarray, step_t: np.ndarray | None, policy: str,
             comp_cnt = np.where(comp_now, comp_cnt + 1, 0)
             tstep_scaled = d["tstep"] / va_scaled
             step_pred = C28.is_step_class(pred) & (
-                ~comp_now | (tstep_scaled >= TH_STEP) | (comp_cnt >= COMP_CONFIRM))
+                ~comp_now | (tstep_scaled >= TH_STEP) | (comp_cnt >= COMP_CONFIRM)
+            )
             xbar = (cs1[:, t] - cs1[:, t - CLEAR_Q]) / CLEAR_Q
             dd = xbar - m_use
             qcl = (CLEAR_Q / C27.V_Q) * np.einsum("ni,nij,nj->n", dd, inv_act, dd)
@@ -599,13 +656,19 @@ def run_policy29(z: np.ndarray, step_t: np.ndarray | None, policy: str,
                     gate_checks += len(fr)
                     if trk == "seg":
                         r = seg_slope(cs1[fr], t)
-                        gate = (r["tstat"] >= gate_thr) if gate_thr is not None else np.ones(len(fr), dtype=bool)
+                        gate = (
+                            (r["tstat"] >= gate_thr)
+                            if gate_thr is not None
+                            else np.ones(len(fr), dtype=bool)
+                        )
                         gate_on_checks += int(gate.sum())
                         # 해제된 스트림은 먼저 이전 기울기로 지금 시각까지 수준을 옮긴다
                         was_on = tr_on[fr].copy()
                         if was_on.any():
                             oi = fr[was_on]
-                            tr_level[oi] = tr_level[oi] + tr_slope[oi] * (t - tr_ck[oi])[:, None]
+                            tr_level[oi] = (
+                                tr_level[oi] + tr_slope[oi] * (t - tr_ck[oi])[:, None]
+                            )
                             tr_ck[oi] = t
                         newly = (freeze_start[fr] == t) | anchor_next[fr]
                         anchor_next[fr] = False
@@ -747,7 +810,9 @@ def run_policy29(z: np.ndarray, step_t: np.ndarray | None, policy: str,
                     S_act[drift_rf] = np.linalg.inv(cand_inv[drift_rf])
                     t_est[drift_rf] = cand_t_est[drift_rf]
                     promotions[drift_rf] += 1
-                rest = np.setdiff1d(rf, np.union1d(step_rf, drift_rf), assume_unique=False)
+                rest = np.setdiff1d(
+                    rf, np.union1d(step_rf, drift_rf), assume_unique=False
+                )
                 phase[rest] = 0
 
     total = N * (T - W0)
@@ -760,7 +825,9 @@ def run_policy29(z: np.ndarray, step_t: np.ndarray | None, policy: str,
         "refreezes_per_episode": round(float(refreezes.mean()), 2),
         "split_refreezes_per_episode": round(float(split_refreezes.mean()), 2),
         "unfreezes_per_episode": round(float(unfreezes.mean()), 2),
-        "mean_freeze_len": (round(freeze_len_sum / freeze_len_n, 1) if freeze_len_n else None),
+        "mean_freeze_len": (
+            round(freeze_len_sum / freeze_len_n, 1) if freeze_len_n else None
+        ),
         "duty_pct": round(duty_ticks / total * 100, 1),
         "freeze_pct": round(freeze_ticks / total * 100, 2),
         "mean_age": round(age_sum / max(age_n, 1), 1),
@@ -773,7 +840,7 @@ def run_policy29(z: np.ndarray, step_t: np.ndarray | None, policy: str,
         late_alarm, late_ticks = 0, 0
         for i in range(N):
             ts = int(step_t[i])
-            hit = np.where(alarms[i, ts:min(ts + 200, T)])[0]
+            hit = np.where(alarms[i, ts : min(ts + 200, T)])[0]
             if hit.size:
                 det += 1
                 delays.append(int(hit[0]))
@@ -783,21 +850,28 @@ def run_policy29(z: np.ndarray, step_t: np.ndarray | None, policy: str,
         res["detect_200_pct"] = round(det / N * 100, 2)
         res["median_delay"] = round(float(np.median(delays)), 1) if delays else None
         res["late_alarm_pct"] = round(late_alarm / max(late_ticks, 1) * 100, 4)
-        fd = [(int(first_freeze[i]) - int(step_t[i])) for i in range(N) if first_freeze[i] >= 0]
+        fd = [
+            (int(first_freeze[i]) - int(step_t[i]))
+            for i in range(N)
+            if first_freeze[i] >= 0
+        ]
         res["freeze_delay_median"] = round(float(np.median(fd)), 1) if fd else None
         res["frozen_pct"] = round(len(fd) / N * 100, 1)
         pa, pn = 0, 0
         for i in range(N):
             fr = int(first_refreeze[i])
             if fr >= 0 and fr + 100 < T:
-                pa += int(alarms[i, fr + 100:].sum())
+                pa += int(alarms[i, fr + 100 :].sum())
                 pn += T - (fr + 100)
         if pn:
             res["post_refreeze_alarm_pct"] = round(pa / pn * 100, 4)
     if clear_t is not None:
         rp = (first_prom_after_clear >= 0) & (first_prom_after_clear < T)
-        res["rearm_ticks_median"] = (round(float(np.median(first_prom_after_clear[rp] - clear_t[rp])), 1)
-                                     if rp.any() else None)
+        res["rearm_ticks_median"] = (
+            round(float(np.median(first_prom_after_clear[rp] - clear_t[rp])), 1)
+            if rp.any()
+            else None
+        )
         res["rearm_pct"] = round(float(rp.mean() * 100), 1)
         pc, pn = 0, 0
         for i in range(N):
@@ -814,7 +888,7 @@ def run_policy29(z: np.ndarray, step_t: np.ndarray | None, policy: str,
         for i in range(N):
             t1 = int(step_t[i])
             t2 = int(step2_t[i])
-            hit = np.where(alarms[i, t2:min(t2 + 200, T)])[0]
+            hit = np.where(alarms[i, t2 : min(t2 + 200, T)])[0]
             if hit.size:
                 det2 += 1
                 delays2.append(int(hit[0]))
@@ -848,11 +922,18 @@ def loop_experiment(seed: int) -> dict[str, Any]:
         rng = np.random.default_rng(seed + 100 * si)
         z, step_t, clear_t, step2_t = loop_stream29(scen, rng, N_C)
         for policy in LOOP_POL:
-            r = run_policy29(z, step_t if step_t[0] >= 0 else None, policy, clear_t, step2_t)
+            r = run_policy29(
+                z, step_t if step_t[0] >= 0 else None, policy, clear_t, step2_t
+            )
             r["scenario"] = scen
             rows.append(r)
-    return {"rows": rows, "scenarios": list(LOOP_SCEN), "policies": list(LOOP_POL),
-            "T": T_C, "N": N_C}
+    return {
+        "rows": rows,
+        "scenarios": list(LOOP_SCEN),
+        "policies": list(LOOP_POL),
+        "T": T_C,
+        "N": N_C,
+    }
 
 
 def boundary_experiment(seed: int) -> dict[str, Any]:
@@ -867,13 +948,19 @@ def boundary_experiment(seed: int) -> dict[str, Any]:
             r["scenario"] = scen
             r["gap"] = gap
             rows.append(r)
-    return {"rows": rows, "gaps": list(BOUNDARY_GAPS), "policies": list(BOUNDARY_POL),
-            "T": T_C, "N": N_C}
+    return {
+        "rows": rows,
+        "gaps": list(BOUNDARY_GAPS),
+        "policies": list(BOUNDARY_POL),
+        "T": T_C,
+        "N": N_C,
+    }
 
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 5. 실행
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def run_all(seed: int = 291001) -> dict[str, Any]:
     t0 = time.perf_counter()
@@ -888,43 +975,93 @@ def run_all(seed: int = 291001) -> dict[str, Any]:
 
     rng_d = np.random.default_rng(seed + 13)
     zd = D25.gen_ar1(rng_d, 16, 120, PHI)
-    fp = {"d2_mean_16x120": round(float(D25.d2_with_true_cov(zd).mean()), 6),
-          "lag1_mean": round(float(np.mean(
-              (zd[:, 1:] * zd[:, :-1]).sum(axis=(1, 2)) / (zd[:, :-1] ** 2).sum(axis=(1, 2))
-          )), 6)}
+    fp = {
+        "d2_mean_16x120": round(float(D25.d2_with_true_cov(zd).mean()), 6),
+        "lag1_mean": round(
+            float(
+                np.mean(
+                    (zd[:, 1:] * zd[:, :-1]).sum(axis=(1, 2))
+                    / (zd[:, :-1] ** 2).sum(axis=(1, 2))
+                )
+            ),
+            6,
+        ),
+    }
 
     runtime = time.perf_counter() - t0
     return {
-        "env": {"machine": platform.machine(), "platform": platform.platform(),
-                "python": platform.python_version(), "numpy": np.__version__,
-                "cpu": os.cpu_count()},
-        "seeds": {"base": seed, "slope": seed + 100, "split": seed + 200,
-                  "loop": seed + 300, "boundary": seed + 400},
+        "env": {
+            "machine": platform.machine(),
+            "platform": platform.platform(),
+            "python": platform.python_version(),
+            "numpy": np.__version__,
+            "cpu": os.cpu_count(),
+        },
+        "seeds": {
+            "base": seed,
+            "slope": seed + 100,
+            "split": seed + 200,
+            "loop": seed + 300,
+            "boundary": seed + 400,
+        },
         "constants": {
-            "D": D, "phi": PHI, "W": W0, "V": V0, "L": L0, "thr_w200": round(THR, 4),
-            "blk_l": BLK_L, "blk_b": BLK_B, "check_c": CHECK_C,
-            "th_step": TH_STEP, "th_drift": TH_DRIFT, "th_kink": TH_KINK, "th_slope": TH_SLOPE,
-            "th_var": TH_VAR, "h_allow": H_ALLOW, "clear_q": CLEAR_Q,
-            "clear_thr": round(CLEAR_THR, 2), "clear_hold": CLEAR_HOLD,
-            "c_grid": [int(C_GRID[0]), int(C_GRID[-1])], "n_c_grid": int(len(C_GRID)),
-            "z_per_x": round(Z_PER_X, 2), "t_center_from_end": T_CENTER_FROM_END,
-            "split_blocks": SPLIT_BLOCKS, "split_grid": [int(SPLIT_GRID[0]), int(SPLIT_GRID[-1])],
-            "th_track": TH_TRACK, "th_jump": TH_JUMP, "th_split": TH_SPLIT,
-            "lifetime_f": 1200, "warm": WARM, "t_c": T_C, "n_c": N_C,
-            "step_two_gap": STEP_TWO_GAP, "drift_step_d": DRIFT_STEP_D,
+            "D": D,
+            "phi": PHI,
+            "W": W0,
+            "V": V0,
+            "L": L0,
+            "thr_w200": round(THR, 4),
+            "blk_l": BLK_L,
+            "blk_b": BLK_B,
+            "check_c": CHECK_C,
+            "th_step": TH_STEP,
+            "th_drift": TH_DRIFT,
+            "th_kink": TH_KINK,
+            "th_slope": TH_SLOPE,
+            "th_var": TH_VAR,
+            "h_allow": H_ALLOW,
+            "clear_q": CLEAR_Q,
+            "clear_thr": round(CLEAR_THR, 2),
+            "clear_hold": CLEAR_HOLD,
+            "c_grid": [int(C_GRID[0]), int(C_GRID[-1])],
+            "n_c_grid": int(len(C_GRID)),
+            "z_per_x": round(Z_PER_X, 2),
+            "t_center_from_end": T_CENTER_FROM_END,
+            "split_blocks": SPLIT_BLOCKS,
+            "split_grid": [int(SPLIT_GRID[0]), int(SPLIT_GRID[-1])],
+            "th_track": TH_TRACK,
+            "th_jump": TH_JUMP,
+            "th_split": TH_SPLIT,
+            "lifetime_f": 1200,
+            "warm": WARM,
+            "t_c": T_C,
+            "n_c": N_C,
+            "step_two_gap": STEP_TWO_GAP,
+            "drift_step_d": DRIFT_STEP_D,
             "boundary_gaps": list(BOUNDARY_GAPS),
         },
-        "setup": {"r_eig": [round(float(x), 4) for x in eig],
-                  "ar1_check": {"lag1": round(lag1, 4)},
-                  "sizes": {"N_SLOPE": N_SLOPE, "N_SLOPE_NULL": N_SLOPE_NULL,
-                            "N_SPLIT_NULL": N_SPLIT_NULL, "N_SPLIT_POS": N_SPLIT_POS,
-                            "N_C": N_C, "T_C": T_C, "n_policies": len(LOOP_POL),
-                            "n_scenarios": len(LOOP_SCEN), "n_boundary_gaps": len(BOUNDARY_GAPS),
-                            "n_boundary_policies": len(BOUNDARY_POL)}},
-        "samples": {"slope": len(SLOPE_SCEN) * N_SLOPE + 2 * N_SLOPE_NULL,
-                    "split": N_SPLIT_NULL + 600 + 2 * len(SPLIT_POS) * N_SPLIT_POS,
-                    "loop_ticks": len(LOOP_POL) * len(LOOP_SCEN) * N_C * (T_C - W0),
-                    "boundary_ticks": len(BOUNDARY_POL) * len(BOUNDARY_GAPS) * N_C * (T_C - W0)},
+        "setup": {
+            "r_eig": [round(float(x), 4) for x in eig],
+            "ar1_check": {"lag1": round(lag1, 4)},
+            "sizes": {
+                "N_SLOPE": N_SLOPE,
+                "N_SLOPE_NULL": N_SLOPE_NULL,
+                "N_SPLIT_NULL": N_SPLIT_NULL,
+                "N_SPLIT_POS": N_SPLIT_POS,
+                "N_C": N_C,
+                "T_C": T_C,
+                "n_policies": len(LOOP_POL),
+                "n_scenarios": len(LOOP_SCEN),
+                "n_boundary_gaps": len(BOUNDARY_GAPS),
+                "n_boundary_policies": len(BOUNDARY_POL),
+            },
+        },
+        "samples": {
+            "slope": len(SLOPE_SCEN) * N_SLOPE + 2 * N_SLOPE_NULL,
+            "split": N_SPLIT_NULL + 600 + 2 * len(SPLIT_POS) * N_SPLIT_POS,
+            "loop_ticks": len(LOOP_POL) * len(LOOP_SCEN) * N_C * (T_C - W0),
+            "boundary_ticks": len(BOUNDARY_POL) * len(BOUNDARY_GAPS) * N_C * (T_C - W0),
+        },
         "determinism": fp,
         "slope": sl,
         "split": sp,
@@ -946,23 +1083,33 @@ def main() -> None:
     print(f"runtime {res['runtime_s']} s -> {out}")
     print("slope calib", res["slope"]["calibration"])
     for name, s in res["slope"]["scenarios"].items():
-        print(f"slope {name:<11} beta0 {s['beta0_median']:+.5f} rmse {s['beta0_rmse']:.5f} "
-              f"tstat {s['tstat_median']:7.1f} gate {s['gate_on_pct']:5.1f}% "
-              f"jump {s['jump0_median']:+.2f} naive0 {s['naive0_median']:+.5f}")
+        print(
+            f"slope {name:<11} beta0 {s['beta0_median']:+.5f} rmse {s['beta0_rmse']:.5f} "
+            f"tstat {s['tstat_median']:7.1f} gate {s['gate_on_pct']:5.1f}% "
+            f"jump {s['jump0_median']:+.2f} naive0 {s['naive0_median']:+.5f}"
+        )
     print("split null", res["split"]["null"])
     for amp, rows in res["split"]["power"].items():
-        print("split power", amp, {k: (v["tstat_median"], v["detect_pct"]) for k, v in rows.items()})
+        print(
+            "split power",
+            amp,
+            {k: (v["tstat_median"], v["detect_pct"]) for k, v in rows.items()},
+        )
     for r in res["loop"]["rows"]:
-        print(f"loop {r['scenario']:<11} {r['policy']:<18} alarm {r['alarm_pct']:7.4f} "
-              f"frz {r['freeze_pct']:6.2f} rfr {r['refreezes_per_episode']:4.2f} "
-              f"spl {r.get('split_refreezes_per_episode')} trk {r.get('track_share_pct')} "
-              f"late {r.get('late_alarm_pct')} det2 {r.get('detect2_200_pct')} "
-              f"late2 {r.get('late2_alarm_pct')} ov {r.get('overlap_pct')}")
+        print(
+            f"loop {r['scenario']:<11} {r['policy']:<18} alarm {r['alarm_pct']:7.4f} "
+            f"frz {r['freeze_pct']:6.2f} rfr {r['refreezes_per_episode']:4.2f} "
+            f"spl {r.get('split_refreezes_per_episode')} trk {r.get('track_share_pct')} "
+            f"late {r.get('late_alarm_pct')} det2 {r.get('detect2_200_pct')} "
+            f"late2 {r.get('late2_alarm_pct')} ov {r.get('overlap_pct')}"
+        )
     for r in res["boundary"]["rows"]:
-        print(f"bnd g{r['gap']} {r['policy']:<18} alarm {r['alarm_pct']:7.4f} det2 {r.get('detect2_200_pct')} "
-              f"dly2 {r.get('delay2_median')} late2 {r.get('late2_alarm_pct')} ov {r.get('overlap_pct')} "
-              f"bef {r.get('before_window_pct')} split {r.get('split_refreezes_per_episode')} "
-              f"late {r.get('late_alarm_pct')}")
+        print(
+            f"bnd g{r['gap']} {r['policy']:<18} alarm {r['alarm_pct']:7.4f} det2 {r.get('detect2_200_pct')} "
+            f"dly2 {r.get('delay2_median')} late2 {r.get('late2_alarm_pct')} ov {r.get('overlap_pct')} "
+            f"bef {r.get('before_window_pct')} split {r.get('split_refreezes_per_episode')} "
+            f"late {r.get('late_alarm_pct')}"
+        )
 
 
 if __name__ == "__main__":

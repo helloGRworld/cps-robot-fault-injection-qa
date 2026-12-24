@@ -64,70 +64,77 @@ import numpy as np
 # 0. 상수
 # ═══════════════════════════════════════════════════════════════════════════
 
-D = 4                               # 잔차 성분: 위치 x·y · 속도 x·y (실험실 백색화 좌표)
-SIG_P = 0.0007                      # m  — 실험실 위치 잔차 표준편차 (0.7 mm)
-SIG_V = 0.0070                      # m/s — 실험실 속도 잔차 표준편차 (7 mm/s)
-C_LAB = np.array([                  # 실험실 잔차 상관행렬 (고유값 0.35·0.65·1.05·1.95 — 양정치)
-    [1.00, 0.30, 0.50, 0.15],
-    [0.30, 1.00, 0.15, 0.50],
-    [0.50, 0.15, 1.00, 0.30],
-    [0.15, 0.50, 0.30, 1.00],
-])
+D = 4  # 잔차 성분: 위치 x·y · 속도 x·y (실험실 백색화 좌표)
+SIG_P = 0.0007  # m  — 실험실 위치 잔차 표준편차 (0.7 mm)
+SIG_V = 0.0070  # m/s — 실험실 속도 잔차 표준편차 (7 mm/s)
+C_LAB = np.array(
+    [  # 실험실 잔차 상관행렬 (고유값 0.35·0.65·1.05·1.95 — 양정치)
+        [1.00, 0.30, 0.50, 0.15],
+        [0.30, 1.00, 0.15, 0.50],
+        [0.50, 0.15, 1.00, 0.30],
+        [0.15, 0.50, 0.30, 1.00],
+    ]
+)
 D_LAB = np.diag([SIG_P, SIG_P, SIG_V, SIG_V])
 SIGMA_LAB = D_LAB @ C_LAB @ D_LAB
 
-CHI2_Q999 = 18.46683                # χ²₄ 상위 0.1 % 분위 (0.1 %/틱 오탐 예산)
-CHI2_MEDIAN = 3.356694              # χ²₄ 중앙값
+CHI2_Q999 = 18.46683  # χ²₄ 상위 0.1 % 분위 (0.1 %/틱 오탐 예산)
+CHI2_MEDIAN = 3.356694  # χ²₄ 중앙값
 CHI2_MEAN = 4.0
 CHI2_SD = math.sqrt(8.0)
 
-ALPHA_TICK = 0.001                  # 틱당 오탐 예산 (임계값 18.4668)
-EPISODE_BUDGET = 0.01               # 에피소드당 오탐 예산 1 % (분위수 임계값)
-EWMA_LAMBDA = 0.2                   # d² EWMA 가중치 (23편과 동일)
-CUSUM_K_SIGMA = 0.5                 # CUSUM k = μ + 0.5σ = 5.4142
+ALPHA_TICK = 0.001  # 틱당 오탐 예산 (임계값 18.4668)
+EPISODE_BUDGET = 0.01  # 에피소드당 오탐 예산 1 % (분위수 임계값)
+EWMA_LAMBDA = 0.2  # d² EWMA 가중치 (23편과 동일)
+CUSUM_K_SIGMA = 0.5  # CUSUM k = μ + 0.5σ = 5.4142
 CUSUM_K = CHI2_MEAN + CUSUM_K_SIGMA * CHI2_SD
 
 # A. 온라인 공분산
-BETA = 0.02                         # EWMA 공분산 새 샘플 가중치 (기억 ≈ 50틱)
-T_A = 800                           # 에피소드 길이(틱)
-BURN_A = 300                        # 평가 시작(틱) — 추정기 워밍업 300틱
-N_A = 2000                          # 설정당 스트림 수
-PHI_A = 0.3                         # A·B 계열의 자기상관
-REFIT_W = 200                       # 임계값 재적합 창(틱)
-REFIT_STEP = 5                      # 재적합 체크포인트 간격(틱)
+BETA = 0.02  # EWMA 공분산 새 샘플 가중치 (기억 ≈ 50틱)
+T_A = 800  # 에피소드 길이(틱)
+BURN_A = 300  # 평가 시작(틱) — 추정기 워밍업 300틱
+N_A = 2000  # 설정당 스트림 수
+PHI_A = 0.3  # A·B 계열의 자기상관
+REFIT_W = 200  # 임계값 재적합 창(틱)
+REFIT_STEP = 5  # 재적합 체크포인트 간격(틱)
 SCALE_PARAMS = (1.0, 1.25, 1.5, 2.0)
 SHEAR_PARAMS = (0.5, 1.0, 1.5)
 CONFIGS: tuple[tuple[str, str, float], ...] = (
-    ("S0", "scale", 1.0), ("S1", "scale", 1.25), ("S2", "scale", 1.5), ("S3", "scale", 2.0),
-    ("C1", "shear", 0.5), ("C2", "shear", 1.0), ("C3", "shear", 1.5),
+    ("S0", "scale", 1.0),
+    ("S1", "scale", 1.25),
+    ("S2", "scale", 1.5),
+    ("S3", "scale", 2.0),
+    ("C1", "shear", 0.5),
+    ("C2", "shear", 1.0),
+    ("C3", "shear", 1.5),
 )
 
 # B. 오염
-CONTAM_LEARN = 600                  # 학습 구간(틱)
-CONTAM_EVAL = 200                   # 얼린 뒤 평가 구간(틱)
-CONTAM_BURST_LEN = 5                # 버스트 길이(틱)
-CONTAM_AMP = 4.0                    # 버스트 진폭 (잔차 ×4)
+CONTAM_LEARN = 600  # 학습 구간(틱)
+CONTAM_EVAL = 200  # 얼린 뒤 평가 구간(틱)
+CONTAM_BURST_LEN = 5  # 버스트 길이(틱)
+CONTAM_AMP = 4.0  # 버스트 진폭 (잔차 ×4)
 CONTAM_LEVELS = (0.0, 0.01, 0.02, 0.05, 0.10)
 CONTAM_CONFIG = ("S2", "scale", 1.5)
 N_B = 2000
-FAULT_VAR_SCALE = 1.6               # 평가 구간 분산 고장 (잔차 ×1.6)
-FAULT_MEAN_STEP = 2.0               # 평가 구간 평균 이동 (px +2σ)
+FAULT_VAR_SCALE = 1.6  # 평가 구간 분산 고장 (잔차 ×1.6)
+FAULT_MEAN_STEP = 2.0  # 평가 구간 평균 이동 (px +2σ)
 
 # C. 자기상관 명목 오탐
 T_C = 600
-N_C_CAL = 3000                      # φ=0 캘리브레이션 스트림 (임계값)
-N_C = 2000                          # φ 별 평가 스트림
+N_C_CAL = 3000  # φ=0 캘리브레이션 스트림 (임계값)
+N_C = 2000  # φ 별 평가 스트림
 PHI_SWEEP = (0.0, 0.2, 0.4, 0.6, 0.75, 0.9)
-PREFIX = 200                        # φ̂ 추정 접두 길이(틱)
+PREFIX = 200  # φ̂ 추정 접두 길이(틱)
 PHI_CLIP = 0.95
-PREFIX_LENS = (100, 200, 400, 600)   # φ̂ 추정 접두 길이 스윕 (φ=0.6·0.9)
+PREFIX_LENS = (100, 200, 400, 600)  # φ̂ 추정 접두 길이 스윕 (φ=0.6·0.9)
 PHI_PREFIX_SWEEP = (0.6, 0.9)
 
 # D. 자기상관 탐지 지연
-T_ON = 300                          # 고장 주입 틱 (T_C 의 절반)
-N_D = 1500                          # φ·고장당 스트림 수
-N_D_NULL = 2000                     # RAW_CAL 임계값용 정상 스트림
-N_D_NULL_TEST = 1000                # RAW_CAL 오탐 확인용 정상 스트림
+T_ON = 300  # 고장 주입 틱 (T_C 의 절반)
+N_D = 1500  # φ·고장당 스트림 수
+N_D_NULL = 2000  # RAW_CAL 임계값용 정상 스트림
+N_D_NULL_TEST = 1000  # RAW_CAL 오탐 확인용 정상 스트림
 PHI_D = (0.0, 0.3, 0.6, 0.9)
 FAULTS_D = ("mean_step", "var_scale", "var_drift")
 DRIFT_TICKS = 150
@@ -144,6 +151,7 @@ DETECTORS = ("CHI2", "EWMA", "CUSUM")
 # ═══════════════════════════════════════════════════════════════════════════
 # 1. 스트림 생성·불일치 행렬·검출기
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def gen_ar1(rng: np.random.Generator, n: int, T: int, phi: float) -> np.ndarray:
     """(N,T,4) 단위 AR(1) 스트림 — 성분별 한계 분산 1, 시간 상관 φ^k."""
@@ -210,7 +218,9 @@ def online_ewma_cov(
         coef = np.where(upd, beta / a, 0.0)
         denom = 1.0 + coef * q
         outer = Sr[:, :, None] * Sr[:, None, :]
-        S_inv = (S_inv - (coef / denom)[:, None, None] * outer) / np.where(upd, a, 1.0)[:, None, None]
+        S_inv = (S_inv - (coef / denom)[:, None, None] * outer) / np.where(upd, a, 1.0)[
+            :, None, None
+        ]
         r2 = (r * r).sum(axis=1)
         tr_now = np.where(upd, a * tr_now + beta * r2, tr_now)
         tr[:, t] = tr_now
@@ -235,11 +245,15 @@ def series_from_d2(d2: np.ndarray) -> dict[str, np.ndarray]:
     return out
 
 
-def episode_thresholds(d2_cal: np.ndarray, budget: float = EPISODE_BUDGET) -> dict[str, float]:
+def episode_thresholds(
+    d2_cal: np.ndarray, budget: float = EPISODE_BUDGET
+) -> dict[str, float]:
     """φ=0 캘리브레이션 스트림의 에피소드 최대 통계량 (1−budget) 분위수."""
     ser = series_from_d2(d2_cal)
-    return {k: float(np.quantile(v.max(axis=1), 1.0 - budget, method="linear"))
-            for k, v in ser.items()}
+    return {
+        k: float(np.quantile(v.max(axis=1), 1.0 - budget, method="linear"))
+        for k, v in ser.items()
+    }
 
 
 def first_alarm(series: np.ndarray, thr: float) -> np.ndarray:
@@ -264,13 +278,15 @@ def prewhiten(z: np.ndarray, phi_hat: np.ndarray) -> np.ndarray:
     """e_t = (z_t − φ̂ z_{t−1})/sqrt(1−φ̂²) — i.i.d. 단위 정규로 되돌린다."""
     e = np.empty_like(z)
     e[:, 0, :] = z[:, 0, :]
-    scale = np.sqrt(np.maximum(1.0 - phi_hat ** 2, 1e-12))
-    e[:, 1:, :] = (z[:, 1:, :] - phi_hat[:, None, None] * z[:, :-1, :]) / scale[:, None, None]
+    scale = np.sqrt(np.maximum(1.0 - phi_hat**2, 1e-12))
+    e[:, 1:, :] = (z[:, 1:, :] - phi_hat[:, None, None] * z[:, :-1, :]) / scale[
+        :, None, None
+    ]
     return e
 
 
 def d2_of(z: np.ndarray) -> np.ndarray:
-    return (z ** 2).sum(axis=2)
+    return (z**2).sum(axis=2)
 
 
 def _f(v: float, nd: int = 3) -> float:
@@ -281,13 +297,16 @@ def _f(v: float, nd: int = 3) -> float:
 # 2. A. 온라인 공분산 재추정 — 불일치 계열별 오탐률
 # ═══════════════════════════════════════════════════════════════════════════
 
-def _refit_thresholds(d2: np.ndarray, start: int, step: int, w: int) -> tuple[np.ndarray, int]:
+
+def _refit_thresholds(
+    d2: np.ndarray, start: int, step: int, w: int
+) -> tuple[np.ndarray, int]:
     """체크포인트별 재적합 임계값과 초과 카운트 — thr = χ²₄상위0.1% × median(창)/median(χ²₄)."""
     hits = 0
     total = 0
     thr_last = np.full(d2.shape[0], CHI2_Q999, dtype=float)
     for t in range(start, d2.shape[1], step):
-        med = np.median(d2[:, t - w:t], axis=1)
+        med = np.median(d2[:, t - w : t], axis=1)
         thr = CHI2_Q999 * med / CHI2_MEDIAN
         hits += int((d2[:, t] > thr).sum())
         total += d2.shape[0]
@@ -315,15 +334,20 @@ def run_online_cov(seed: int = SEED_A) -> dict[str, Any]:
         ewma_mean = float(d2_on[:, BURN_A:].mean())
         thr_last, hits, total = _refit_thresholds(d2_on, BURN_A, REFIT_STEP, REFIT_W)
         refit_fpr = float(hits / total * 100.0)
-        trace_ratio = {str(t): _f(float(tr[:, t - 1].mean()) / trace_field, 3)
-                       for t in (100, 300, 600, 800)}
+        trace_ratio = {
+            str(t): _f(float(tr[:, t - 1].mean()) / trace_field, 3)
+            for t in (100, 300, 600, 800)
+        }
         out[cid] = {
             "label": f"{'스케일' if family == 'scale' else '상관'} {param:g}",
-            "family": family, "param": float(param),
+            "family": family,
+            "param": float(param),
             "trace_field": _f(trace_field, 2),
             "eig_field": [_f(x, 3) for x in np.linalg.eigvalsh(cov_field)],
-            "fixed_fpr_pct": _f(fixed_fpr, 3), "fixed_d2_mean": _f(fixed_mean, 2),
-            "ewma_fpr_pct": _f(ewma_fpr, 3), "ewma_d2_mean": _f(ewma_mean, 2),
+            "fixed_fpr_pct": _f(fixed_fpr, 3),
+            "fixed_d2_mean": _f(fixed_mean, 2),
+            "ewma_fpr_pct": _f(ewma_fpr, 3),
+            "ewma_d2_mean": _f(ewma_mean, 2),
             "refit_fpr_pct": _f(refit_fpr, 3),
             "refit_thr_ratio": _f(float(thr_last.mean()) / CHI2_Q999, 3),
             "trace_ratio": trace_ratio,
@@ -335,28 +359,40 @@ def run_online_cov(seed: int = SEED_A) -> dict[str, Any]:
 # 3. B. 오염 민감도 — 라벨 없는 학습 구간에 이상 버스트가 섞일 때
 # ═══════════════════════════════════════════════════════════════════════════
 
-def _detect_frozen(z_eval: np.ndarray, S_inv: np.ndarray, thr: np.ndarray) -> dict[str, float]:
+
+def _detect_frozen(
+    z_eval: np.ndarray, S_inv: np.ndarray, thr: np.ndarray
+) -> dict[str, float]:
     """얼린 S_inv·thr 로 평가 구간 (N,200) 을 채점."""
     d2 = np.einsum("nti,nij,ntj->nt", z_eval, S_inv, z_eval)
     hit = d2 > thr[:, None]
     any_hit = hit.any(axis=1)
     first = hit.argmax(axis=1).astype(float)
     delay = np.where(any_hit, first, float(z_eval.shape[1]))
-    return {"fpr_pct": float(hit.mean() * 100.0),
-            "d2_mean": float(d2.mean()),
-            "det_pct": float(any_hit.mean() * 100.0),
-            "delay": float(delay.mean())}
+    return {
+        "fpr_pct": float(hit.mean() * 100.0),
+        "d2_mean": float(d2.mean()),
+        "det_pct": float(any_hit.mean() * 100.0),
+        "delay": float(delay.mean()),
+    }
 
 
 def run_contamination(seed: int = SEED_B) -> dict[str, Any]:
     cid, family, param = CONTAM_CONFIG
     A = mismatch_matrix(family, param)
     trace_field = float(np.trace(A @ A.T))
-    out: dict[str, Any] = {"config": cid, "label": f"스케일 {param:g}",
-                           "trace_field": _f(trace_field, 2),
-                           "learn_ticks": CONTAM_LEARN, "eval_ticks": CONTAM_EVAL,
-                           "burst_len": CONTAM_BURST_LEN, "burst_amp": CONTAM_AMP,
-                           "beta": BETA, "var_scale": FAULT_VAR_SCALE, "mean_step": FAULT_MEAN_STEP}
+    out: dict[str, Any] = {
+        "config": cid,
+        "label": f"스케일 {param:g}",
+        "trace_field": _f(trace_field, 2),
+        "learn_ticks": CONTAM_LEARN,
+        "eval_ticks": CONTAM_EVAL,
+        "burst_len": CONTAM_BURST_LEN,
+        "burst_amp": CONTAM_AMP,
+        "beta": BETA,
+        "var_scale": FAULT_VAR_SCALE,
+        "mean_step": FAULT_MEAN_STEP,
+    }
     levels: dict[str, Any] = {}
     for ei, eps in enumerate(CONTAM_LEVELS):
         rng = np.random.default_rng(seed + ei * 31)
@@ -409,6 +445,7 @@ def run_contamination(seed: int = SEED_B) -> dict[str, Any]:
 # 4. C. 자기상관 φ 의 명목 오탐 — RAW vs 프리화이트닝
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 def run_autocorr_fpr(seed: int = SEED_C) -> dict[str, Any]:
     # φ=0 캘리브레이션 (i.i.d.) — 3검출기 에피소드 최대 통계량의 99 % 분위
     rng_cal = np.random.default_rng(seed)
@@ -428,7 +465,10 @@ def run_autocorr_fpr(seed: int = SEED_C) -> dict[str, Any]:
             "phi_hat_mean": _f(float(phi_hat.mean()), 3),
             "phi_hat_sd": _f(float(phi_hat.std()), 3),
         }
-        for treatment, ser, d2 in (("RAW", ser_raw, d2_raw), ("WHITE", ser_white, d2_white)):
+        for treatment, ser, d2 in (
+            ("RAW", ser_raw, d2_raw),
+            ("WHITE", ser_white, d2_white),
+        ):
             tr: dict[str, Any] = {}
             for det in DETECTORS:
                 idx = first_alarm(ser[det], thr[det])
@@ -442,8 +482,15 @@ def run_autocorr_fpr(seed: int = SEED_C) -> dict[str, Any]:
         num = (e[:, 1:, :] * e[:, :-1, :]).sum(axis=(1, 2))
         den = (e[:, :-1, :] ** 2).sum(axis=(1, 2))
         row["white_lag1"] = _f(float((num / np.maximum(den, 1e-12)).mean()), 3)
-        row["raw_lag1"] = _f(float(((z[:, 1:, :] * z[:, :-1, :]).sum(axis=(1, 2))
-                                    / np.maximum((z[:, :-1, :] ** 2).sum(axis=(1, 2)), 1e-12)).mean()), 3)
+        row["raw_lag1"] = _f(
+            float(
+                (
+                    (z[:, 1:, :] * z[:, :-1, :]).sum(axis=(1, 2))
+                    / np.maximum((z[:, :-1, :] ** 2).sum(axis=(1, 2)), 1e-12)
+                ).mean()
+            ),
+            3,
+        )
         rows[f"{phi:.2f}"] = row
 
     # 접두 길이 스윕 — φ̂ 추정오차가 남기고 가는 오탐 꼬리
@@ -459,20 +506,32 @@ def run_autocorr_fpr(seed: int = SEED_C) -> dict[str, Any]:
             ser = series_from_d2(d2e)
             per_len[str(pl)] = {
                 "phi_hat_sd": _f(float(ph.std()), 4),
-                "episode_fpr_pct": {det: _f(float((first_alarm(ser[det], thr[det]) >= 0).mean() * 100.0), 2)
-                                    for det in DETECTORS},
+                "episode_fpr_pct": {
+                    det: _f(
+                        float((first_alarm(ser[det], thr[det]) >= 0).mean() * 100.0), 2
+                    )
+                    for det in DETECTORS
+                },
             }
         pref_sweep[f"{phi:.1f}"] = per_len
 
-    return {"T": T_C, "n_cal": N_C_CAL, "n": N_C, "prefix": PREFIX,
-            "ewma_lambda": EWMA_LAMBDA, "cusum_k": _f(CUSUM_K, 4),
-            "thresholds": {k: _f(v, 3) for k, v in thr.items()},
-            "rows": rows, "prefix_sweep": pref_sweep}
+    return {
+        "T": T_C,
+        "n_cal": N_C_CAL,
+        "n": N_C,
+        "prefix": PREFIX,
+        "ewma_lambda": EWMA_LAMBDA,
+        "cusum_k": _f(CUSUM_K, 4),
+        "thresholds": {k: _f(v, 3) for k, v in thr.items()},
+        "rows": rows,
+        "prefix_sweep": pref_sweep,
+    }
 
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 5. D. 자기상관 φ 의 탐지 지연 — RAW · WHITE · RAW_CAL
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def apply_fault(z: np.ndarray, fault: str) -> np.ndarray:
     """틱 T_ON 부터 고장을 주입한 스트림 사본."""
@@ -507,35 +566,52 @@ def _delay_table(ser: dict[str, np.ndarray], thr: dict[str, float]) -> dict[str,
     return out
 
 
-def run_autocorr_delay(seed: int = SEED_D, thr_cal: dict[str, float] | None = None) -> dict[str, Any]:
+def run_autocorr_delay(
+    seed: int = SEED_D, thr_cal: dict[str, float] | None = None
+) -> dict[str, Any]:
     if thr_cal is None:
         rng_cal = np.random.default_rng(SEED_C)
         d2_cal = d2_of(gen_ar1(rng_cal, N_C_CAL, T_C, 0.0))
         thr_cal = episode_thresholds(d2_cal)
 
-    out: dict[str, Any] = {"T": T_C, "t_on": T_ON, "n": N_D,
-                           "mean_step": FAULT_MEAN_STEP, "var_scale": FAULT_VAR_SCALE,
-                           "drift_ticks": DRIFT_TICKS, "thresholds_cal": {k: _f(v, 3) for k, v in thr_cal.items()},
-                           "raw_cal_thresholds": {}, "raw_cal_fpr": {}, "rows": {}}
+    out: dict[str, Any] = {
+        "T": T_C,
+        "t_on": T_ON,
+        "n": N_D,
+        "mean_step": FAULT_MEAN_STEP,
+        "var_scale": FAULT_VAR_SCALE,
+        "drift_ticks": DRIFT_TICKS,
+        "thresholds_cal": {k: _f(v, 3) for k, v in thr_cal.items()},
+        "raw_cal_thresholds": {},
+        "raw_cal_fpr": {},
+        "rows": {},
+    }
     for pi, phi in enumerate(PHI_D):
         # RAW_CAL — 같은 φ 의 정상 스트림으로 임계값을 다시 잡는다(φ 를 안다고 가정한 최선)
         rng_null = np.random.default_rng(seed + 900 + pi * 7)
         d2_null = d2_of(gen_ar1(rng_null, N_D_NULL, T_C, phi))
         thr_rc = episode_thresholds(d2_null)
-        out["raw_cal_thresholds"][f"{phi:.1f}"] = {k: _f(v, 3) for k, v in thr_rc.items()}
+        out["raw_cal_thresholds"][f"{phi:.1f}"] = {
+            k: _f(v, 3) for k, v in thr_rc.items()
+        }
         # RAW_CAL 오탐 확인 (독립 정상 스트림)
         rng_nt = np.random.default_rng(seed + 950 + pi * 7)
         ser_nt = series_from_d2(d2_of(gen_ar1(rng_nt, N_D_NULL_TEST, T_C, phi)))
         out["raw_cal_fpr"][f"{phi:.1f}"] = {
-            det: _f(float((first_alarm(ser_nt[det], thr_rc[det]) >= 0).mean() * 100.0), 2)
-            for det in DETECTORS}
+            det: _f(
+                float((first_alarm(ser_nt[det], thr_rc[det]) >= 0).mean() * 100.0), 2
+            )
+            for det in DETECTORS
+        }
 
         rng = np.random.default_rng(seed + 100 + pi * 23)
         z0 = gen_ar1(rng, N_D, T_C, phi)
         row: dict[str, Any] = {}
         for fault in FAULTS_D:
             zf = apply_fault(z0, fault)
-            phi_hat = estimate_phi(z0, PREFIX)       # 접두 200틱은 고장 전(틱 300 전) — 인과적
+            phi_hat = estimate_phi(
+                z0, PREFIX
+            )  # 접두 200틱은 고장 전(틱 300 전) — 인과적
             ser_raw = series_from_d2(d2_of(zf))
             ser_white = series_from_d2(d2_of(prewhiten(zf, phi_hat)))
             row[fault] = {
@@ -551,10 +627,21 @@ def run_autocorr_delay(seed: int = SEED_D, thr_cal: dict[str, float] | None = No
 # 6. 실행
 # ═══════════════════════════════════════════════════════════════════════════
 
-def run(seed_a: int = SEED_A, seed_b: int = SEED_B, seed_c: int = SEED_C, seed_d: int = SEED_D) -> dict[str, Any]:
+
+def run(
+    seed_a: int = SEED_A,
+    seed_b: int = SEED_B,
+    seed_c: int = SEED_C,
+    seed_d: int = SEED_D,
+) -> dict[str, Any]:
     t0 = time.perf_counter()
-    env = {"platform": platform.platform(), "machine": platform.machine(),
-           "python": platform.python_version(), "numpy": np.__version__, "cpu": os.cpu_count()}
+    env = {
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "cpu": os.cpu_count(),
+    }
 
     # ── 설정 자체 점검 (기록용) ─────────────────────────────────────────────
     rng = np.random.default_rng(seed_a + 7)
@@ -564,10 +651,18 @@ def run(seed_a: int = SEED_A, seed_b: int = SEED_B, seed_c: int = SEED_C, seed_d
     setup = {
         "lab_sd_mm": [SIG_P * 1000.0, SIG_P * 1000.0, SIG_V * 1000.0, SIG_V * 1000.0],
         "c_lab_eig": [_f(x, 3) for x in np.linalg.eigvalsh(C_LAB)],
-        "ar1_check": {"phi": 0.6, "n": 4000, "T": 600,
-                      "lag1": _f(lag1, 3), "lag2": _f(lag2, 3),
-                      "theory_lag1": 0.6, "theory_lag2": 0.36},
-        "chi2_q999": CHI2_Q999, "chi2_median": CHI2_MEDIAN, "cusum_k": _f(CUSUM_K, 4),
+        "ar1_check": {
+            "phi": 0.6,
+            "n": 4000,
+            "T": 600,
+            "lag1": _f(lag1, 3),
+            "lag2": _f(lag2, 3),
+            "theory_lag1": 0.6,
+            "theory_lag2": 0.36,
+        },
+        "chi2_q999": CHI2_Q999,
+        "chi2_median": CHI2_MEDIAN,
+        "cusum_k": _f(CUSUM_K, 4),
     }
 
     t1 = time.perf_counter()
@@ -585,29 +680,56 @@ def run(seed_a: int = SEED_A, seed_b: int = SEED_B, seed_c: int = SEED_C, seed_d
     A1 = mismatch_matrix("scale", 1.25)
     z_d = apply_mismatch(gen_ar1(rng_d, 64, T_A, PHI_A), A1)
     oc_d = online_ewma_cov(z_d, BETA)
-    det_fp = {"S1_first_d2_mean": _f(float(oc_d["d2"][:, 0].mean()), 4),
-              "S1_tr_100": _f(float(oc_d["tr"][:, 99].mean()), 4)}
+    det_fp = {
+        "S1_first_d2_mean": _f(float(oc_d["d2"][:, 0].mean()), 4),
+        "S1_tr_100": _f(float(oc_d["tr"][:, 99].mean()), 4),
+    }
 
-    timings = {"online_cov_s": round(t2 - t1, 3), "contamination_s": round(t3 - t2, 3),
-               "autocorr_fpr_s": round(t4 - t3, 3), "autocorr_delay_s": round(t5 - t4, 3),
-               "total_s": round(time.perf_counter() - t0, 3)}
+    timings = {
+        "online_cov_s": round(t2 - t1, 3),
+        "contamination_s": round(t3 - t2, 3),
+        "autocorr_fpr_s": round(t4 - t3, 3),
+        "autocorr_delay_s": round(t5 - t4, 3),
+        "total_s": round(time.perf_counter() - t0, 3),
+    }
 
     return {
         "env": env,
         "constants": {
-            "D": D, "sig_p_m": SIG_P, "sig_v_m_s": SIG_V,
-            "alpha_tick": ALPHA_TICK, "chi2_q999": CHI2_Q999, "chi2_median": CHI2_MEDIAN,
-            "episode_budget": EPISODE_BUDGET, "ewma_lambda": EWMA_LAMBDA,
+            "D": D,
+            "sig_p_m": SIG_P,
+            "sig_v_m_s": SIG_V,
+            "alpha_tick": ALPHA_TICK,
+            "chi2_q999": CHI2_Q999,
+            "chi2_median": CHI2_MEDIAN,
+            "episode_budget": EPISODE_BUDGET,
+            "ewma_lambda": EWMA_LAMBDA,
             "cusum_k": _f(CUSUM_K, 4),
-            "beta": BETA, "T_A": T_A, "burn_A": BURN_A, "n_A": N_A, "phi_A": PHI_A,
-            "refit_w": REFIT_W, "refit_step": REFIT_STEP,
-            "scale_params": list(SCALE_PARAMS), "shear_params": list(SHEAR_PARAMS),
-            "contam_learn": CONTAM_LEARN, "contam_eval": CONTAM_EVAL,
-            "contam_burst_len": CONTAM_BURST_LEN, "contam_amp": CONTAM_AMP,
+            "beta": BETA,
+            "T_A": T_A,
+            "burn_A": BURN_A,
+            "n_A": N_A,
+            "phi_A": PHI_A,
+            "refit_w": REFIT_W,
+            "refit_step": REFIT_STEP,
+            "scale_params": list(SCALE_PARAMS),
+            "shear_params": list(SHEAR_PARAMS),
+            "contam_learn": CONTAM_LEARN,
+            "contam_eval": CONTAM_EVAL,
+            "contam_burst_len": CONTAM_BURST_LEN,
+            "contam_amp": CONTAM_AMP,
             "contam_levels": list(CONTAM_LEVELS),
-            "T_C": T_C, "n_C_cal": N_C_CAL, "n_C": N_C, "phi_sweep": list(PHI_SWEEP),
-            "prefix": PREFIX, "T_ON": T_ON, "n_D": N_D, "n_D_null": N_D_NULL,
-            "phi_D": list(PHI_D), "faults_D": list(FAULTS_D), "drift_ticks": DRIFT_TICKS,
+            "T_C": T_C,
+            "n_C_cal": N_C_CAL,
+            "n_C": N_C,
+            "phi_sweep": list(PHI_SWEEP),
+            "prefix": PREFIX,
+            "T_ON": T_ON,
+            "n_D": N_D,
+            "n_D_null": N_D_NULL,
+            "phi_D": list(PHI_D),
+            "faults_D": list(FAULTS_D),
+            "drift_ticks": DRIFT_TICKS,
         },
         "samples": {
             "online_cov": len(CONFIGS) * N_A,
@@ -629,7 +751,9 @@ def run(seed_a: int = SEED_A, seed_b: int = SEED_B, seed_c: int = SEED_C, seed_d
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default=None)
-    ap.add_argument("--quick", action="store_true", help="표본을 줄여 빠르게 (기록용 아님)")
+    ap.add_argument(
+        "--quick", action="store_true", help="표본을 줄여 빠르게 (기록용 아님)"
+    )
     args = ap.parse_args()
     res = run()
 
@@ -646,30 +770,42 @@ def main() -> int:
     print("\n[A. online cov — per-tick FPR @alpha 0.1% (fixed → ewma → refit)]")
     for cid, _, _ in CONFIGS:
         r = res["online_cov"][cid]
-        print(f"  {cid} {r['label']:8s} fixed {r['fixed_fpr_pct']:6.2f}% (d2 {r['fixed_d2_mean']:5.2f})"
-              f" → ewma {r['ewma_fpr_pct']:5.2f}% (d2 {r['ewma_d2_mean']:5.2f})"
-              f" → refit {r['refit_fpr_pct']:5.2f}% (thr×{r['refit_thr_ratio']:.2f})"
-              f" tr_ratio {r['trace_ratio']}")
+        print(
+            f"  {cid} {r['label']:8s} fixed {r['fixed_fpr_pct']:6.2f}% (d2 {r['fixed_d2_mean']:5.2f})"
+            f" → ewma {r['ewma_fpr_pct']:5.2f}% (d2 {r['ewma_d2_mean']:5.2f})"
+            f" → refit {r['refit_fpr_pct']:5.2f}% (thr×{r['refit_thr_ratio']:.2f})"
+            f" tr_ratio {r['trace_ratio']}"
+        )
 
     print("\n[B. contamination — trace/thr inflation, post FPR, var det, mean det]")
     for eps, row in res["contamination"]["levels"].items():
         for v in ("RAW", "GATED"):
             x = row[v]
-            print(f"  eps {eps} ({row['realized_pct']:.2f}%) {v:5s}: tr×{x['trace_ratio']:.2f}"
-                  f" thr×{x['thr_ratio']:.2f} postFPR {x['post_fpr_pct']:5.2f}%"
-                  f" var {x['var_det_pct']:5.1f}%/{x['var_delay']:5.1f} mean {x['mean_det_pct']:5.1f}%/{x['mean_delay']:5.1f}")
+            print(
+                f"  eps {eps} ({row['realized_pct']:.2f}%) {v:5s}: tr×{x['trace_ratio']:.2f}"
+                f" thr×{x['thr_ratio']:.2f} postFPR {x['post_fpr_pct']:5.2f}%"
+                f" var {x['var_det_pct']:5.1f}%/{x['var_delay']:5.1f} mean {x['mean_det_pct']:5.1f}%/{x['mean_delay']:5.1f}"
+            )
 
     print("\n[C. autocorr nominal episode FPR (thr from phi=0) RAW / WHITE]")
     print(f"  thresholds {res['autocorr_fpr']['thresholds']}")
     for phi, row in res["autocorr_fpr"]["rows"].items():
         s = f"  phi {phi} (hat {row['phi_hat_mean']:.2f}±{row['phi_hat_sd']:.2f}, raw lag1 {row['raw_lag1']:.2f}, white {row['white_lag1']:.2f}): "
-        s += " ".join(f"{d} {row['RAW'][d]['episode_fpr_pct']:.1f}/{row['WHITE'][d]['episode_fpr_pct']:.1f}" for d in DETECTORS)
+        s += " ".join(
+            f"{d} {row['RAW'][d]['episode_fpr_pct']:.1f}/{row['WHITE'][d]['episode_fpr_pct']:.1f}"
+            for d in DETECTORS
+        )
         s += f" | CHI2 tick(q999) {row['RAW']['CHI2']['tick_q999_pct']:.3f}/{row['WHITE']['CHI2']['tick_q999_pct']:.3f}"
         print(s)
     for phi, pls in res["autocorr_fpr"]["prefix_sweep"].items():
-        print(f"    phi {phi}: " + " · ".join(
-            f"{pl}틱 " + "/".join(f"{r['episode_fpr_pct'][d]:.1f}" for d in DETECTORS)
-            for pl, r in pls.items()))
+        print(
+            f"    phi {phi}: "
+            + " · ".join(
+                f"{pl}틱 "
+                + "/".join(f"{r['episode_fpr_pct'][d]:.1f}" for d in DETECTORS)
+                for pl, r in pls.items()
+            )
+        )
 
     print("\n[D. autocorr delay — det%/delay (RAW | WHITE | RAW_CAL)]")
     for phi, row in res["autocorr_delay"]["rows"].items():
@@ -677,9 +813,15 @@ def main() -> int:
         for fault in FAULTS_D:
             parts = []
             for treat in ("RAW", "WHITE", "RAW_CAL"):
-                parts.append(treat + " " + " ".join(
-                    f"{d} {row[fault][treat][d]['det_pct']:.0f}/{row[fault][treat][d]['delay']:.0f}"
-                    f"(pre {row[fault][treat][d]['pre_alarm_pct']:.0f})" for d in DETECTORS))
+                parts.append(
+                    treat
+                    + " "
+                    + " ".join(
+                        f"{d} {row[fault][treat][d]['det_pct']:.0f}/{row[fault][treat][d]['delay']:.0f}"
+                        f"(pre {row[fault][treat][d]['pre_alarm_pct']:.0f})"
+                        for d in DETECTORS
+                    )
+                )
             print(f"    {fault:10s}: " + " | ".join(parts))
     print(f"\n[timings] {res['timings']}")
     return 0
