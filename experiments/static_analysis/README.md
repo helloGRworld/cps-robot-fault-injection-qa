@@ -810,6 +810,56 @@ python3 experiments/static_analysis/bucket_budget.py --policy experiments/static
   4,600건·153파일 · JUnit 61/0/0 suites 5) · **CI 런 `51535035951` success**(pytest 1,122 passed ·
   73 skipped = 1,195 in 207.90 s · GoogleTest 30/30 · Robot 24+27 · ROS2 docker e2e smoke).
 
+## physical_ai gate20~29 ruff format 3차·style 4,500선 돌파 — 정적 분석 QA #12
+
+```bash
+ruff format experiments/physical_ai/gate20.py ... experiments/physical_ai/gate29.py
+python3 experiments/static_analysis/e501_profile.py \
+    --json reports/static-analysis/e501-profile.json --md reports/static-analysis/e501-profile.md   # 4,130건 · 153파일 · 10폴더
+python3 experiments/static_analysis/baseline_ratchet.py --update-baseline
+python3 experiments/static_analysis/bucket_budget.py --policy experiments/static_analysis/bucket_policy.json \
+    --json reports/static-analysis/bucket-budget.json --md reports/static-analysis/bucket-budget.md   # 283 / 759 / 4,410 PASS
+```
+
+| 파일 | 전 | 후 | 감축 | 줄 수 |
+|---|---|---|---|---|
+| gate20.py | 41 | 15 | −26 | 239 → 367 |
+| gate21.py | 95 | 50 | −45 | 280 → 494 |
+| gate22.py | 66 | 36 | −30 | 277 → 487 |
+| gate23.py | 115 | 69 | −46 | 405 → 675 |
+| gate24.py | 73 | 57 | −16 | 381 → 525 |
+| gate25.py | 104 | 58 | −46 | 352 → 584 |
+| gate26.py | 106 | 51 | −55 | 327 → 571 |
+| gate27.py | 114 | 44 | −70 | 335 → 594 |
+| gate28.py | 128 | 46 | −82 | 362 → 712 |
+| gate29.py | 91 | 37 | −54 | 361 → 655 |
+| **합계** | **933** | **463** | **−470** | **3,319 → 5,664** |
+
+- **E501 4,600 → 4,130(−470)**: 10파일 모두 `ruff format` 이 다시 썼고 전후 `ast.dump` 10/10 동일 ·
+  `py_compile` OK · 전체 `pytest` 1,194 passed + 1 skipped. 감축률 50.4%(파일당 평균 93→46건).
+  `experiments/physical_ai` 1,741→1,271, 폴더 1위는 `experiments/wireless` 1,392건(physical_ai 는 2위,
+  줄바꿈 후보 기준으로는 777 > 743 로 로드맵 1순위 그대로). 난이도 wrap 2,729→2,244 · text 1,823→1,838
+  (문자열 조각 31→59 · f-string 203→190) · leave 48 · 전각 폭만 1,360→1,345 · 파일 수 153 그대로.
+- **포맷이 바꾼 독스트링 10/10**: ruff format 0.17.8 은 모듈 독스트링 본문의 공통 2칸 들여쓰기를 지워
+  `__doc__` 을 바꾼다 → 포맷만 돌리면 `ast.dump` 동일 0/10(문자열 Constant 만 공백 차이). 원문
+  독스트링을 되돌려 AST 동일 10/10 유지 — 대가로 독스트링 줄 E501 6건이 남았다(457 → 463건).
+  10파일의 `# type: ignore` 10곳은 한 줄짜리 import 라 그대로, mypy 459 불변.
+- **남은 463건**: 호출 235(719→235) · f-string 123(136→123) · 독스트링 75 · 문자열 조각 29(1→29) · 주석 1.
+- **정책·기준선**: `bucket_policy.json` style 4,880 → 4,410(cap/target 동일, per_tool ruff 4,410 ·
+  per_folder experiments 3,773→3,303), `baseline_gated_total` 5,922 → 5,452. `baseline.json` gated
+  5,452 · raw 14,094 · source 4,391 · test_idiom 8,642 · test 1,061. 계약 테스트 `test_bucket_budget.py`
+  (4,410/5,452) · `test_e501_profile.py`(4,130 · 153파일 · 10폴더 · 2,244/1,838/48 · 전각 1,345 ·
+  wireless 1,392 1위 · physical_ai 1,271 2위) 갱신. assert 1개 추가로 test_idiom 8,640→8,642(+2).
+- **게이트 실측**: 래칫 PASS · 버킷 critical 283 · type_bug 759 · style 4,410 PASS(gated 5,452 ·
+  raw 14,094) · 억제 대장 25=25 PASS · 레거시 14건·10파일 사유 14/0 불변 · strict PASS · JUnit 61/0/0/5.
+  로컬 전체 `pytest` 1,194 passed + 1 skipped(195.69 s) · 정적 단위 12파일 162 passed + 1 skipped(35.62 s).
+- **CI**: **Static analysis 런 `51539000088` success**(6dbb695 · cppcheck 2.19.0 · strict PASS · bucket PASS
+  16.32 s · ratchet PASS 16.19 s · ledger 25=25 · legacy 14건·10파일 사유 14/0 · e501-profile 4,130건·153파일 ·
+  JUnit 61/0/0 suites 5) · **CI 런 `51539000084` success(2번째 시도)** — 1번째 시도는 `ros2 docker e2e smoke`
+  스텝이 `[e2e] PASS` 출력 뒤 종료 코드 139(rclpy 종료 경로의 `terminate called without an active exception`)로
+  실패 → 실패 잡만 재실행해 통과(pytest 1,122 passed · 73 skipped = 1,195 in 148.70 s · GoogleTest 30/30 ·
+  Robot 24+27 · ROS2 docker e2e smoke PASS).
+
 ## 한계와 다음
 
 - 억제 대장은 관리 범위(`experiments/static_analysis`) 안의 주석 토큰만 센다. C 블록 주석이
@@ -828,6 +878,11 @@ python3 experiments/static_analysis/bucket_budget.py --policy experiments/static
   버전을 함께 남긴다). 래칫 비교는 규칙별 정확 일치라 ruff/mypy/bandit 버전을 올리는 커밋에서는
   `--update-baseline` 으로 기준선을 함께 갱신해야 한다. mypy repo 요약은 `--no-site-packages` 로
   설치 패키지 영향을 없애고 `--exclude experiments/static_analysis` 로 엄격 범위를 빼 로컬과 CI 수치를 같게 했다.
-- 다음 단계 후보: 남은 `E402` 8건(physical_ai · 사유 보강 유지), 중형 3폴더에 남은 텍스트 259건(독스트링·주석·문자열 254 + wrap 5) 손작업과 E501 줄바꿈 후보 다음 배치(physical_ai gate 시리즈 →
-  experiments/wireless → tests/unit을 파일 묶음 단위로), f-string·독스트링 줄 나누기, C 뮤턴트를 GoogleTest 하네스로 확장, JUnit XML 을 PR annotation 으로 연결. 뮤테이션 비교는 Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
+- 다음 단계 후보: 남은 `E402` 8건(physical_ai · 사유 보강 유지), physical_ai 나머지 16파일 1,271건(wrap 777) →
+  experiments/wireless(1,392건·wrap 743) → tests/unit(659건·wrap 472) 순으로 파일 묶음 단위 ruff format
+  (이번처럼 포맷 뒤 `ast.dump` 동일 확인과 독스트링 원문 보존 — ruff format 은 모듈 독스트링 들여쓰기를 정규화한다),
+  f-string·독스트링 줄 나누기, C 뮤턴트를 GoogleTest 하네스로 확장, JUnit XML 을 PR annotation 으로 연결.
+  CI `ros2 docker e2e smoke` 는 프로브 PASS 뒤 종료 시 rclpy 정리에서 간헐적으로 종료 코드 139 를 낼 수 있다
+  (같은 커밋 재실행으로 통과 — 회귀와 구분해 로그의 `[e2e] PASS` 출력을 먼저 본다). 뮤테이션 비교는
+  Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
   커버리지 자체(브랜치·뮤테이션 스코어)를 재는 것이 아니다.
