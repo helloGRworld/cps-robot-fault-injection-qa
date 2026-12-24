@@ -105,7 +105,7 @@ jobs:
             --json reports/static-analysis/misra-probe.json \
             --md reports/static-analysis/misra-probe.md
 
-      - name: Legacy suppressions report — 범위 밖 116건 분류 (정보성 · 비차단)
+      - name: Legacy suppressions report — 범위 밖 104건 분류 (정보성 · 비차단)
         run: |
           python experiments/static_analysis/legacy_suppressions_report.py \
             --json reports/static-analysis/legacy-suppressions.json \
