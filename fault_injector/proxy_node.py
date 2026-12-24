@@ -78,8 +78,9 @@ import json
 import math
 import random
 import statistics
+from collections import deque
 from dataclasses import dataclass, field, replace
-from typing import Deque, Dict, List, Optional, Protocol, Sequence, Tuple
+from typing import Protocol, Sequence
 
 from sim.ros2_bridge import (  # stdlib 만 쓰는 모듈 — rclpy·MuJoCo 없이 임포트된다
     ROS2_AVAILABLE,
@@ -113,13 +114,13 @@ from .profiles import (  # 시간 의존 프로파일(Day 5) — 이 모듈은 �
 _EPS = 1e-9
 
 # ────────────────────────────── 채널 정의 ──────────────────────────────
-FAULTABLE_CHANNELS: Tuple[str, ...] = ("cmd_vel", "odom", "scan")
+FAULTABLE_CHANNELS: tuple[str, ...] = ("cmd_vel", "odom", "scan")
 """장애가 주입되는 데이터 채널. 명령(상향)과 텔레메트리(하향)를 구분해 설정한다."""
 
-SAFETY_CHANNELS: Tuple[str, ...] = ("estop", "estop_state")
+SAFETY_CHANNELS: tuple[str, ...] = ("estop", "estop_state")
 """안전 채널. 기본값에서는 프로파일과 무관하게 지연·유실·잡음 없이 통과한다."""
 
-ALL_CHANNELS: Tuple[str, ...] = FAULTABLE_CHANNELS + SAFETY_CHANNELS
+ALL_CHANNELS: tuple[str, ...] = FAULTABLE_CHANNELS + SAFETY_CHANNELS
 
 
 # ────────────────────────────── 설정 ──────────────────────────────
@@ -143,7 +144,7 @@ class LinkFault:
     def is_clean(self) -> bool:
         return self.latency_s == 0.0 and self.jitter_s == 0.0 and self.drop_rate == 0.0
 
-    def as_dict(self) -> Dict[str, float]:
+    def as_dict(self) -> dict[str, float]:
         return {
             "latency_ms": round(self.latency_s * 1000.0, 3),
             "jitter_ms": round(self.jitter_s * 1000.0, 3),
@@ -170,7 +171,7 @@ class NoiseConfig:
     def is_clean(self) -> bool:
         return all(getattr(self, f) == 0.0 for f in self.__dataclass_fields__)
 
-    def as_dict(self) -> Dict[str, float]:
+    def as_dict(self) -> dict[str, float]:
         return {
             "cmd_linear_mps": self.cmd_linear_mps,
             "cmd_angular_radps": self.cmd_angular_radps,
@@ -218,7 +219,7 @@ class FaultConfig:
             and self.noise.is_clean
         )
 
-    def as_dict(self) -> Dict[str, object]:
+    def as_dict(self) -> dict[str, object]:
         return {
             "seed": self.seed,
             "cmd": self.cmd.as_dict(),
@@ -310,7 +311,7 @@ class UniformFaultProfile:
 
 
 # ────────────────────────────── 지표 ──────────────────────────────
-def _percentile(values: Sequence[float], q: float) -> Optional[float]:
+def _percentile(values: Sequence[float], q: float) -> float | None:
     """nearest-rank 백분위수(작은 표본에서도 값이 튀지 않게)."""
     if not values:
         return None
@@ -330,14 +331,14 @@ class ChannelStats:
     drop_streak: int = 0        # 현재 연속 유실 길이(프레임 수)
     max_drop_streak: int = 0    # 최대 연속 유실 길이 — 버스트 간섭의 실제 지표(Day 5)
     max_batch: int = 0          # 한 번의 receive 에서 나온 최대 프레임 수 — 핸드오버 flush 지표(Day 5)
-    delays: List[float] = field(default_factory=list)   # 실제 큐 체류 시간 [s] (수신 시점 측정)
-    arrivals: List[float] = field(default_factory=list)  # 도착 시각 [s] — 간격 통계용
+    delays: list[float] = field(default_factory=list)   # 실제 큐 체류 시간 [s] (수신 시점 측정)
+    arrivals: list[float] = field(default_factory=list)  # 도착 시각 [s] — 간격 통계용
 
-    def gaps(self) -> List[float]:
+    def gaps(self) -> list[float]:
         """도착 간격 [s]. Watchdog 이 실제로 보는 값이다(지연 크기가 아니라 간격)."""
         return [b - a for a, b in zip(self.arrivals, self.arrivals[1:])]
 
-    def as_dict(self, *, pending: int = 0) -> Dict[str, object]:
+    def as_dict(self, *, pending: int = 0) -> dict[str, object]:
         delays_ms = [d * 1000.0 for d in self.delays]
         gaps_ms = [g * 1000.0 for g in self.gaps()]
         return {
@@ -361,7 +362,7 @@ class ChannelStats:
         }
 
 
-def _round(value: Optional[float]) -> Optional[float]:
+def _round(value: float | None) -> float | None:
     return None if value is None else round(value, 3)
 
 
@@ -383,7 +384,7 @@ class FaultInjector:
     def __init__(
         self,
         config: FaultConfig = FaultConfig(),
-        profile: Optional[FaultProfile] = None,
+        profile: FaultProfile | None = None,
         *,
         allow_safety_faults: bool = False,
     ) -> None:
@@ -391,12 +392,12 @@ class FaultInjector:
         self.profile: FaultProfile = profile if profile is not None else UniformFaultProfile(config)
         self.allow_safety_faults = allow_safety_faults
         self.seed = config.seed
-        self.stats: Dict[str, ChannelStats] = {channel: ChannelStats() for channel in ALL_CHANNELS}
-        self._rngs: Dict[Tuple[str, str], random.Random] = {}
-        self._queues: Dict[str, List[Tuple[float, int, object, float]]] = {
+        self.stats: dict[str, ChannelStats] = {channel: ChannelStats() for channel in ALL_CHANNELS}
+        self._rngs: dict[tuple[str, str], random.Random] = {}
+        self._queues: dict[str, list[tuple[float, int, object, float]]] = {
             channel: [] for channel in ALL_CHANNELS
         }
-        self._last_seq: Dict[str, int] = {channel: -1 for channel in ALL_CHANNELS}
+        self._last_seq: dict[str, int] = {channel: -1 for channel in ALL_CHANNELS}
         self._seq = 0
 
     # ── 결정론적 난수 스트림 ───────────────────────────────────
@@ -438,10 +439,10 @@ class FaultInjector:
         heapq.heappush(self._queues[channel], (due, self._seq, payload, sent))
 
     # ── 수신 ───────────────────────────────────────────────────
-    def receive(self, channel: str, now: float) -> List[object]:
+    def receive(self, channel: str, now: float) -> list[object]:
         """`now` 까지 도착했어야 하는 패킷을 도착 순서대로 돌려준다."""
         queue = self._queues[channel]
-        out: List[object] = []
+        out: list[object] = []
         st = self.stats[channel]
         while queue and queue[0][0] <= now + _EPS:
             due, seq, payload, sent = heapq.heappop(queue)
@@ -461,7 +462,7 @@ class FaultInjector:
         return len(self._queues[channel])
 
     # ── 보고 ───────────────────────────────────────────────────
-    def report(self) -> Dict[str, object]:
+    def report(self) -> dict[str, object]:
         channels = {
             channel: self.stats[channel].as_dict(pending=self.pending(channel))
             for channel in ALL_CHANNELS
@@ -505,7 +506,7 @@ class FaultInjectingTransport:
         self.inner = inner
         self.injector = injector
         self.clock = clock
-        self._ready: Dict[str, Deque[object]] = {"cmd_vel": Deque(), "estop": Deque()}
+        self._ready: dict[str, deque[object]] = {"cmd_vel": deque(), "estop": deque()}
 
     def now(self) -> float:
         return float(self.clock())
@@ -517,12 +518,12 @@ class FaultInjectingTransport:
     def send_estop(self, active: bool) -> None:
         self.injector.transmit("estop", bool(active), self.now())
 
-    def poll_cmd_vel(self) -> Optional[Twist]:
+    def poll_cmd_vel(self) -> Twist | None:
         self.pump()
         ready = self._ready["cmd_vel"]
         return ready.popleft() if ready else None  # type: ignore[return-value]
 
-    def poll_estop(self) -> Optional[bool]:
+    def poll_estop(self) -> bool | None:
         self.pump()
         ready = self._ready["estop"]
         return ready.popleft() if ready else None  # type: ignore[return-value]
@@ -549,7 +550,7 @@ class FaultInjectingTransport:
         self.pump(now)
 
     # ── 큐 배출 ────────────────────────────────────────────────
-    def pump(self, now: Optional[float] = None) -> None:
+    def pump(self, now: float | None = None) -> None:
         """도착 예정 시각이 지난 패킷을 목적지로 내보낸다(제어 주기마다 호출)."""
         t = self.now() if now is None else now
         for channel, sink in (
@@ -591,7 +592,7 @@ if ROS2_AVAILABLE:  # rclpy 가 있는 환경에서만 실제 노드로 정의�
             self,
             config: FaultConfig = FaultConfig(),
             *,
-            profile: Optional[FaultProfile] = None,
+            profile: FaultProfile | None = None,
             node_name: str = "fault_proxy",
             cmd_vel_in: str = "/cmd_vel_in",
             cmd_vel_out: str = "/cmd_vel",
@@ -652,7 +653,7 @@ if ROS2_AVAILABLE:  # rclpy 가 있는 환경에서만 실제 노드로 정의�
                     f"reordered={totals['reordered']}"
                 )
 
-        def report(self) -> Dict[str, object]:
+        def report(self) -> dict[str, object]:
             return self.injector.report()
 
 else:  # 헤드리스 컨테이너·CI: 존재만 하고 쓰면 명확한 힌트와 함께 실패한다
@@ -665,7 +666,7 @@ else:  # 헤드리스 컨테이너·CI: 존재만 하고 쓰면 명확한 힌트
 def run_proxy_node(
     config: FaultConfig = FaultConfig(),
     *,
-    profile: Optional[FaultProfile] = None,
+    profile: FaultProfile | None = None,
     node_name: str = "fault_proxy",
     **topic_kwargs: object,
 ) -> None:
@@ -682,12 +683,12 @@ def run_proxy_node(
         rclpy.shutdown()
 
 
-def _describe_faults(config: FaultConfig, profile: Optional[FaultProfile] = None) -> str:
+def _describe_faults(config: FaultConfig, profile: FaultProfile | None = None) -> str:
     """로그 한 줄용 장애 요약 — 프로파일이 있으면 그쪽 설명을 그대로 쓴다."""
     from_profile = describe_profile(profile)
     if from_profile:
         return from_profile
-    parts: List[str] = []
+    parts: list[str] = []
     for channel in FAULTABLE_CHANNELS:
         link = config.link(channel)
         if link.is_clean:
@@ -705,7 +706,7 @@ def _describe_faults(config: FaultConfig, profile: Optional[FaultProfile] = None
 
 
 # ────────────────────────────── 헤드리스 케이스 실행 ──────────────────────────────
-def _load_sim_classes() -> Tuple[type, type]:
+def _load_sim_classes() -> tuple[type, type]:
     """MuJoCo 의존 클래스는 데모 진입 시점에만 가져온다(주입기 코어는 stdlib 만 쓴다)."""
     try:
         from sim.mujoco_sim import HeadlessDiffDriveSim, LidarConfig
@@ -719,9 +720,9 @@ def _load_sim_classes() -> Tuple[type, type]:
 
 def _hold_commands(
     t0: float, t1: float, cmd: Twist, period: float
-) -> List[Tuple[float, str, object]]:
+) -> list[tuple[float, str, object]]:
     """t0 ~ t1 동안 period 마다 같은 명령을 다시 보내는 하트비트 스크립트."""
-    out: List[Tuple[float, str, object]] = []
+    out: list[tuple[float, str, object]] = []
     t = t0
     while t < t1 - _EPS:
         out.append((round(t, 4), "cmd_vel", cmd))
@@ -731,7 +732,7 @@ def _hold_commands(
 
 def build_demo_script(
     kind: str, *, duration: float, linear: float, cmd_period: float
-) -> List[Tuple[float, str, object]]:
+) -> list[tuple[float, str, object]]:
     """데모 스크립트 2종.
 
     hold : 끝까지 명령을 계속 보낸다 — 잡음·지연이 "따라가는 동안" 어떻게 보이는지 본다
@@ -744,7 +745,7 @@ def build_demo_script(
     raise ValueError(f"알 수 없는 스크립트: {kind!r} (가능: hold, cut)")
 
 
-def _first_command_t(results: Sequence[BridgeTickResult]) -> Optional[float]:
+def _first_command_t(results: Sequence[BridgeTickResult]) -> float | None:
     """로봇이 처음으로 0 이 아닌 명령을 받아 적용한 틱의 시각."""
     for r in results:
         if not r.command.is_zero:
@@ -752,7 +753,7 @@ def _first_command_t(results: Sequence[BridgeTickResult]) -> Optional[float]:
     return None
 
 
-def _stop_reaction_s(results: Sequence[BridgeTickResult], t_cut: float) -> Optional[float]:
+def _stop_reaction_s(results: Sequence[BridgeTickResult], t_cut: float) -> float | None:
     """제어기가 명령을 끊은 시각 → 브리지가 명령을 0 으로 만든 시각 [s].
 
     "정지 반응 = 링크 지연 + Watchdog 타임아웃"이라는 사실을 한 숫자로 보여준다.
@@ -767,7 +768,7 @@ def _stop_reaction_s(results: Sequence[BridgeTickResult], t_cut: float) -> Optio
     return None
 
 
-def _travel_after(results: Sequence[BridgeTickResult], t_cut: float) -> Optional[float]:
+def _travel_after(results: Sequence[BridgeTickResult], t_cut: float) -> float | None:
     """제어기가 명령을 끊은 자세에서 실제로 멈출 때까지 더 나아간 거리 [m].
 
     총 주행 거리로는 지연의 위험을 볼 수 없다 — 늦게 출발한 만큼 덜 가고 늦게 멈춘 만큼
@@ -787,8 +788,8 @@ def _rms(values: Sequence[float]) -> float:
 
 
 def _odom_noise_metrics(
-    clean: Sequence[Optional[OdometryFrame]], faulty: Sequence[OdometryFrame]
-) -> Dict[str, object]:
+    clean: Sequence[OdometryFrame | None], faulty: Sequence[OdometryFrame]
+) -> dict[str, object]:
     """같은 stamp 의 정상/잡음 프레임을 짝지어 위치 오차 분포를 잰다."""
     by_stamp = {round(f.stamp, 6): f for f in faulty}
     deltas = [
@@ -806,12 +807,12 @@ def _odom_noise_metrics(
 
 
 def _scan_noise_metrics(
-    clean: Sequence[Optional[LaserScanFrame]], faulty: Sequence[LaserScanFrame]
-) -> Dict[str, object]:
+    clean: Sequence[LaserScanFrame | None], faulty: Sequence[LaserScanFrame]
+) -> dict[str, object]:
     """빔 단위 거리 오차 — 잡음 주입이 실제로 σ 만큼 흔들었는지 확인한다."""
     by_stamp = {round(f.stamp, 6): f for f in faulty}
-    diffs: List[float] = []
-    unclamped: List[float] = []
+    diffs: list[float] = []
+    unclamped: list[float] = []
     matched = 0
     for c in clean:
         if c is None:
@@ -840,7 +841,7 @@ def run_case(
     label: str,
     fault: FaultConfig = FaultConfig(),
     *,
-    profile: Optional[FaultProfile] = None,
+    profile: FaultProfile | None = None,
     duration: float = 4.0,
     linear: float = 0.3,
     cmd_period: float = 0.1,
@@ -848,7 +849,7 @@ def run_case(
     script: str = "cut",
     beams: int = 181,
     control_period: float = 0.02,
-) -> Dict[str, object]:
+) -> dict[str, object]:
     """장애 설정 1개로 시뮬 폐루프를 돌리고 지표를 모은다(CLI·테스트 공용).
 
     `profile` 을 주면`FaultConfig` 의 고정 파라미터 대신 그 프로파일이 주입을 결정한다(Day 5).
@@ -867,7 +868,7 @@ def run_case(
     commands = [r.command.linear_x for r in results if not r.command.is_zero]
     safety = summary.get("safety") or {}
     t_cut = duration * 0.4 if script == "cut" else None
-    metrics: Dict[str, object] = {
+    metrics: dict[str, object] = {
         "first_command_t": _first_command_t(results),
         "distance_m": summary["distance_m"],
         "final_x_m": round(results[-1].sample.x, 6),
@@ -895,7 +896,7 @@ def run_case(
     }
 
 
-def _compact(case: Dict[str, object]) -> Dict[str, object]:
+def _compact(case: dict[str, object]) -> dict[str, object]:
     """프레임 원자료를 뺀 JSON 안전 사본."""
     return {key: value for key, value in case.items() if key not in ("results", "inner")}
 
@@ -913,7 +914,7 @@ DEMOS = (
     "drift",      # Day 5: 센서 드리프트
 )
 
-PROFILE_DEMOS: Tuple[str, ...] = ("handover", "burst", "drift")
+PROFILE_DEMOS: tuple[str, ...] = ("handover", "burst", "drift")
 """고정 파라미터(`FaultConfig`)가 아니라 시간 의존 프로파일(`profiles.py`)로 주입하는 데모."""
 
 SWEEP_DROP_RATES = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
@@ -938,7 +939,7 @@ def _config_from_args(args: object) -> FaultConfig:
     )
 
 
-def _profile_from_args(args: object, config: Optional[FaultConfig] = None) -> Optional[FaultProfile]:
+def _profile_from_args(args: object, config: FaultConfig | None = None) -> FaultProfile | None:
     """데모 이름 → 시간 의존 프로파일 (해당 없으면 None).
 
     헤드리스 데모와 ROS2 노드가 **같은 함수**로 프로파일을 만들게 해서, CLI 로 수치를 맞춘
@@ -981,7 +982,7 @@ def _profile_from_args(args: object, config: Optional[FaultConfig] = None) -> Op
     return None
 
 
-def _run_demo(args: object) -> Dict[str, object]:
+def _run_demo(args: object) -> dict[str, object]:
     """데모 이름별 실행 + 비교 payload.
 
     모든 데모가 **기준선(장애 0)** 을 함께 돌린다. "장애를 넣었더니 나빠졌다"만으로는
@@ -1035,7 +1036,7 @@ def _run_demo(args: object) -> Dict[str, object]:
     profile = _profile_from_args(args, fault)
     baseline = run_case("baseline", clean, script=script, **common)
     faulty = run_case(args.demo, fault, profile=profile, script=script, **common)  # type: ignore[arg-type]
-    payload: Dict[str, object] = {
+    payload: dict[str, object] = {
         "demo": args.demo,  # type: ignore[dict-item]
         "cases": {"baseline": _compact(baseline), "faulty": _compact(faulty)},
     }
@@ -1044,15 +1045,15 @@ def _run_demo(args: object) -> Dict[str, object]:
     return payload
 
 
-def _fmt_s(value: Optional[float]) -> str:
+def _fmt_s(value: float | None) -> str:
     return "-" if value is None else f"{value:.2f}s"
 
 
-def _fmt_mm(value: Optional[float]) -> str:
+def _fmt_mm(value: float | None) -> str:
     return "-" if value is None else f"{value * 1000:.1f} mm"
 
 
-def _case_line(name: str, case: Dict[str, object]) -> str:
+def _case_line(name: str, case: dict[str, object]) -> str:
     m = case["metrics"]
     proxy = case["proxy"]["channels"]  # type: ignore[index]
     cmd = proxy["cmd_vel"]  # type: ignore[index]
@@ -1069,7 +1070,7 @@ def _case_line(name: str, case: Dict[str, object]) -> str:
     )
 
 
-def _noise_line(case: Dict[str, object]) -> str:
+def _noise_line(case: dict[str, object]) -> str:
     m = case["metrics"]
     odom = m["odom_noise"]  # type: ignore[index]
     scan = m["scan_noise"]  # type: ignore[index]
@@ -1080,7 +1081,7 @@ def _noise_line(case: Dict[str, object]) -> str:
     )
 
 
-def _print_demo(payload: Dict[str, object], args: object) -> None:
+def _print_demo(payload: dict[str, object], args: object) -> None:
     demo = payload["demo"]
     if demo == "sweep":
         rows = payload["sweep"]  # type: ignore[assignment]
@@ -1152,7 +1153,7 @@ def _print_demo(payload: Dict[str, object], args: object) -> None:
 
 
 # ────────────────────────────── CLI ──────────────────────────────
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     import argparse
 
     parser = argparse.ArgumentParser(description="ROS2 토픽 지연·지터·유실·잡음 주입 프록시")

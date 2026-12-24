@@ -125,7 +125,8 @@ def commissioning_posterior() -> dict[str, Any]:
     u = N.design_bench()
     x = N.simulate_nl(u, N.THETA_NL_TRUE)["x"]
     y = N.observe(x, N.DELAY_TRUE, random.Random(1000))
-    fn = lambda uu, th: N.simulate_nl(uu, th)["x"]  # noqa: E731
+    def fn(uu, th):
+        return N.simulate_nl(uu, th)["x"]
     fit = N.fit_with_delay(fn, N.THETA_NL_NOMINAL, u, y, (N.NL_BOUNDS_LO, N.NL_BOUNDS_HI))
     th = fit["theta"]
     r = N._residual(fn, th, u, y, fit["delay"])
@@ -567,7 +568,8 @@ def sysid_retrigger(theta_true: Sequence[float], theta_prev: Sequence[float],
     """벤치 자극 3회 평균으로 비선형 SysID 재실행 — 직전 사후분포 평균에서 따뜻하게 출발."""
     u = N.design_bench()
     ys = [N.observe(N.simulate_nl(u, theta_true)["x"], DELAY_TRUE, random.Random(s)) for s in seeds]
-    fn = lambda uu, th: N.simulate_nl(uu, th)["x"]  # noqa: E731
+    def fn(uu, th):
+        return N.simulate_nl(uu, th)["x"]
 
     def resid(th: Sequence[float]) -> np.ndarray:
         return np.concatenate([N._residual(fn, th, u, y, DELAY_TRUE) for y in ys])

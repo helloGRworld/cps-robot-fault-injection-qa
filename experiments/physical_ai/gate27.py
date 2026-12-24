@@ -211,7 +211,8 @@ def retry_gate(res: dict[str, Any]) -> dict[str, Any]:
 # E. 폐루프
 # ═══════════════════════════════════════════════════════════════════════════
 def loop_gate(res: dict[str, Any]) -> dict[str, Any]:
-    L = lambda scen, pol: _loop(res, scen, pol)  # noqa: E731
+    def L(scen, pol):
+        return _loop(res, scen, pol)
     checks = [
         ("정상 — CAUSE 알람 0.1199 % · 승격 3.0회 · 수집 부하 19.5 % vs FIXED 0.1203 % · 12.88회 · 86.7 % (같은 오탐을 1/10 의 수집 예산으로)",
          L("null", "CAUSE")["alarm_pct"] <= 0.13 and L("null", "FIXED_PROACTIVE")["alarm_pct"] <= 0.13

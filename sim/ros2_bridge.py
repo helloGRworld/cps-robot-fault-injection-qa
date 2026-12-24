@@ -40,7 +40,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Deque, Dict, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Sequence
 
 if TYPE_CHECKING:  # 타입 힌트 전용: 코어는 MuJoCo 없이도 임포트되어야 한다
     from .mujoco_sim import HeadlessDiffDriveSim, SimSample
@@ -63,7 +63,7 @@ class SafetyEvent:
     state: SafetyState
     detail: str = ""
 
-    def as_dict(self) -> Dict[str, object]:
+    def as_dict(self) -> dict[str, object]:
         return {"t": round(self.t, 4), "kind": self.kind, "state": self.state.value, "detail": self.detail}
 
 
@@ -106,7 +106,7 @@ class BridgeStats:
     scan_published: int = 0
     estop_state_published: int = 0
 
-    def as_dict(self) -> Dict[str, int]:
+    def as_dict(self) -> dict[str, int]:
         return dict(self.__dict__)
 
 
@@ -126,14 +126,14 @@ class Twist:
         """NaN/Inf 여부. 통신 잡음으로 들어온 비정상 명령을 걸러내는 데 쓴다."""
         return math.isfinite(self.linear_x) and math.isfinite(self.angular_z)
 
-    def saturated(self, max_linear: float, max_angular: float) -> Tuple["Twist", bool]:
+    def saturated(self, max_linear: float, max_angular: float) -> tuple["Twist", bool]:
         """상한으로 포화한 명령과 '값이 바뀌었는지' 여부를 돌려준다."""
         v = max(-max_linear, min(max_linear, self.linear_x))
         w = max(-max_angular, min(max_angular, self.angular_z))
         out = Twist(v, w)
         return out, (out != self)
 
-    def as_tuple(self) -> Tuple[float, float]:
+    def as_tuple(self) -> tuple[float, float]:
         return self.linear_x, self.angular_z
 
     @classmethod
@@ -142,7 +142,7 @@ class Twist:
         return cls(float(msg.linear.x), float(msg.angular.z))  # type: ignore[attr-defined]
 
 
-def _diag_covariance(var_x: float, var_y: float, var_yaw: float) -> Tuple[float, ...]:
+def _diag_covariance(var_x: float, var_y: float, var_yaw: float) -> tuple[float, ...]:
     """6×6 대각 공분산(ROS 순서 x, y, z, roll, pitch, yaw) 36개 값."""
     diag = (var_x, var_y, 1e-9, 1e-9, 1e-9, var_yaw)
     return tuple(diag[i // 6] if i % 7 == 0 else 0.0 for i in range(36))
@@ -167,23 +167,23 @@ class OdometryFrame:
     yaw: float
     vx: float
     wz: float
-    truth_x: Optional[float] = None
-    truth_y: Optional[float] = None
-    truth_yaw: Optional[float] = None
+    truth_x: float | None = None
+    truth_y: float | None = None
+    truth_yaw: float | None = None
     frame_id: str = "odom"
     child_frame_id: str = "base_link"
-    pose_covariance: Tuple[float, ...] = field(default=POSE_COVARIANCE)
-    twist_covariance: Tuple[float, ...] = field(default=TWIST_COVARIANCE)
+    pose_covariance: tuple[float, ...] = field(default=POSE_COVARIANCE)
+    twist_covariance: tuple[float, ...] = field(default=TWIST_COVARIANCE)
 
     @property
-    def position_error_m(self) -> Optional[float]:
+    def position_error_m(self) -> float | None:
         """오도메트리 위치 오차(정답 대비) [m]. 정답이 없으면 None."""
         if self.truth_x is None or self.truth_y is None:
             return None
         return math.hypot(self.x - self.truth_x, self.y - self.truth_y)
 
     @property
-    def yaw_error_rad(self) -> Optional[float]:
+    def yaw_error_rad(self) -> float | None:
         if self.truth_yaw is None:
             return None
         return _wrap_to_pi(self.yaw - self.truth_yaw)
@@ -201,7 +201,7 @@ class LaserScanFrame:
     angle_min: float
     angle_max: float
     angle_increment: float
-    ranges: Tuple[float, ...]
+    ranges: tuple[float, ...]
     range_min: float = 0.05
     range_max: float = 5.0
     time_increment: float = 0.0
@@ -263,9 +263,9 @@ class ROS2BridgeCore:
         self.stats = BridgeStats()
         self._state = SafetyState.NOMINAL
         self._last_cmd = Twist()
-        self._last_cmd_t: Optional[float] = None   # None = 아직 명령을 받은 적 없음(Watchdog 미가동)
+        self._last_cmd_t: float | None = None   # None = 아직 명령을 받은 적 없음(Watchdog 미가동)
         self._estop_reason = ""
-        self._events: Deque[SafetyEvent] = deque(maxlen=config.event_log_limit)
+        self._events: deque[SafetyEvent] = deque(maxlen=config.event_log_limit)
 
     # ── 조회 ───────────────────────────────────────────────────
     @property
@@ -273,7 +273,7 @@ class ROS2BridgeCore:
         return self._state
 
     @property
-    def events(self) -> List[SafetyEvent]:
+    def events(self) -> list[SafetyEvent]:
         return list(self._events)
 
     @property
@@ -281,14 +281,14 @@ class ROS2BridgeCore:
         return self._last_cmd
 
     @property
-    def last_cmd_time(self) -> Optional[float]:
+    def last_cmd_time(self) -> float | None:
         return self._last_cmd_t
 
     @property
     def estop_reason(self) -> str:
         return self._estop_reason
 
-    def last_cmd_age(self, now: float) -> Optional[float]:
+    def last_cmd_age(self, now: float) -> float | None:
         """마지막 명령 이후 경과 [s]. 명령을 받은 적이 없으면 None."""
         if self._last_cmd_t is None:
             return None
@@ -397,7 +397,7 @@ class ROS2BridgeCore:
         self._state = new_state
         self._log(now, kind, detail)
 
-    def status(self, now: float) -> Dict[str, object]:
+    def status(self, now: float) -> dict[str, object]:
         """현재 안전 상태 스냅샷(로그·리포트용)."""
         age = self.last_cmd_age(now)
         return {
@@ -432,14 +432,14 @@ class InMemoryTransport:
     네트워크 지연·유실을 흉내 내고 싶으면 poll 단계만 손대면 된다(Day 4).
     """
 
-    def __init__(self, max_record: Optional[int] = None) -> None:
-        self._cmd_vel_in: Deque[Twist] = deque()
-        self._estop_in: Deque[bool] = deque()
+    def __init__(self, max_record: int | None = None) -> None:
+        self._cmd_vel_in: deque[Twist] = deque()
+        self._estop_in: deque[bool] = deque()
         self.max_record = max_record
-        self.odom: List[OdometryFrame] = []
-        self.scan: List[LaserScanFrame] = []
-        self.estop_state: List[EstopFrame] = []
-        self.ground_truth: List[OdometryFrame] = []
+        self.odom: list[OdometryFrame] = []
+        self.scan: list[LaserScanFrame] = []
+        self.estop_state: list[EstopFrame] = []
+        self.ground_truth: list[OdometryFrame] = []
 
     # 입력(데모 스크립트·테스트가 주입)
     def send_cmd_vel(self, cmd: Twist) -> None:
@@ -448,14 +448,14 @@ class InMemoryTransport:
     def send_estop(self, active: bool) -> None:
         self._estop_in.append(bool(active))
 
-    def poll_cmd_vel(self) -> Optional[Twist]:
+    def poll_cmd_vel(self) -> Twist | None:
         return self._cmd_vel_in.popleft() if self._cmd_vel_in else None
 
-    def poll_estop(self) -> Optional[bool]:
+    def poll_estop(self) -> bool | None:
         return self._estop_in.popleft() if self._estop_in else None
 
     # 출력(브리지가 발행)
-    def _record(self, bucket: List, frame: object) -> None:
+    def _record(self, bucket: list, frame: object) -> None:
         if self.max_record is not None and len(bucket) >= self.max_record:
             return
         bucket.append(frame)  # type: ignore[arg-type]
@@ -482,8 +482,8 @@ class BridgeTickResult:
     state: SafetyState
     command: Twist          # 안전 필터를 통과해 실제로 인가된 명령
     sample: "SimSample"     # 물리 1틱 계측값(정답 자세 + 엔코더 오도메트리)
-    odom: Optional[OdometryFrame] = None
-    scan: Optional[LaserScanFrame] = None
+    odom: OdometryFrame | None = None
+    scan: LaserScanFrame | None = None
 
 
 class SimBridgeRunner:
@@ -501,7 +501,7 @@ class SimBridgeRunner:
         sim: "HeadlessDiffDriveSim",
         transport: object,
         config: BridgeConfig = BridgeConfig(),
-        core: Optional[ROS2BridgeCore] = None,
+        core: ROS2BridgeCore | None = None,
     ) -> None:
         self.sim = sim
         self.transport = transport
@@ -513,7 +513,7 @@ class SimBridgeRunner:
             "estop_state": 1.0 / config.estop_state_rate_hz,
         }
         self._next = {key: 0.0 for key in self._periods}
-        self._last_estop_published: Optional[bool] = None
+        self._last_estop_published: bool | None = None
 
     # ── 명령 주입(스크립트·테스트 편의) ─────────────────────────
     def send_cmd_vel(self, cmd: Twist) -> None:
@@ -557,8 +557,8 @@ class SimBridgeRunner:
         )
 
     def run(
-        self, duration: float, script: Optional[Sequence[Tuple[float, str, object]]] = None
-    ) -> List[BridgeTickResult]:
+        self, duration: float, script: Sequence[tuple[float, str, object]] | None = None
+    ) -> list[BridgeTickResult]:
         """`duration` 초만큼 굴린다.
 
         `script` 는 `(t, kind, value)` 목록이다 — kind 는 "cmd_vel"(Twist) 또는
@@ -567,7 +567,7 @@ class SimBridgeRunner:
         """
         events = sorted(script or [], key=lambda item: item[0])
         cursor = 0
-        results: List[BridgeTickResult] = []
+        results: list[BridgeTickResult] = []
         ticks = max(1, int(round(duration / self.sim.control_period)))
         for _ in range(ticks):
             now = self.sim.time
@@ -613,7 +613,7 @@ class SimBridgeRunner:
             truth_yaw=sample.yaw,
         )
 
-    def _publish_odom(self, t: float, sample: "SimSample") -> Optional[OdometryFrame]:
+    def _publish_odom(self, t: float, sample: "SimSample") -> OdometryFrame | None:
         if not self._due("odom", t):
             return None
         frame = self._odom_frame(t, sample)
@@ -633,7 +633,7 @@ class SimBridgeRunner:
             )
         return frame
 
-    def _publish_scan(self, t: float) -> Optional[LaserScanFrame]:
+    def _publish_scan(self, t: float) -> LaserScanFrame | None:
         if not self._due("scan", t):
             return None
         lidar = self.sim.lidar
@@ -653,7 +653,7 @@ class SimBridgeRunner:
         self.core.note_published("scan")
         return frame
 
-    def _publish_estop_state(self, t: float) -> Optional[EstopFrame]:
+    def _publish_estop_state(self, t: float) -> EstopFrame | None:
         active = self.core.state is SafetyState.ESTOP
         changed = active != self._last_estop_published
         if changed:
@@ -683,7 +683,7 @@ try:  # ROS2 런타임이 있으면 실제 노드로 동작한다
     from std_msgs.msg import Bool as BoolMsg
 
     ROS2_AVAILABLE = True
-    ROS2_IMPORT_ERROR: Optional[str] = None
+    ROS2_IMPORT_ERROR: str | None = None
     # E-Stop 상태는 늦게 접속한 노드도 마지막 값을 받아야 하므로 transient_local
     ESTOP_QOS = QoSProfile(
         depth=1, history=HistoryPolicy.KEEP_LAST, durability=DurabilityPolicy.TRANSIENT_LOCAL
@@ -746,10 +746,10 @@ try:  # ROS2 런타임이 있으면 실제 노드로 동작한다
         def __init__(self, node: "ROS2BridgeNode") -> None:
             self._node = node
 
-        def poll_cmd_vel(self) -> Optional[Twist]:
+        def poll_cmd_vel(self) -> Twist | None:
             return None
 
-        def poll_estop(self) -> Optional[bool]:
+        def poll_estop(self) -> bool | None:
             return None
 
         def send_cmd_vel(self, cmd: Twist) -> None:
@@ -911,9 +911,9 @@ def run_node(sim: "HeadlessDiffDriveSim", config: BridgeConfig = BridgeConfig(),
 DEMOS = ("drive", "watchdog", "estop", "scan")
 
 
-def _hold_cmd(t0: float, t1: float, cmd: Twist, period: float) -> List[Tuple[float, str, object]]:
+def _hold_cmd(t0: float, t1: float, cmd: Twist, period: float) -> list[tuple[float, str, object]]:
     """t0 ~ t1 구간 동안 period 마다 같은 명령을 다시 보내는 스크립트(하트비트)."""
-    script: List[Tuple[float, str, object]] = []
+    script: list[tuple[float, str, object]] = []
     t = t0
     while t < t1 - 1e-9:
         script.append((round(t, 4), "cmd_vel", cmd))
@@ -923,7 +923,7 @@ def _hold_cmd(t0: float, t1: float, cmd: Twist, period: float) -> List[Tuple[flo
 
 def build_script(
     demo: str, *, duration: float, linear: float, angular: float, cmd_period: float
-) -> List[Tuple[float, str, object]]:
+) -> list[tuple[float, str, object]]:
     """데모 이름 → (시각, 동작, 값) 스크립트.
 
     watchdog : 전진 명령을 끊고 Watchdog 자동 정지 → 새 명령으로 복귀
@@ -965,7 +965,7 @@ def safety_response(
     trigger_t: float,
     position_tol: float = 0.002,
     hold_ticks: int = 12,
-) -> Dict[str, object]:
+) -> dict[str, object]:
     """안전정지 트리거 시각 이후의 반응을 계산한다.
 
     속도 순간값으로 정지를 판정하지는 않는다. 실제 프레임은 구동을 끊은 뒤에도
@@ -1012,7 +1012,7 @@ def safety_response(
     }
 
 
-def summarize(runner: SimBridgeRunner, results: Sequence[BridgeTickResult], demo: str) -> Dict[str, object]:
+def summarize(runner: SimBridgeRunner, results: Sequence[BridgeTickResult], demo: str) -> dict[str, object]:
     """실행 1회를 지표 dict 로 정리한다(JSON/리포트 공용)."""
     if not results:
         return {}
@@ -1029,7 +1029,7 @@ def summarize(runner: SimBridgeRunner, results: Sequence[BridgeTickResult], demo
             sequence.append(event.state.value)
 
     sim_time = results[-1].t
-    safety: Optional[Dict[str, object]] = None
+    safety: dict[str, object] | None = None
     for kind in ("watchdog_triggered", "estop_engaged"):
         trigger = next((e for e in core.events if e.kind == kind), None)
         if trigger is not None:
@@ -1068,7 +1068,7 @@ def summarize(runner: SimBridgeRunner, results: Sequence[BridgeTickResult], demo
     }
 
 
-def print_report(summary: Dict[str, object]) -> None:
+def print_report(summary: dict[str, object]) -> None:
     sequence = " → ".join(summary["state_sequence"])  # type: ignore[arg-type]
     print(
         f"[{summary['demo']}] {summary['ticks']} ticks · {summary['sim_time_s']} s · "
@@ -1135,7 +1135,7 @@ def write_csv(results: Sequence[BridgeTickResult], path: Path | str) -> Path:
 
 
 # ────────────────────────────── CLI ──────────────────────────────
-def _load_sim_classes() -> Tuple[type, type]:
+def _load_sim_classes() -> tuple[type, type]:
     """MuJoCo 의존 클래스는 CLI 진입 시점에만 가져온다(코어는 stdlib 만 쓴다)."""
     try:
         from .mujoco_sim import HeadlessDiffDriveSim, LidarConfig
@@ -1144,7 +1144,7 @@ def _load_sim_classes() -> Tuple[type, type]:
     return HeadlessDiffDriveSim, LidarConfig
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="MuJoCo 차동구동 시뮬레이터 ↔ ROS2 브리지")
     parser.add_argument("--mode", choices=("headless", "ros2"), default="headless")
     parser.add_argument("--demo", choices=DEMOS, default="drive")

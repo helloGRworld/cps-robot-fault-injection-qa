@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "title": "정적 분석 래칫 버킷별 예산 정책 — 정적 분석 QA #6",
-  "baseline_commit": "55d0e61",
-  "baseline_gated_total": 6402,
+  "title": "정적 분석 래칫 버킷별 예산 정책 — 정적 분석 QA #7",
+  "baseline_commit": "b9b95db",
+  "baseline_gated_total": 6190,
   "policy_note": "버킷마다 다른 규칙을 둔다. critical_security 는 zero_growth(증가 0 허용), type_bug 는 capped(총량·도구·폴더·규칙별 상한), style 은 budget(허용치 cap 이하이면 PASS, 감축 목표 target 초과는 WARN 비차단). 상한 목록에 없는 폴더·규칙·도구가 1건이라도 생기면 상한 0으로 보고 FAIL 한다.",
   "buckets": {
     "critical_security": {
@@ -69,24 +69,24 @@
     },
     "style": {
       "mode": "budget",
-      "baseline": 5360,
-      "cap": 5360,
-      "target": 5200,
+      "baseline": 5148,
+      "cap": 5148,
+      "target": 5148,
       "per_tool_cap": {
         "bandit": 0,
         "cppcheck": 0,
         "mypy": 0,
-        "ruff": 5360
+        "ruff": 5148
       },
       "per_folder_cap": {
         "experiments": 3780,
         "tests": 970,
-        "fault_injector": 281,
-        "sim": 169,
-        "reports": 118,
-        "docker": 42
+        "fault_injector": 198,
+        "sim": 87,
+        "reports": 83,
+        "docker": 30
       },
-      "note": "허용치(cap 5,360) 이하이면 통과. 감축 목표(target 5,200, 약 3%)를 넘으면 WARN(비차단)으로 알린다. 규칙별 상한은 두지 않는다 — 총량 예산 안에서 규칙 간 이동(리팩토링)을 허용한다."
+      "note": "허용치(cap 5,148) 이하이면 통과. 이번 편에서 옛 감축 목표(target 5,200)를 달성해 기준선·상한·목표를 5,148로 내렸다 — 목표를 넘으면 WARN(비차단)으로 알린다. 규칙별 상한은 두지 않는다 — 총량 예산 안에서 규칙 간 이동(리팩토링)을 허용한다."
     }
   }
 }

@@ -200,7 +200,8 @@ def refusal_gate(res: dict[str, Any]) -> dict[str, Any]:
 # D. 폐루프 — 8정책 × 8시나리오 (동결 수명 F · 재동결)
 # ═══════════════════════════════════════════════════════════════════════════
 def loop_gate(res: dict[str, Any]) -> dict[str, Any]:
-    L = lambda scen, pol: _loop(res, scen, pol)  # noqa: E731
+    def L(scen, pol):
+        return _loop(res, scen, pol)
     checks = [
         ("정상 — CAUSE_K 알람 0.1283 % ≤ CAUSE 0.1290 % · 승격 3.0회 · 수집 부하 20.1 % (ADAPT 0.1337 %) · 동결 0.11 %",
          L("null", "CAUSE_K")["alarm_pct"] <= L("null", "CAUSE")["alarm_pct"] + 1e-4

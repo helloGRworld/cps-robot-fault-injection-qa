@@ -34,7 +34,7 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -147,11 +147,11 @@ class RunRecord:
     title: str
     suite: str
     documented: str
-    metrics: Dict[str, object]
-    samples: List[Dict[str, float]] = field(default_factory=list)   # t, x, y, odom, faulty, cmd
-    delays_ms: List[float] = field(default_factory=list)           # cmd_vel 도착 지연(프레임별)
+    metrics: dict[str, object]
+    samples: list[dict[str, float]] = field(default_factory=list)   # t, x, y, odom, faulty, cmd
+    delays_ms: list[float] = field(default_factory=list)           # cmd_vel 도착 지연(프레임별)
 
-    def to_json(self) -> Dict[str, object]:
+    def to_json(self) -> dict[str, object]:
         return {
             "key": self.key,
             "title": self.title,
@@ -163,7 +163,7 @@ class RunRecord:
         }
 
     @classmethod
-    def from_json(cls, payload: Dict[str, object]) -> "RunRecord":
+    def from_json(cls, payload: dict[str, object]) -> "RunRecord":
         missing = [name for name in ("key", "metrics") if name not in payload]
         if missing:
             raise ValueError(f"metrics.json 레코드에 {', '.join(missing)} 가 없습니다")
@@ -243,13 +243,13 @@ def capture_scenario(
     )
 
 
-def collect(*, seed: int = SEED, specs: Sequence[ScenarioSpec] = SCENARIOS) -> List[RunRecord]:
+def collect(*, seed: int = SEED, specs: Sequence[ScenarioSpec] = SCENARIOS) -> list[RunRecord]:
     """다섯 시나리오를 순서대로 실행한다(시나리오당 4~6 s 시뮬레이션)."""
     return [capture_scenario(spec, seed=seed) for spec in specs]
 
 
 # ────────────────────────────── 지표 접근 ──────────────────────────────
-def percentile(values: Sequence[float], q: float) -> Optional[float]:
+def percentile(values: Sequence[float], q: float) -> float | None:
     """최근접 순위 분위수(빈 리스트면 None) — 다른 스크립트의 p95 정의와 같다."""
     if not values:
         return None
@@ -258,11 +258,11 @@ def percentile(values: Sequence[float], q: float) -> Optional[float]:
     return ordered[index]
 
 
-def _cmd(record: RunRecord) -> Dict[str, object]:
+def _cmd(record: RunRecord) -> dict[str, object]:
     return record.metrics.get("cmd_vel", {})  # type: ignore[return-value]
 
 
-def _num(value: object) -> Optional[float]:
+def _num(value: object) -> float | None:
     if value is None or isinstance(value, bool):
         return None
     try:
@@ -272,7 +272,7 @@ def _num(value: object) -> Optional[float]:
     return None if math.isnan(number) else number
 
 
-def summary_row(record: RunRecord) -> Dict[str, object]:
+def summary_row(record: RunRecord) -> dict[str, object]:
     """리포트 표 한 줄 — 지표 dict 에서 필요한 값만 꺼낸다(없으면 None)."""
     cmd = _cmd(record)
     gap = cmd.get("arrival_gap_ms", {}) or {}
@@ -297,15 +297,15 @@ def summary_row(record: RunRecord) -> Dict[str, object]:
     }
 
 
-def _fmt_ms(value: Optional[float]) -> str:
+def _fmt_ms(value: float | None) -> str:
     return "–" if value is None else f"{value:.0f} ms"
 
 
-def _fmt_mm(value: Optional[float]) -> str:
+def _fmt_mm(value: float | None) -> str:
     return "–" if value is None else f"{value:.1f} mm"
 
 
-def _fmt_m(value: Optional[float], digits: int = 4) -> str:
+def _fmt_m(value: float | None, digits: int = 4) -> str:
     return "–" if value is None else f"{value:.{digits}f} m"
 
 
@@ -519,7 +519,7 @@ def plot_delay_histogram(records: Sequence[RunRecord], path: Path, *, watchdog_m
 class ReportData:
     """보고서 렌더에 필요한 전부 — 수집 결과와 실행 환경."""
 
-    records: List[RunRecord]
+    records: list[RunRecord]
     generated_at: str
     seed: int
     watchdog_ms: float
@@ -528,10 +528,10 @@ class ReportData:
     revision: str = ""
 
     @property
-    def rows(self) -> List[Dict[str, object]]:
+    def rows(self) -> list[dict[str, object]]:
         return [summary_row(record) for record in self.records]
 
-    def by_key(self, key: str) -> Optional[RunRecord]:
+    def by_key(self, key: str) -> RunRecord | None:
         return next((r for r in self.records if r.key == key), None)
 
 
@@ -574,7 +574,7 @@ def _detail_table(record: RunRecord) -> str:
 
 
 def _trajectory_numbers(data: ReportData) -> str:
-    bullets: List[str] = []
+    bullets: list[str] = []
     for key in _TRAJECTORY_KEYS:
         record = data.by_key(key)
         if record is None or not record.samples:
@@ -593,7 +593,7 @@ def _trajectory_numbers(data: ReportData) -> str:
 def _delay_numbers(data: ReportData) -> str:
     jitter = data.by_key("jitter")
     handover = data.by_key("handover")
-    lines: List[str] = []
+    lines: list[str] = []
     if jitter is not None and jitter.delays_ms:
         rows = summary_row(jitter)
         lines.append(
@@ -637,7 +637,7 @@ def _lost_distance(data: ReportData) -> str:
     return f"{(float(base_m) - float(hand_m)) * 1000:.0f} mm"
 
 
-def render_markdown(data: ReportData, images: Optional[Dict[str, str]] = None) -> str:
+def render_markdown(data: ReportData, images: dict[str, str] | None = None) -> str:
     """보고서 본문(Markdown). `images` 는 캡션 → 상대 경로."""
     images = images or {
         "trajectory": "trajectory_comparison.png",
@@ -760,11 +760,11 @@ def _md_inline(text: str) -> str:
     return escaped
 
 
-def _md_to_html(markdown: str, image_uris: Dict[str, str]) -> str:
+def _md_to_html(markdown: str, image_uris: dict[str, str]) -> str:
     """보고서 Markdown(우리 포맷)을 HTML 로 — 표·목록·인용·코드블록·이미지."""
     import re
 
-    out: List[str] = []
+    out: list[str] = []
     lines = markdown.splitlines()
     index = 0
     in_list = False
@@ -780,7 +780,7 @@ def _md_to_html(markdown: str, image_uris: Dict[str, str]) -> str:
         stripped = line.strip()
 
         if stripped.startswith("```"):
-            block: List[str] = []
+            block: list[str] = []
             index += 1
             while index < len(lines) and not lines[index].strip().startswith("```"):
                 block.append(lines[index])
@@ -808,7 +808,7 @@ def _md_to_html(markdown: str, image_uris: Dict[str, str]) -> str:
 
         if stripped.startswith("|"):
             _close_list()
-            rows: List[str] = []
+            rows: list[str] = []
             while index < len(lines) and lines[index].strip().startswith("|"):
                 rows.append(lines[index].strip())
                 index += 1
@@ -817,7 +817,7 @@ def _md_to_html(markdown: str, image_uris: Dict[str, str]) -> str:
 
         if stripped.startswith("> "):
             _close_list()
-            quote: List[str] = []
+            quote: list[str] = []
             while index < len(lines) and lines[index].strip().startswith("> "):
                 quote.append(lines[index].strip()[2:])
                 index += 1
@@ -864,7 +864,7 @@ def _html_table(rows: Sequence[str]) -> str:
     return f"<table><thead><tr>{head}</tr></thead><tbody>{body_html}</tbody></table>"
 
 
-def render_html(markdown: str, image_uris: Dict[str, str], *, title: str) -> str:
+def render_html(markdown: str, image_uris: dict[str, str], *, title: str) -> str:
     """자립형 HTML — PNG 를 data URI 로 품어 한 파일로 공유할 수 있게 한다."""
     body = _md_to_html(markdown, image_uris)
     return (
@@ -896,9 +896,9 @@ def build_report(
     *,
     seed: int = SEED,
     watchdog_ms: float = WATCHDOG_S * 1000.0,
-    generated_at: Optional[str] = None,
+    generated_at: str | None = None,
     write_metrics: bool = True,
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """수집 결과 → PNG 2종 · report.md · report.html · metrics.json."""
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -960,7 +960,7 @@ def _data_uri(path: Path) -> str:
     return f"data:image/png;base64,{payload}"
 
 
-def load_metrics(path: Path) -> tuple[List[RunRecord], Dict[str, object]]:
+def load_metrics(path: Path) -> tuple[list[RunRecord], dict[str, object]]:
     """`metrics.json` 을 읽어 (레코드, 메타) 로 — 시뮬 없이 렌더하기 위한 경로."""
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     if isinstance(payload, list):  # 초기 포맷(레코드 배열)도 받는다
@@ -971,7 +971,7 @@ def load_metrics(path: Path) -> tuple[List[RunRecord], Dict[str, object]]:
     return records, dict(payload.get("meta", {}))
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="시나리오 5종 실행 → 궤적·지연 분포·지표 리포트")
     ap.add_argument("--out", default=str(DEFAULT_OUT), help="산출물 디렉터리(기본 reports/day8)")
     ap.add_argument("--seed", type=int, default=SEED)

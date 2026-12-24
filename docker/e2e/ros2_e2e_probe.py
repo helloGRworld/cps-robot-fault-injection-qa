@@ -37,7 +37,6 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Dict, List, Optional
 
 EXIT_OK = 0
 EXIT_FAIL = 1
@@ -106,7 +105,7 @@ def _wait_until(predicate, timeout: float, period: float = 0.05) -> bool:
     return predicate()
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ROS2 실환경 E2E 스모크 프로브")
     parser.add_argument("--duration", type=float, default=4.0, help="[s] 주행 구간")
     parser.add_argument("--heartbeat", type=float, default=0.1, help="[s] /cmd_vel_in 재전송 주기")
@@ -120,7 +119,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     env = _env_dump()
-    timeline: List[Dict[str, object]] = []
+    timeline: list[dict[str, object]] = []
     started = time.time()
 
     def mark(event: str, **fields: object) -> None:
@@ -150,9 +149,9 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     rclpy.init()
     nodes = []
-    monitor: Optional[object] = None
+    monitor: object | None = None
     executor = MultiThreadedExecutor()
-    spin_thread: Optional[threading.Thread] = None
+    spin_thread: threading.Thread | None = None
 
     try:
         sim = HeadlessDiffDriveSim(control_period=0.02, lidar=LidarConfig(beams=181))
@@ -172,9 +171,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                 super().__init__("e2e_monitor")
                 self.pub_cmd = self.create_publisher(Twist, "/cmd_vel_in", 10)
                 self.pub_estop = self.create_publisher(Bool, "/estop", 10)
-                self.odom: List[object] = []
-                self.scan: List[object] = []
-                self.estop_state: List[object] = []
+                self.odom: list[object] = []
+                self.scan: list[object] = []
+                self.estop_state: list[object] = []
                 self.create_subscription(Odometry, "/odom_faulty", self.odom.append, 10)
                 self.create_subscription(LaserScan, "/scan_faulty", self.scan.append, 10)
                 self.create_subscription(Bool, "/estop_state", self.estop_state.append, 10)
@@ -215,7 +214,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     spin_thread = threading.Thread(target=executor.spin, daemon=True)
     spin_thread.start()
 
-    result: Dict[str, object] = {"ok": False, "checks": {}, "notes": []}
+    result: dict[str, object] = {"ok": False, "checks": {}, "notes": []}
     try:
         # ① DDS 발견 대기 — 구독이 붙기 전에 보낸 명령은 사라진다
         discovered = _wait_until(

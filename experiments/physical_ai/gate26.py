@@ -176,7 +176,8 @@ def lifetime_gate(res: dict[str, Any]) -> dict[str, Any]:
 # D. 폐기 규칙 폐루프
 # ═══════════════════════════════════════════════════════════════════════════
 def eviction_gate(res: dict[str, Any]) -> dict[str, Any]:
-    e = lambda scen, pol: _ev(res, scen, pol)  # noqa: E731
+    def e(scen, pol):
+        return _ev(res, scen, pol)
     checks = [
         ("갱신하지 않는 기준선(NEVER)은 드리프트에서 무너진다 — δ=0.002 62.4 % · δ=0.004 81.7 % 알람(기준선 0.13 %) · 분산 드리프트 3.6 %",
          e("drift_002", "NEVER")["alarm_pct"] >= 55.0 and e("drift_004", "NEVER")["alarm_pct"] >= 75.0

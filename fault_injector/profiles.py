@@ -74,7 +74,7 @@ from __future__ import annotations
 import hashlib
 import math
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Iterable, Optional, Tuple
+from typing import TYPE_CHECKING, Iterable
 
 from sim.ros2_bridge import LaserScanFrame, OdometryFrame, _wrap_to_pi
 
@@ -137,7 +137,7 @@ class CycleWindow:
             jitter = self.period_jitter_s * _unit_noise(self.seed, self.tag, index)
         return self.first_s + index * self.period_s + jitter
 
-    def window(self, now: float) -> Optional[Tuple[float, float, int]]:
+    def window(self, now: float) -> tuple[float, float, int] | None:
         """`now` 가 속한 구간 `(start, end, index)`. 구간 밖이면 None. 끝은 열린 구간(end-exclusive)."""
         if now < self.first_s - self.period_jitter_s:
             return None
@@ -154,12 +154,12 @@ class CycleWindow:
     def active(self, now: float) -> bool:
         return self.window(now) is not None
 
-    def remaining(self, now: float) -> Optional[float]:
+    def remaining(self, now: float) -> float | None:
         """구간이 끝나기까지 남은 시간 [s]. 구간 밖이면 None."""
         found = self.window(now)
         return None if found is None else found[1] - now
 
-    def index_at(self, now: float) -> Optional[int]:
+    def index_at(self, now: float) -> int | None:
         """`now` 가 속한 구간의 순번(증적용)."""
         found = self.window(now)
         return None if found is None else found[2]
@@ -200,7 +200,7 @@ class HandoverSpikeProfile:
     residual_latency_s: float = 0.02
     loss_rate: float = 0.0
     period_jitter_s: float = 0.0
-    channels: Tuple[str, ...] = ("cmd_vel",)
+    channels: tuple[str, ...] = ("cmd_vel",)
     seed: int = 0
     window: CycleWindow = field(init=False, repr=False, compare=False)
 
@@ -269,7 +269,7 @@ class BurstLossProfile:
     loss_rate: float = 1.0
     extra_latency_s: float = 0.0
     period_jitter_s: float = 0.0
-    channels: Tuple[str, ...] = ("cmd_vel",)
+    channels: tuple[str, ...] = ("cmd_vel",)
     seed: int = 0
     window: CycleWindow = field(init=False, repr=False, compare=False)
 
@@ -346,7 +346,7 @@ class SensorDriftProfile:
     scan_drift_mps: float = 0.0        # /scan 거리 바이어스 증가율 [m/s]
     heading_rad: float = 0.0           # 위치 바이어스가 자라는 방향(로봇 정면 = 0)
     start_s: float = 0.0               # 이 시각부터 드리프트 시작(주행 구간만 흉내낼 때)
-    channels: Tuple[str, ...] = ("odom", "scan")
+    channels: tuple[str, ...] = ("odom", "scan")
 
     def __post_init__(self) -> None:
         for name in ("odom_drift_mps", "yaw_drift_radps", "scan_drift_mps"):
@@ -421,7 +421,7 @@ class LayeredProfile:
     순서가 바뀌어 결과도 바뀐다. 그래서 `layered()` 는 넘긴 순서를 그대로 보존한다.
     """
 
-    profiles: Tuple[object, ...]
+    profiles: tuple[object, ...]
 
     def __post_init__(self) -> None:
         if not self.profiles:

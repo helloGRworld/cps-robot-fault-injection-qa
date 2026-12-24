@@ -1,7 +1,7 @@
 """범위 밖 레거시 억제 주석 분류 리포트 단위 테스트 — 정적 분석 QA #4.
 
 디렉터리 버킷 · 사유 판별 · 규칙/웨이브 집계 · CLI(정보성 exit 0) ·
-실제 저장소 계약(116건/38파일 — 웨이브 1 E402 불필요 억제 14건 정리 후) ·
+실제 저장소 계약(104건/33파일 — 웨이브 1 E402 불필요 억제 14건·E731 12건 정리 후) ·
 suppression_ledger --repo-audit 와의 수치 일치를 본다.
 """
 
@@ -148,24 +148,24 @@ def test_cli_is_informational_and_writes_json_and_md(tmp_path: Path) -> None:
 def test_repo_report_contract_matches_audit() -> None:
     directives = R.out_of_scope_directives(ROOT)
     report = R.build_report(directives, generated_on="2026-12-24T09:00:00+09:00")
-    assert report["total"] == 116
-    assert report["files"] == 38
-    assert report["by_tool"] == {"ruff": 116}
+    assert report["total"] == 104
+    assert report["files"] == 33
+    assert report["by_tool"] == {"ruff": 104}
     assert {rule: row["count"] for rule, row in report["by_rule"].items()} == {
-        "E402": 98, "E731": 12, "BLE001": 4, "B018": 1, "SLF001": 1,
+        "E402": 98, "BLE001": 4, "B018": 1, "SLF001": 1,
     }
-    assert report["reason_coverage"] == {"with_reason": 8, "without_reason": 108}
-    assert [wave["total"] for wave in report["waves"]] == [110, 5, 1]
-    assert sum(row["count"] for row in report["by_bucket"]) == 116
+    assert report["reason_coverage"] == {"with_reason": 8, "without_reason": 96}
+    assert [wave["total"] for wave in report["waves"]] == [98, 5, 1]
+    assert sum(row["count"] for row in report["by_bucket"]) == 104
     assert report["by_bucket"][0]["bucket"] == "experiments/wireless"
     assert report["by_bucket"][0]["count"] == 64
     assert report["by_bucket"][1]["bucket"] == "experiments"
-    assert report["by_bucket"][1]["count"] == 23
+    assert report["by_bucket"][1]["count"] == 22
     assert report["by_bucket"][2] == {
         "bucket": "experiments/physical_ai",
-        "count": 22,
-        "share": round(22 / 116, 4),
-        "rules": {"E402": 11, "E731": 11},
+        "count": 11,
+        "share": round(11 / 104, 4),
+        "rules": {"E402": 11},
     }
     assert report["waves"][0]["buckets"][0] == {
         "bucket": "experiments/wireless", "count": 60,

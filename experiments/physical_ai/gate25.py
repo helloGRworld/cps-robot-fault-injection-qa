@@ -91,7 +91,8 @@ def setup_gate(res: dict[str, Any]) -> dict[str, Any]:
 # ═══════════════════════════════════════════════════════════════════════════
 def window_tail_gate(res: dict[str, Any]) -> dict[str, Any]:
     wt = res["window_tail"]
-    g = lambda k, f: wt[k][f]  # noqa: E731
+    def g(k, f):
+        return wt[k][f]
     fpr_chi = [g(k, "fpr_chi2_pct") for k in W_KEYS]
     qr = [g(k, "q999_ratio") for k in W_KEYS]
     fpr_true = [g(k, "fpr_true_cov_pct") for k in W_KEYS]
@@ -131,7 +132,8 @@ def window_tail_gate(res: dict[str, Any]) -> dict[str, Any]:
 # C. 드리프트 · 재적합 주기
 # ═══════════════════════════════════════════════════════════════════════════
 def drift_gate(res: dict[str, Any]) -> dict[str, Any]:
-    a = lambda scen, Wv, K: _row(res, scen, Wv, K)["alarm_ticks_pct"]  # noqa: E731
+    def a(scen, Wv, K):
+        return _row(res, scen, Wv, K)["alarm_ticks_pct"]
     null_all = [a("null", w, k) for w in (50, 200, 400, 800, 1600) for k in (25, 100, 200)]
     sd_w1600 = [a("scale_drift", 1600, k) for k in (25, 100, 200)]
     md_w200 = [a("mean_drift", 200, k) for k in (25, 100, 200)]
@@ -167,7 +169,8 @@ def drift_gate(res: dict[str, Any]) -> dict[str, Any]:
 # D. 급성 계단 고장 · 동결 가드
 # ═══════════════════════════════════════════════════════════════════════════
 def step_guard_gate(res: dict[str, Any]) -> dict[str, Any]:
-    r = lambda w, k, g=1: _row(res, "step_fault", w, k, g)  # noqa: E731
+    def r(w, k, g=1):
+        return _row(res, "step_fault", w, k, g)
     naive_late = [r(w, k, 0)["late_alarm_pct"] for w in (50, 200, 400, 800, 1600) for k in (25, 100, 200)]
     guard_late = [r(w, k, 1)["late_alarm_pct"] for w in (50, 200, 400, 800, 1600) for k in (25, 100, 200)]
     pre = [r(w, k, 1)["pre_alarm_pct"] for w in (50, 200, 400, 800, 1600) for k in (25, 100, 200)]
@@ -202,7 +205,8 @@ def step_guard_gate(res: dict[str, Any]) -> dict[str, Any]:
 # E. 같은 예산 W/K 비교
 # ═══════════════════════════════════════════════════════════════════════════
 def budget_gate(res: dict[str, Any]) -> dict[str, Any]:
-    r = lambda scen, w, k, g=1: _row(res, scen, w, k, g)  # noqa: E731
+    def r(scen, w, k, g=1):
+        return _row(res, scen, w, k, g)
     pairs = ((200, 25), (800, 100), (1600, 200))
     costs = [r("null", w, k)["cost_W_over_K"] for w, k in pairs]
     checks = [

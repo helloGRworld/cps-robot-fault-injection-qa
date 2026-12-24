@@ -36,7 +36,7 @@ import math
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Sequence
 
 import numpy as np
 
@@ -85,7 +85,7 @@ class SimSample:
     odom_yaw: float
     scan_min: float           # 스캔 최소 거리 [m]
 
-    def as_row(self) -> Dict[str, float]:
+    def as_row(self) -> dict[str, float]:
         return {k: round(v, 6) for k, v in asdict(self).items()}
 
 
@@ -164,7 +164,7 @@ class HeadlessDiffDriveSim:
         self.reset()
 
     # ── 초기화 / 리셋 ───────────────────────────────────────────
-    def reset(self, pose: Tuple[float, float, float] = (0.0, 0.0, 0.0)) -> None:
+    def reset(self, pose: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> None:
         """로봇을 지정 자세로 되돌리고 접지가 안정될 때까지 정착시킨다."""
         mujoco = self._mujoco
         self.data.qpos[:] = 0.0
@@ -213,7 +213,7 @@ class HeadlessDiffDriveSim:
         )
 
     # ── 명령 ────────────────────────────────────────────────────
-    def set_cmd_vel(self, linear: float, angular: float) -> Tuple[float, float]:
+    def set_cmd_vel(self, linear: float, angular: float) -> tuple[float, float]:
         """(v, w) 를 좌/우 바퀴 각속도로 환산해 액추에이터에 넣는다.
 
         기구 한계를 넘는 명령은 포화시킨다(실제 드라이버의 속도 제한과 동일한 동작).
@@ -286,7 +286,7 @@ class HeadlessDiffDriveSim:
         angular: float = 0.0,
         *,
         final_zero: bool = False,
-    ) -> List[SimSample]:
+    ) -> list[SimSample]:
         """일정 시간 동안 고정 (v, w) 로 주행하며 샘플을 수집한다.
 
         `final_zero=True` 면 마지막 1 제어 주기를 정지 명령으로 보내
@@ -294,7 +294,7 @@ class HeadlessDiffDriveSim:
         """
         n = max(1, int(round(duration / self.control_period)))
         self.set_cmd_vel(linear, angular)
-        samples: List[SimSample] = []
+        samples: list[SimSample] = []
         for i in range(n):
             if final_zero and i >= n - 1:
                 self.stop()
@@ -302,17 +302,17 @@ class HeadlessDiffDriveSim:
         return samples
 
     def drive_path(
-        self, segments: Sequence[Tuple[float, float, float]]
-    ) -> List[SimSample]:
+        self, segments: Sequence[tuple[float, float, float]]
+    ) -> list[SimSample]:
         """(duration, v, w) 구간 목록을 순서대로 실행한다(경로/시나리오 실행용)."""
-        out: List[SimSample] = []
+        out: list[SimSample] = []
         for duration, v, w in segments:
             out.extend(self.run(duration, v, w))
         return out
 
     # ── 계측 ────────────────────────────────────────────────────
     @property
-    def pose(self) -> Tuple[float, float, float]:
+    def pose(self) -> tuple[float, float, float]:
         """기준 자세 (x, y, yaw[rad]) — ground truth."""
         q = self.data.qpos
         o = self._free_qpos
@@ -320,12 +320,12 @@ class HeadlessDiffDriveSim:
         return float(q[o]), float(q[o + 1]), yaw
 
     @property
-    def odometry(self) -> Tuple[float, float, float]:
+    def odometry(self) -> tuple[float, float, float]:
         """바퀴 엔코더로 적분한 추정 자세 (x, y, yaw)."""
         return self._odom[0], self._odom[1], self._odom[2]
 
     @property
-    def body_velocity(self) -> Tuple[float, float]:
+    def body_velocity(self) -> tuple[float, float]:
         """로봇 진행방향 기준 실측 (선속도, 각속도)."""
         _, _, yaw = self.pose
         cvel = self.data.cvel[self._robot_body]
@@ -333,9 +333,9 @@ class HeadlessDiffDriveSim:
         v = vx * math.cos(yaw) + vy * math.sin(yaw)
         return v, float(cvel[2])
 
-    def get_imu(self) -> Dict[str, np.ndarray]:
+    def get_imu(self) -> dict[str, np.ndarray]:
         """IMU 센서값(자이로 [rad/s], 가속도 [m/s²]) — 로봇 좌표계."""
-        out: Dict[str, np.ndarray] = {}
+        out: dict[str, np.ndarray] = {}
         for name in ("imu_gyro", "imu_accel"):
             sid = self._mujoco.mj_name2id(
                 self.model, self._mujoco.mjtObj.mjOBJ_SENSOR, name
@@ -387,7 +387,7 @@ class HeadlessDiffDriveSim:
                 writer.writerow(s.as_row())
         return path
 
-    def summary(self, samples: Sequence[SimSample]) -> Dict[str, object]:
+    def summary(self, samples: Sequence[SimSample]) -> dict[str, object]:
         if not samples:
             return {}
         first, last = samples[0], samples[-1]
@@ -425,7 +425,7 @@ STRAIGHT_SPEED = 0.25  # [m/s]
 TURN_RATE = 0.8        # [rad/s]
 
 # 데모 경로: (duration[s], v[m/s], w[rad/s])
-DEMOS: Dict[str, List[Tuple[float, float, float]]] = {
+DEMOS: dict[str, list[tuple[float, float, float]]] = {
     # 직진 후 정지
     "straight": [(2.0, 0.30, 0.0), (0.5, 0.0, 0.0)],
     # 정사각형 1바퀴 (한 변 0.4 m, 회전 90°) — 시작 자세로 돌아오는지로 궤적 폐합도 확인
@@ -465,7 +465,7 @@ def _print_report(sim: HeadlessDiffDriveSim, samples: Sequence[SimSample], demo:
     )
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Headless MuJoCo diff-drive simulation")
     parser.add_argument("--demo", choices=sorted(DEMOS) + ["scan"], default="straight")
     parser.add_argument("--duration", type=float, default=None, help="데모 대신 고정 시간 주행")

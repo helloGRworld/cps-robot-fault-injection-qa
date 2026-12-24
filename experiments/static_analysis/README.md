@@ -22,7 +22,7 @@
 | `baseline.json` | 레거시 현재 기준선 — 분리 전(raw)과 분리 후(gated) 수치를 나란히 기록하고 `cleanup`(cppcheck 1건 정리) 이력 포함 |
 | `suppression_ledger.py` | 억제 주석(`cppcheck-suppress`·`# noqa`·`# nosec`)을 COMMENT 토큰에서만 스캔해 대장과 대조 — 미등록·만료·사유 누락·필드 누락·날짜 오류·stale·TTL 초과 시 FAIL(종료 코드 1) |
 | `suppressions.json` | 억제 관리 대장(schema 1) — `scope`(experiments/static_analysis) · `policy.ttl_limit_days` 365 · 항목 23개(`tool`·`rule_id`·`file`·`reason`·`owner`·`created_on`·`expires_on`) |
-| `legacy_suppressions_report.py` | 관리 범위 밖 레거시 억제 주석(#4 기준 130건 · 46파일 → #5 웨이브 1 정리 후 116건 · 38파일)을 규칙·디렉터리 버킷·사유 유무로 집계하고 점진 등록 웨이브를 매기는 정보성 리포트(비차단) |
+| `legacy_suppressions_report.py` | 관리 범위 밖 레거시 억제 주석(#4 기준 130건 · 46파일 → #5 웨이브 1·#7 E731 정리 후 104건 · 33파일)을 규칙·디렉터리 버킷·사유 유무로 집계하고 점진 등록 웨이브를 매기는 정보성 리포트(비차단) |
 | `misra_probe.py` | `cppcheck --addon=misra` 실측 프로브 — 실행 가능 여부·규칙 ID별 참고 매핑·규칙 텍스트 부재 한계를 정보성으로 기록(비차단, 인증 아님) |
 | `mutation_compare.py` | 정적 vs 동적(뮤테이션) 검출 비교 — 뮤턴트 12종을 ruff·mypy `--strict`·bandit 과 pytest 단위 테스트로 각각 실측해 4사분면(정적만·동적만·둘 다·생존) 행렬을 판정(정적 분석 QA #5) |
 | `mutation_samples/python/` | 뮤턴트 12종(`m01`~`m12`)과 뮤턴트별 pytest 테스트 12파일 — 표본·테스트 모두 억제 주석 없음 |
@@ -296,30 +296,30 @@ Ubuntu CI 러너의 `sudo apt-get install -y cppcheck`. CI 워크플로는 `.git
 
 ### repo — 기존 저장소 정보성 요약(비차단)
 
-static-analysis.yml 은 repo 요약 뒤에 ratchet 게이트를 이어 돌린다. 아래 수치는 정적 분석 QA #2
-기준선을 #4 에서 갱신(`baseline_ratchet.py --update-baseline`, 2026-12-24)한 실측이다. #4 의 새 단위
-테스트가 `assert` 를 늘려 raw 는 늘었지만 test 관용구로 제외돼 게이트 대상은 줄었다(mypy 엄격 범위 제외).
+static-analysis.yml 은 repo 요약 뒤에 ratchet 게이트를 이어 돌린다. 아래 수치는 정적 분석 QA #7
+에서 갱신(`baseline_ratchet.py --update-baseline`, 2026-12-24)한 실측이다. #5~#7 의 새 단위
+테스트·정리로 raw 와 test 관용구가 함께 바뀌었고, 게이트 대상은 6,402 → 6,190건으로 줄었다.
 
 | 도구 | 검출(raw) | 상위 규칙 | 게이트 대상(gated) |
 |---|---|---|---|
 | cppcheck (`cpp/safety_monitor/src`, C++17) | 0건 | — (`useStlAlgorithm` 1건을 `std::all_of` 로 정리) | 0 |
-| ruff (저장소 전체, 신규 샘플 제외) | 9,703건 | `E501` 4,870 · `S101` 3,915 · `UP006` 206 · `B905` 128 · `B007` 66 · `F401` 56 | 5,788 |
+| ruff (저장소 전체, 신규 샘플 제외) | 9,708건 | `E501` 4,867 · `S101` 4,142(테스트 4,132 제외) · `B905` 128 · `UP006` 74 · `B007` 66 · `F401` 56 | 5,576 |
 | mypy (비엄격, `--no-site-packages`, 엄격 범위 제외) | 459건 | `index` 143 · `arg-type` 85 · `assignment` 81 · `attr-defined` 52 · `operator` 24 · `union-attr` 19 | 459 |
-| bandit (파이썬 폴더 전체) | 4,070건 | `B101` 3,915 · `B311` 63 · `B603` 30 · `B404` 14 · `B314` 9 · `B607` 9 · `B105` 7 · `B405` 7 | 155 |
+| bandit (파이썬 폴더 전체) | 4,287건 | `B101` 4,142(테스트 4,132 제외) · `B311` 63 · `B603` 30 · `B404` 14 · `B314` 9 · `B607` 9 · `B105` 7 · `B405` 7 | 155 |
 
-raw 합계 14,232건 중 7,830건(55.0 %)이 테스트 `assert`(`S101`/`B101`)다. `tests/` 아래 파일을
+raw 합계 14,454건 중 8,264건(57.2 %)이 테스트 `assert`(`S101`/`B101`)다. `tests/` 아래 파일을
 test scope 로 나누고 test scope 의 `S101`/`B101` 을 결함이 아닌 테스트 관용구(`test_idiom`)로
-빼면 게이트 대상은 **6,402건**(source 5,260 + test 비관용구 1,142)으로 줄어든다.
+빼면 게이트 대상은 **6,190건**(source 5,048 + test 비관용구 1,142)으로 줄어든다.
 
 ### ratchet — 테스트 `assert` 분리 전후와 기준선 게이트
 
 | 도구 | 분리 전(raw) | 테스트 assert(제외) | 게이트 대상(gated) | source | test(비관용구) | 버킷(치명·보안 / 타입·버그 / 스타일) |
 |---|---|---|---|---|---|---|
 | cppcheck | 0 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
-| ruff | 9,703 | 3,915 | 5,788 | 4,703 | 1,085 | 128 / 300 / 5,360 |
+| ruff | 9,708 | 4,132 | 5,576 | 4,491 | 1,085 | 128 / 300 / 5,148 |
 | mypy | 459 | 0 | 459 | 459 | 0 | 0 / 459 / 0 |
-| bandit | 4,070 | 3,915 | 155 | 98 | 57 | 155 / 0 / 0 |
-| **합계** | **14,232** | **7,830** | **6,402** | **5,260** | **1,142** | **283 / 759 / 5,360** |
+| bandit | 4,287 | 4,132 | 155 | 98 | 57 | 155 / 0 / 0 |
+| **합계** | **14,454** | **8,264** | **6,190** | **5,048** | **1,142** | **283 / 759 / 5,148** |
 
 - **scope 분리**: 경로에 `tests` 세그먼트가 있으면 test scope, 나머지(프로덕션·실험)는 source scope.
   source scope 의 `assert`(`experiments/physical_ai`·`fault_injector`·`sim` 등 10건)는 테스트 관용구가
@@ -542,11 +542,63 @@ CI 에서 C08 결과가 갈리지 않게 하려는 것이다.
 - **억제 대장**: 새 모듈 2개의 `# noqa: E402` 3건(c_mutation_compare 1 · bucket_budget 2)을
   SUP-021~023 으로 등록해 관리 범위 **23 = 23 일치**(bandit 8 · ruff 14 · cppcheck 1) PASS.
 
+## style 감축·E731 웨이브 정리 — 정적 분석 QA #7
+
+#6 에서 띄운 `style` 버킷 감축 목표(5,200, WARN)를 실제 정리로 PASS 로 바꾸고, 레거시 억제
+`E731`(lambda 대입) 12건을 7파일에서 모두 정리했다.
+
+```bash
+ruff check --select UP006,UP045 --fix <6개 파일>                  # 193건 자동 수정 + import 정리
+python3 experiments/static_analysis/baseline_ratchet.py --update-baseline   # baseline 6,190 · style 5,148
+python3 experiments/static_analysis/bucket_budget.py \
+    --policy experiments/static_analysis/bucket_policy.json \
+    --json reports/static-analysis/bucket-budget.json --md reports/static-analysis/bucket-budget.md   # 283 PASS · 759 PASS · 5,148 PASS
+python3 experiments/static_analysis/legacy_suppressions_report.py \
+    --json reports/static-analysis/legacy-suppressions.json --md reports/static-analysis/legacy-suppressions.md   # 104건 · 33파일
+python3 experiments/static_analysis/suppression_ledger.py --ledger experiments/static_analysis/suppressions.json \
+    --json reports/static-analysis/suppression-ledger.json --md reports/static-analysis/suppression-ledger.md --repo-audit   # 23 = 23 PASS
+```
+
+| 버킷 | 모드 | 기준선 | 현재 | 상한 | 목표 | 여유 | 상태 |
+|---|---|---|---|---|---|---|---|
+| critical_security | zero_growth | 283 | 283 | 283 | — | 0 | PASS |
+| type_bug | capped | 759 | 759 | 759 | — | 0 | PASS |
+| style | budget | 5,148 | 5,148 | 5,148 | 5,148 | 0 | PASS |
+
+- **UP006/UP045 타입 표기 현대화 193건**: `fault_injector/proxy_node.py` 68 · `sim/ros2_bridge.py` 56 ·
+  `reports/generate_report.py` 33 · `sim/mujoco_sim.py` 18 · `docker/e2e/ros2_e2e_probe.py` 10 ·
+  `fault_injector/profiles.py` 8. `typing.List/Dict/Tuple/Optional/Deque` 를 `list/dict/tuple/X | None/
+  collections.deque` 로 바꿨고, 더 이상 쓰지 않게 된 `typing` import 를 정리하고 `collections.deque`
+  import 를 표준 라이브러리 블록으로 옮겼다. 6파일 모두 `from __future__ import annotations` 가
+  있어 애노테이션 평가 시점의 동작 변경은 없고, Python 3.12 런타임에서도 내장 제네릭·`X | None`
+  표기는 그대로 유효하다.
+- **style 5,360 → 5,148 (−212)**: UP006 206→74(−132) · UP045 86→25(−61) · UP035 46→30(−16,
+  정리한 import 의 deprecated 표기가 함께 사라짐) · E501 4,870→4,867(−3, 애노테이션이 짧아져
+  88자 초과 3줄 해소). 폴더별 fault_injector 281→198 · sim 169→87 · reports 118→83 · docker 42→30,
+  experiments 3,780 · tests 970 은 그대로다. `critical_security` 283 · `type_bug` 759(ruff F401 56
+  포함)는 1건도 늘지 않았다.
+- **E731 12건/7파일 정리**: `experiments/gate.py` 1 · `physical_ai/gate25.py` 4 · `gate26.py` 1 ·
+  `gate27.py` 1 · `gate28.py` 1 · `gate29.py` 2 · `guard_aware_drift.py` 2 의 `lambda` 대입을
+  같은 의미의 중첩 `def` 문으로 바꾸고 `# noqa: E731` 을 제거했다. 정리 후 범위 밖 레거시 억제는
+  **116건·38파일 → 104건·33파일**, 규칙별 `E402` 98 · `BLE001` 4 · `B018` 1 · `SLF001` 1(E731 0),
+  사유 있음 8 / 없음 96, 웨이브 1은 110 → 98건(`E402`만 남음), `experiments/physical_ai` 버킷
+  22 → 11건(`E402` 11). `experiments` 버킷 23 → 22건.
+- **기준선·정책 갱신**: `baseline_ratchet.py --update-baseline` 으로 `baseline.json` 을 다시 썼다.
+  gated **6,402 → 6,190**(raw 14,454 · 테스트 `assert` 제외 8,264 · source 5,048 + test 1,142),
+  버킷 283 / 759 / 5,148. `bucket_policy.json` 은 `baseline_commit` b9b95db · `baseline_gated_total`
+  6,190 · style 상한·목표 5,148(옛 목표 5,200 달성) · per_folder_cap(fault_injector 198 · sim 87 ·
+  reports 83 · docker 30 · experiments 3,780 · tests 970)으로 내렸다.
+- **실측**: critical 283 PASS · type_bug 759 PASS · style 5,148 PASS(위반 0 · 경고 0) · gated 6,190
+  PASS · 억제 대장 23 = 23 PASS(관리 범위 밖 104건·33파일 정보성) · 스타일 감축 −212건 · E731 −12건.
+  단위 테스트 계약도 새 수치로 갱신(`test_bucket_budget.py` 5148/PASS · `target == cap == 5148` ·
+  `baseline_gated_total == 6190` · warnings 없음, `test_legacy_suppressions_report.py` 104건/33파일 ·
+  E731 0 · 웨이브 [98, 5, 1]).
+
 ## 한계와 다음
 
 - 억제 대장은 관리 범위(`experiments/static_analysis`) 안의 주석 토큰만 센다. C 블록 주석이
   여러 줄에 걸쳐 `cppcheck-suppress` 를 담는 특이한 형식은 줄 단위 스캔이라 놓칠 수 있고,
-  레거시 범위 밖 130건은 정보성 수치·분류 리포트만 남긴다(점진적 등록 후보, #4).
+  레거시 범위 밖 104건(`E402` 98 · `BLE001` 4 · `B018` 1 · `SLF001` 1)은 정보성 수치·분류 리포트만 남긴다(점진적 등록 후보).
 - 심화 C 샘플은 7종, 심화 Python 샘플은 11종이다. cppcheck ID 는 버전에 따라 갈릴 수 있다(`compareValueOutOfTypeRangeError`
   vs `knownConditionTrueFalse` 사례) — 2.16.2·2.22.0 양쪽에서 같은 ID 로 나오는 것만 채택했다.
   Python 심화 샘플도 도구 버전이 바뀌면 규칙 ID 가 달라질 수 있다(현재 ruff 0.17.8 · mypy 2.5.0 · bandit 1.9.4).
@@ -560,6 +612,6 @@ CI 에서 C08 결과가 갈리지 않게 하려는 것이다.
   버전을 함께 남긴다). 래칫 비교는 규칙별 정확 일치라 ruff/mypy/bandit 버전을 올리는 커밋에서는
   `--update-baseline` 으로 기준선을 함께 갱신해야 한다. mypy repo 요약은 `--no-site-packages` 로
   설치 패키지 영향을 없애고 `--exclude experiments/static_analysis` 로 엄격 범위를 빼 로컬과 CI 수치를 같게 했다.
-- 다음 단계 후보: 레거시 억제 웨이브 1 나머지(`E402` 98 · `E731` 12), C 뮤턴트를 GoogleTest
-  하네스로 확장, style 감축 목표(5,200) 실제 정리. 뮤테이션 비교는 Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
+- 다음 단계 후보: 레거시 억제 웨이브 1 나머지(`E402` 98), C 뮤턴트를 GoogleTest 하네스로
+  확장, style 다음 감축 배치(`E501` 4,867 → 함수 분리·메시지 축약). 뮤테이션 비교는 Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
   커버리지 자체(브랜치·뮤테이션 스코어)를 재는 것이 아니다.

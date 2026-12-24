@@ -1167,3 +1167,45 @@ python3 -m pytest tests/unit/test_c_mutation_compare.py tests/unit/test_bucket_b
   30/30 · ROS2 docker e2e smoke success). 로컬 전체 `pytest` **1,160 passed**(기존 1,128 + 신규 32,
   195.20 s). 로컬에서 일반 빌드 결과가 CI 와 갈린 두 뮤턴트(C05·C06)가 있지만 sanitizer 빌드가
   둘 다 잡아 사분면은 같다 — 로컬 C05 생존/킬·C06 킬/킬, CI C05 킬/킬·C06 생존/킬.
+
+## 41. style 버킷 감축과 E731 웨이브 정리 (정적 분석 QA #7)
+
+```bash
+python3 experiments/static_analysis/bucket_budget.py --policy experiments/static_analysis/bucket_policy.json \
+    --json reports/static-analysis/bucket-budget.json --md reports/static-analysis/bucket-budget.md   # critical 283 · type_bug 759 · style 5,148 PASS
+python3 experiments/static_analysis/legacy_suppressions_report.py \
+    --json reports/static-analysis/legacy-suppressions.json --md reports/static-analysis/legacy-suppressions.md   # 104건 · 33파일 (E731 0)
+python3 experiments/static_analysis/baseline_ratchet.py \
+    --json reports/static-analysis/ratchet.json --md reports/static-analysis/ratchet.md   # gated 6,190 PASS
+python3 experiments/static_analysis/suppression_ledger.py --ledger experiments/static_analysis/suppressions.json \
+    --json reports/static-analysis/suppression-ledger.json --md reports/static-analysis/suppression-ledger.md --repo-audit   # 23 = 23 PASS
+python3 -m pytest tests/unit/test_bucket_budget.py tests/unit/test_legacy_suppressions_report.py -q   # 25 passed
+```
+
+#6 에서 `style` 버킷에 남긴 **감축 목표 5,200(WARN)** 을 실제 정리로 **PASS** 로 바꾸고,
+웨이브 1 에서 남겨 둔 레거시 억제 **`E731` 12건/7파일** 을 모두 정리한 부채 상환 편이다.
+
+- **UP006/UP045 타입 표기 현대화 193건**: 프로덕션·시뮬레이션 코드 6파일에서
+  `typing.List/Dict/Tuple/Optional/Deque` 를 `list/dict/tuple/X | None/collections.deque` 로 바꿨다
+  (`fault_injector/proxy_node.py` 68 · `sim/ros2_bridge.py` 56 · `reports/generate_report.py` 33 ·
+  `sim/mujoco_sim.py` 18 · `docker/e2e/ros2_e2e_probe.py` 10 · `fault_injector/profiles.py` 8).
+  쓰지 않게 된 `typing` import 를 정리하고 `from collections import deque` 를 표준 라이브러리
+  블록으로 옮겼다. 6파일 모두 `from __future__ import annotations` 가 있어 동작 변경은 없다.
+- **style 5,360 → 5,148 (−212, WARN → PASS)**: UP006 206→74(−132) · UP045 86→25(−61) · UP035
+  46→30(−16, 정리한 import 의 deprecated 표기) · E501 4,870→4,867(−3, 애노테이션이 짧아져 해소).
+  폴더별 fault_injector 281→198 · sim 169→87 · reports 118→83 · docker 42→30, experiments 3,780 ·
+  tests 970 은 그대로다. `critical_security` 283 · `type_bug` 759 는 1건도 늘지 않았다.
+- **E731 12건/7파일 정리**: `experiments/gate.py` 1 · `physical_ai/gate25.py` 4 · `gate26.py` 1 ·
+  `gate27.py` 1 · `gate28.py` 1 · `gate29.py` 2 · `guard_aware_drift.py` 2 의 `lambda` 대입을
+  중첩 `def` 문으로 바꾸고 `# noqa: E731` 을 제거했다. 범위 밖 레거시 억제 **116건·38파일 →
+  104건·33파일**, 규칙별 `E402` 98 · `BLE001` 4 · `B018` 1 · `SLF001` 1(E731 0), 사유 있음 8 /
+  없음 96, 웨이브 1 110 → 98건(`E402`), `experiments/physical_ai` 버킷 22 → 11건(`E402` 11).
+- **기준선·정책 갱신**: `baseline_ratchet.py --update-baseline` 으로 `baseline.json` 을 다시 썼다 —
+  gated **6,402 → 6,190**(raw 14,454 · 테스트 `assert` 제외 8,264 · source 5,048 + test 1,142),
+  버킷 283 / 759 / 5,148. `bucket_policy.json` 은 `baseline_commit` b9b95db · `baseline_gated_total`
+  6,190 · style 상한·목표 5,148(옛 목표 5,200 달성) · per_folder_cap(fault_injector 198 · sim 87 ·
+  reports 83 · docker 30 · experiments 3,780 · tests 970)으로 하향했다.
+- **실측**: critical 283 PASS · type_bug 759 PASS · style 5,148 PASS(위반 0 · 경고 0) · gated 6,190
+  PASS · 억제 대장 23 = 23 PASS(관리 범위 밖 104건·33파일 정보성). 단위 테스트 계약 갱신
+  (`test_bucket_budget.py` 5148 PASS · `target == cap == 5148` · `baseline_gated_total == 6190` ·
+  warnings 없음, `test_legacy_suppressions_report.py` 104건/33파일 · E731 0 · 웨이브 [98, 5, 1]).

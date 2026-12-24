@@ -254,7 +254,8 @@ def build_gate(seeds_scale: float = 1.0, rule: str = "point", mode: str = "pr") 
     else:
         sizes = {"nominal": int(round(40 * seeds_scale)), "detect": int(round(20 * seeds_scale)),
                  "latency": int(round(20 * seeds_scale)), "cold": int(round(20 * seeds_scale))}
-    s = lambda n: max(5, n)  # noqa: E731
+    def s(n):
+        return max(5, n)
     checks = [
         Check(
             cid="nominal_no_false_alarm",

@@ -175,7 +175,8 @@ def split_gate(res: dict[str, Any]) -> dict[str, Any]:
 # D. 폐루프 — 5정책 × 8시나리오
 # ═══════════════════════════════════════════════════════════════════════════
 def loop_gate(res: dict[str, Any]) -> dict[str, Any]:
-    L = lambda scen, pol: _loop(res, scen, pol)  # noqa: E731
+    def L(scen, pol):
+        return _loop(res, scen, pol)
     checks = [
         ("정상 — CAUSE_K_F1200 0.1355 % = TRACK 0.1355 = TRACK_SPLIT 0.1355 (추적 0 %) · NAIVE 0.1359 · TRACK_NG 는 0.1348 지만 동결 1.52 % (CAUSE 0.23 %) — 게이트 없는 추적은 거짓 동결을 늘린다",
          L("null", "TRACK_F1200")["alarm_pct"] == L("null", "CAUSE_K_F1200")["alarm_pct"]
@@ -258,7 +259,8 @@ def loop_gate(res: dict[str, Any]) -> dict[str, Any]:
 # E. 경계 — 재동결 창과 두 번째 계단
 # ═══════════════════════════════════════════════════════════════════════════
 def boundary_gate(res: dict[str, Any]) -> dict[str, Any]:
-    B = lambda gap, pol: _bnd(res, gap, pol)  # noqa: E731
+    def B(gap, pol):
+        return _bnd(res, gap, pol)
     checks = [
         ("gap 1,100틱 — 재동결 창 [t_ref−200, t_ref] 에 2차 계단이 든 스트림 100 %: 28편식 재동결(TRACK) late2 0.0889 %(흡수) → 분할 가드(SPLIT) late2 4.2556 % · 분할 재동결 1.0회 · 검출2 100.0 % · 전체 알람 3.0982 → 4.2221 %",
          B(1100, "TRACK_F1200")["overlap_pct"] == 100.0
