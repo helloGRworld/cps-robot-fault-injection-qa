@@ -719,11 +719,58 @@ python3 experiments/static_analysis/suppression_ledger.py --ledger experiments/s
   GoogleTest 30/30 · Robot 24+27 · e2e smoke). 로컬 전체 `pytest` 1,194 passed·1 skipped(194.44 s) ·
   정적 단위 12파일 162 passed·1 skipped(32.63 s).
 
+## E501 소형 폴더 1차 감축·사유 100% — 정적 분석 QA #10
+
+```bash
+ruff format docker/e2e/ros2_e2e_probe.py sim/mujoco_sim.py sim/ros2_bridge.py reports/generate_report.py
+python3 experiments/static_analysis/e501_profile.py \
+    --json reports/static-analysis/e501-profile.json --md reports/static-analysis/e501-profile.md   # 4,749건 · 154파일 · 10폴더
+python3 experiments/static_analysis/legacy_suppressions_report.py \
+    --json reports/static-analysis/legacy-suppressions.json --md reports/static-analysis/legacy-suppressions.md   # 14건 · 10파일 · 사유 14/0
+```
+
+| 폴더 | 전 | 후 | 감축 | 남은 난이도 |
+|---|---|---|---|---|
+| docker/e2e | 30 | 6 | −24 | 독스트링 6 |
+| sim | 70 | 21 | −49 | 텍스트 20 · wrap 1 |
+| reports | 81 | 43 | −38 | 텍스트 31 · 그대로 7 · wrap 5 |
+| experiments(앵커 갱신) | 486 | 479 | −7 | — |
+| **합계** | **4,867** | **4,749** | **−118** | wrap 2,856 · text 1,835 · leave 58 |
+
+- **E501 4,867 → 4,749(−118)**: 3개 소형 폴더 4파일을 `ruff format` 으로 감싸 181→70건(−111),
+  포맷이 나눈 뮤턴트 앵커 5곳을 갱신하다 `experiments/mutants.py` · `nightly_gate.py` 에서 7건이 더 줄었다.
+  전후 Python AST(`ast.dump`)가 4파일 모두 동일(동작 변화 0), `py_compile` OK. 포맷이 만든 I001 1건은
+  `--select I001 --fix` 로 정리. 난이도는 wrap 2,952→2,856 · text 1,847→1,835 · leave 68→58,
+  전각 폭 때문만 넘는 줄 1,425→1,406. 폭 구간 89~100 3,145 · 101~110 908 · 111~120 336 ·
+  121~150 279 · 151+ 81, 중앙 96 · p90 116 · 최대 347.
+- **뮤턴트 앵커 5곳**: `mutants.py` M03·M07·M08, `nightly_gate.py` `estop-qos-volatile` 은 앵커를
+  멀티라인 블록으로, `default_contract.py` 의 `max_linear_speed: float = 0.5` 는 `sim/ros2_bridge.py`
+  주석을 84폭 한 줄로 다듬어 앵커를 유지했다. 계약 테스트 3파일 56 passed.
+- **레거시 억제 사유 커버리지 13/14(92.9%) → 14/14(100%)**: `tests/unit/test_overdispersed_gate.py`
+  의 `hist[7][0] = hist[7][0]  # noqa: B018` 에 `- 사유: rep0 자기 대입 잔여(동작 없음)` 를 붙였다.
+  `test_legacy_suppressions_report.py` 가 `with_reason 14 / without_reason 0` 과 규칙별
+  `without_reason == 0` 을 고정한다. 14건·10파일 · E402 8 · BLE001 4 · B018 1 · SLF001 1 ·
+  웨이브 [8, 5, 1] · 버킷 physical_ai 8 · wireless 4 · experiments 1 · tests/unit 1.
+- **정책·기준선 하향**: `bucket_policy.json` style cap/target 5,148 → 5,030(per_folder 실험 3,773 ·
+  docker 6 · sim 38 · reports 45, per_tool ruff 5,030), `baseline_gated_total` 6,190 → 6,072.
+  `baseline.json` `--update-baseline`(gated 6,072 · raw 14,706 · source 4,930 · test_idiom 8,634 ·
+  test 1,142). 계약 테스트 `test_bucket_budget.py` · `test_e501_profile.py` 새 수치로 갱신.
+- **게이트 실측**: 래칫 PASS(증가 0·감소 0, ruff raw 9,775 · assert 제외 4,317 · gated 5,458 =
+  source 4,373 + test 1,085, mypy 459, bandit gated 155 · raw 4,472) · 버킷 **critical 283 ·
+  type_bug 759 · style 5,030 PASS**(gated 6,072 · raw 14,706) · 억제 대장 **25 = 25 PASS**(bandit 10 ·
+  ruff 14 · cppcheck 1, 대장 밖 14건·10파일 정보성) · strict PASS · JUnit `tests=61 failures=0
+  errors=0 skipped=0 suites=5`. 로컬 전체 `pytest` 1,194 passed·1 skipped(192.77 s) · 정적 단위
+  12파일 162 passed·1 skipped(37.47 s).
+- **CI**: **Static analysis 런 `51530712065` success**(0e6b0a6 · cppcheck 2.19.0 · strict PASS ·
+  bucket PASS 12.3 s · ratchet PASS 12.35 s · ledger 25=25 · legacy 14건·10파일 사유 14/0 ·
+  e501-profile 4,749건·154파일 · JUnit 61/0/0 · suites 5) · **CI 런 `51530712163` success**
+  (pytest 1,122 passed·73 skipped = 1,195 in 206.73 s · GoogleTest 30/30 · Robot 24+27 · e2e smoke).
+
 ## 한계와 다음
 
 - 억제 대장은 관리 범위(`experiments/static_analysis`) 안의 주석 토큰만 센다. C 블록 주석이
   여러 줄에 걸쳐 `cppcheck-suppress` 를 담는 특이한 형식은 줄 단위 스캔이라 놓칠 수 있고,
-  레거시 범위 밖 67건(`E402` 61 · `BLE001` 4 · `B018` 1 · `SLF001` 1)은 정보성 수치·분류 리포트만 남긴다(점진적 등록 후보).
+  레거시 범위 밖 14건(`E402` 8 · `BLE001` 4 · `B018` 1 · `SLF001` 1, 사유 14/14)은 정보성 수치·분류 리포트만 남긴다(점진적 등록 후보).
 - 심화 C 샘플은 7종, 심화 Python 샘플은 11종이다. cppcheck ID 는 버전에 따라 갈릴 수 있다(`compareValueOutOfTypeRangeError`
   vs `knownConditionTrueFalse` 사례) — 2.16.2·2.22.0 양쪽에서 같은 ID 로 나오는 것만 채택했다.
   Python 심화 샘플도 도구 버전이 바뀌면 규칙 ID 가 달라질 수 있다(현재 ruff 0.17.8 · mypy 2.5.0 · bandit 1.9.4).
@@ -737,6 +784,6 @@ python3 experiments/static_analysis/suppression_ledger.py --ledger experiments/s
   버전을 함께 남긴다). 래칫 비교는 규칙별 정확 일치라 ruff/mypy/bandit 버전을 올리는 커밋에서는
   `--update-baseline` 으로 기준선을 함께 갱신해야 한다. mypy repo 요약은 `--no-site-packages` 로
   설치 패키지 영향을 없애고 `--exclude experiments/static_analysis` 로 엄격 범위를 빼 로컬과 CI 수치를 같게 했다.
-- 다음 단계 후보: 남은 `E402` 8건(physical_ai · 사유 보강 유지), E501 줄바꿈 후보 첫 배치(physical_ai gate 시리즈 →
+- 다음 단계 후보: 남은 `E402` 8건(physical_ai · 사유 보강 유지), 소형 폴더에 남은 텍스트 70건(독스트링·주석·문자열) 2차 정리와 E501 줄바꿈 후보 첫 배치(physical_ai gate 시리즈 →
   experiments/wireless → tests/unit), f-string·독스트링 줄 나누기, C 뮤턴트를 GoogleTest 하네스로 확장, JUnit XML 을 PR annotation 으로 연결. 뮤테이션 비교는 Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
   커버리지 자체(브랜치·뮤테이션 스코어)를 재는 것이 아니다.

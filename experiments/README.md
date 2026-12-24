@@ -1338,3 +1338,63 @@ python3 -m pytest tests/unit/test_e501_profile.py tests/unit/test_legacy_suppres
   `51523826988` success**(1,122 passed · 73 skipped = 1,195 · GoogleTest 30/30 · Robot suites 24+27 ·
   ROS2 docker e2e smoke). 로컬 전체 `pytest` **1,194 passed + 1 skipped**(194.44 s) · 로컬 정적 단위
   12파일 **162 passed + 1 skipped**(32.63 s).
+
+## 44. E501 소형 폴더 1차 감축과 억제 사유 100% (정적 분석 QA #10)
+
+#9 에서 만든 `e501_profile.py` 분류에서 "줄바꿈만 하면 해소" 되는 줄바꿈 후보(wrap)를 작은
+폴더부터 실제로 줄였다. 대상은 E501 이 30·70·81건이던 `docker/e2e` · `sim` · `reports` 3폴더
+4파일. 코드 줄은 `ruff format` 으로 감싸고(동작 변화 0 — 4파일 모두 `ast.dump` 전후 동일),
+포맷이 바꾼 뮤턴트 앵커 5곳을 맞춘 뒤 남은 독스트링·주석·문자열 70건은 2차 몫으로 남겼다.
+함께 범위 밖 레거시 억제의 마지막 사유 미기재 1건(B018)을 채워 **사유 커버리지 100%** 를 완성했다.
+
+```bash
+ruff format docker/e2e/ros2_e2e_probe.py sim/mujoco_sim.py sim/ros2_bridge.py reports/generate_report.py
+python3 experiments/static_analysis/e501_profile.py \
+    --json reports/static-analysis/e501-profile.json --md reports/static-analysis/e501-profile.md   # 4,749건 · 154파일 · 10폴더
+python3 experiments/static_analysis/legacy_suppressions_report.py \
+    --json reports/static-analysis/legacy-suppressions.json --md reports/static-analysis/legacy-suppressions.md   # 14건 · 10파일 · 사유 14/0
+python3 experiments/static_analysis/baseline_ratchet.py --update-baseline
+python3 experiments/static_analysis/bucket_budget.py --policy experiments/static_analysis/bucket_policy.json \
+    --json reports/static-analysis/bucket-budget.json --md reports/static-analysis/bucket-budget.md   # 283 / 759 / 5,030 PASS
+python3 -m pytest -q   # 1,194 passed + 1 skipped
+```
+
+- **E501 4,867 → 4,749 (−118)**: `docker/e2e` 30→6(−24) · `sim` 70→21(−49) · `reports` 81→43(−38)
+  · `experiments` 486→479(−7, 뮤턴트 앵커 갱신분). 난이도는 wrap 2,952→2,856(−96) ·
+  text 1,847→1,835(−12) · leave 68→58(−10), 한글 전각 폭 때문만 넘던 줄 1,425→1,406(−19).
+  남은 70건(텍스트 53 · 그대로 17)은 독스트링·주석·문자열이라 손으로 다듬는 2차 대상.
+- **`ruff format` 4파일 — 동작 변화 0**: 181건 중 111건이 한 번에 해소됐다(`ros2_e2e_probe.py`
+  30→6 · `mujoco_sim.py` 25→9 · `ros2_bridge.py` 45→12 · `generate_report.py` 81→43).
+  전후 Python AST(`ast.dump`)가 4파일 모두 동일함을 확인했고 `py_compile` OK. 포맷이 만든 I001
+  한 줄(블록 import 사이 빈 줄)은 `ruff check --select I001 --fix` 로 정리해 새 지적 0.
+- **뮤턴트 앵커 5곳 갱신**: 포맷으로 줄이 나뉜 곳을 뮤턴트 앵커가 못 찾아 계약 테스트 3건이
+  FAIL 했다 — `experiments/mutants.py` M03(watchdog 복귀 블록) · M07(NaN `_log` 블록) ·
+  M08(`cmd.saturated` 호출) · `experiments/nightly_gate.py` `estop-qos-volatile`(durability 줄) ·
+  `experiments/default_contract.py` `max_linear_speed: float = 0.5` 앵커는 유지되도록
+  `sim/ros2_bridge.py` 주석을 84폭 한 줄로 다듬었다. `test_default_contract` · `test_experiments` ·
+  `test_nightly_gate` 56 passed.
+- **레거시 억제 사유 13/14 → 14/14 (100%)**: 유일한 미기재는 `tests/unit/test_overdispersed_gate.py`
+  의 `hist[7][0] = hist[7][0]  # noqa: B018` — rep0 준비 루프의 자기 대입 잔여(동작 없음)라
+  `# noqa: B018 - 사유: rep0 자기 대입 잔여(동작 없음)`(표시 폭 84)로 사유를 붙였다. 계약 테스트
+  `test_legacy_suppressions_report.py` 가 `with_reason 14 / without_reason 0` 과 규칙별
+  `without_reason == 0` 을 고정한다. 14건·10파일 · E402 8 · BLE001 4 · B018 1 · SLF001 1 ·
+  웨이브 [8, 5, 1] · 버킷 physical_ai 8 · wireless 4 · experiments 1 · tests/unit 1 그대로.
+- **정책·기준선 하향**: `bucket_policy.json` style cap/target 5,148 → 5,030(per_folder 실험 3,773 ·
+  docker 6 · sim 38 · reports 45, per_tool ruff 5,030), `baseline_gated_total` 6,190 → 6,072.
+  `baseline.json` 은 `--update-baseline` 으로 갱신(gated 6,072 · raw 14,706 · source 4,930 ·
+  test_idiom 8,634 · test 1,142). 계약 테스트 `test_bucket_budget.py`(5,030/6,072) ·
+  `test_e501_profile.py`(4,749 · 154파일 · 10폴더 · 2,856/1,835/58 · 전각 1,406 · 폴더별
+  docker/e2e 6 · sim 21 · reports 43) 갱신.
+- **게이트 실측**: 래칫 PASS(증가 0·감소 0, ruff raw 9,775 · assert 제외 4,317 · gated 5,458 =
+  source 4,373 + test 1,085, mypy 459, bandit gated 155 · raw 4,472) · 버킷 **critical 283 ·
+  type_bug 759 · style 5,030 PASS**(gated 6,072 · raw 14,706) · 억제 대장 **25 = 25 PASS**
+  (bandit 10 · ruff 14 · cppcheck 1, 대장 밖 14건·10파일 정보성) · strict PASS · JUnit
+  `tests=61 failures=0 errors=0 skipped=0 suites=5`. 로컬 전체 `pytest` **1,194 passed + 1 skipped**
+  (192.77 s), 정적 단위 12파일 162 passed + 1 skipped(37.47 s).
+- **문서**: `e501_profile.py`·`legacy_suppressions_report.py` 머리말 기준 수치 갱신
+  (4,749건 · 14건/10파일 사유 14/14). 워크플로 변경 없음(기존 단계가 그대로 돈다).
+- **CI**: **Static analysis 런 `51530712065` success**(0e6b0a6 · cppcheck 2.19.0 · strict PASS ·
+  bucket PASS 12.3 s · ratchet PASS 12.35 s · ledger 25=25 · legacy 14건·10파일 사유 14/0 ·
+  e501-profile 4,749건·154파일 · JUnit `tests=61 failures=0 errors=0 skipped=0 suites=5`) ·
+  **CI 런 `51530712163` success**(pytest 1,122 passed · 73 skipped = 1,195 in 206.73 s ·
+  GoogleTest 30/30 · Robot suites 24+27 · ROS2 docker e2e smoke).
