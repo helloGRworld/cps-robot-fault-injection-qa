@@ -229,9 +229,13 @@ class RobotSimSession:
         self.uniform = UniformFaultProfile(self.config)  # 통과 상태(고정 파라미터 없음)
         self.injector = FaultInjector(self.config)
         self.inner = InMemoryTransport()
-        self.transport = FaultInjectingTransport(self.inner, self.injector, clock=lambda: self.sim.time)
+        self.transport = FaultInjectingTransport(
+            self.inner, self.injector, clock=lambda: self.sim.time
+        )
         self.runner = SimBridgeRunner(
-            self.sim, self.transport, BridgeConfig(watchdog_timeout_s=float(watchdog_timeout_s))
+            self.sim,
+            self.transport,
+            BridgeConfig(watchdog_timeout_s=float(watchdog_timeout_s)),
         )
 
         self.results: List[BridgeTickResult] = []
@@ -281,7 +285,11 @@ class RobotSimSession:
         self.transport.send_cmd_vel(Twist(float(linear), float(angular)))
 
     def hold(
-        self, linear: float, duration: float, angular: float = 0.0, period: Optional[float] = None
+        self,
+        linear: float,
+        duration: float,
+        angular: float = 0.0,
+        period: Optional[float] = None,
     ) -> int:
         """`duration` 동안 `period` 마다 같은 명령을 다시 보낸다(제어기 하트비트).
 
@@ -299,7 +307,9 @@ class RobotSimSession:
         k = 0
         t_send = t0
         while t_send < end - _EPS:
-            heapq.heappush(self._schedule, (round(t_send, 6), float(linear), float(angular)))
+            heapq.heappush(
+                self._schedule, (round(t_send, 6), float(linear), float(angular))
+            )
             count += 1
             k += 1
             t_send = t0 + k * period
@@ -339,7 +349,9 @@ class RobotSimSession:
         wanted = state.strip().upper()
         valid = tuple(item.value for item in SafetyState)
         if wanted not in valid:
-            raise AssertionError(f"알 수 없는 안전 상태 {state!r} — 가능: {', '.join(valid)}")
+            raise AssertionError(
+                f"알 수 없는 안전 상태 {state!r} — 가능: {', '.join(valid)}"
+            )
         if timeout <= 0.0:
             raise ValueError(f"timeout 은 0 보다 커야 합니다: {timeout}")
         start = self.sim.time
@@ -398,11 +410,15 @@ class RobotSimSession:
             first, last = samples[0], samples[-1]
             odom_errors = [math.hypot(s.odom_x - s.x, s.odom_y - s.y) for s in samples]
             yaw_errors = [abs(_wrap_to_pi(s.odom_yaw - s.yaw)) for s in samples]
-            commands = [r.command.linear_x for r in self.results if not r.command.is_zero]
+            commands = [
+                r.command.linear_x for r in self.results if not r.command.is_zero
+            ]
             result.update(
                 {
                     "distance_m": round(distance, 4),
-                    "displacement_m": round(math.hypot(last.x - first.x, last.y - first.y), 4),
+                    "displacement_m": round(
+                        math.hypot(last.x - first.x, last.y - first.y), 4
+                    ),
                     "final_x_m": round(last.x, 6),
                     "final_y_m": round(last.y, 6),
                     "odom_error_max_m": round(max(odom_errors), 4),
@@ -428,12 +444,21 @@ class RobotSimSession:
             )
 
         # 주입 전(러너 발행) vs 주입 후(도착) 짝 — Day 5 `run_case` 와 같은 정의
-        result["odom_noise"] = _odom_noise_metrics([r.odom for r in self.results], self.inner.odom)
-        result["scan_noise"] = _scan_noise_metrics([r.scan for r in self.results], self.inner.scan)
+        result["odom_noise"] = _odom_noise_metrics(
+            [r.odom for r in self.results], self.inner.odom
+        )
+        result["scan_noise"] = _scan_noise_metrics(
+            [r.scan for r in self.results], self.inner.scan
+        )
 
         # 첫 안전 트리거의 반응(브리지가 명령을 0 으로 만든 시각 · 물리 정지까지의 거리)
         trigger = next(
-            (e for e in core.events if e.kind in ("watchdog_triggered", "estop_engaged")), None
+            (
+                e
+                for e in core.events
+                if e.kind in ("watchdog_triggered", "estop_engaged")
+            ),
+            None,
         )
         if trigger is not None and samples:
             response = safety_response(self.results, trigger.t)
@@ -560,7 +585,9 @@ class RobotSimLibrary:
             return {}
         metrics = self._session.metrics()
         self._session.finished_metrics = metrics
-        _log_info(f"[sim] stop — t={metrics['sim_time_s']}s · final={metrics['final_state']}")
+        _log_info(
+            f"[sim] stop — t={metrics['sim_time_s']}s · final={metrics['final_state']}"
+        )
         self._session = None
         return metrics
 
@@ -586,7 +613,9 @@ class RobotSimLibrary:
         보내는 상황(로봇이 멈췄는지 보는 시나리오)을 이 한 줄로 만든다. 반환값은 보낸 프레임 수.
         """
         session = self._require_session()
-        sent = session.hold(linear, duration, angular, None if period == 0.0 else period)
+        sent = session.hold(
+            linear, duration, angular, None if period == 0.0 else period
+        )
         _log_info(
             f"[cmd] hold t={session.sim_time:.2f}s — {sent} frames (linear={linear}, "
             f"angular={angular}, period={period or session.heartbeat:.2f}s)"
@@ -602,7 +631,9 @@ class RobotSimLibrary:
         """
         session = self._require_session()
         ticks = session.advance(seconds)
-        _log_info(f"[sim] 명령 없이 {seconds:.2f}s 진행 — {ticks} ticks @ t={session.sim_time:.2f}s")
+        _log_info(
+            f"[sim] 명령 없이 {seconds:.2f}s 진행 — {ticks} ticks @ t={session.sim_time:.2f}s"
+        )
         return ticks
 
     @_keyword("Engage Emergency Stop")
@@ -611,7 +642,9 @@ class RobotSimLibrary:
         session = self._require_session()
         session.transport.send_estop(True)
         session.advance(session.control_period)  # 구독 콜백이 처리할 최소 1틱
-        _log_info(f"[estop] engaged @ t={session.sim_time:.2f}s → {session.state.value}")
+        _log_info(
+            f"[estop] engaged @ t={session.sim_time:.2f}s → {session.state.value}"
+        )
 
     @_keyword("Release Emergency Stop")
     def release_emergency_stop(self) -> None:
@@ -619,7 +652,9 @@ class RobotSimLibrary:
         session = self._require_session()
         session.transport.send_estop(False)
         session.advance(session.control_period)
-        _log_info(f"[estop] released @ t={session.sim_time:.2f}s → {session.state.value}")
+        _log_info(
+            f"[estop] released @ t={session.sim_time:.2f}s → {session.state.value}"
+        )
 
     # ── 주입 ───────────────────────────────────────────────────
     @_keyword("Inject Handover Spike")

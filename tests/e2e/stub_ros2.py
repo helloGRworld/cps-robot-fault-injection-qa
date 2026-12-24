@@ -164,13 +164,17 @@ class StubTopicGraph:
     def __init__(self) -> None:
         self._subscribers: Dict[str, List[Callable[[object], None]]] = {}
         self.history: Dict[str, List[object]] = {}
-        self.publish_order: List[Tuple[str, float]] = []  # (topic, sim 시각) — 순서 증적
+        self.publish_order: List[
+            Tuple[str, float]
+        ] = []  # (topic, sim 시각) — 순서 증적
 
     # ── 배선 ──────────────────────────────────────────────────
     def create_publisher(self, topic: str) -> StubPublisher:
         return StubPublisher(self, topic)
 
-    def create_subscription(self, topic: str, callback: Callable[[object], None]) -> Callable:
+    def create_subscription(
+        self, topic: str, callback: Callable[[object], None]
+    ) -> Callable:
         self._subscribers.setdefault(topic, []).append(callback)
         return callback
 
@@ -214,7 +218,9 @@ class StubRosRuntime:
         import sim.ros2_bridge as bridge
 
         self._bridge = bridge
-        self._saved: Dict[str, object] = {name: getattr(bridge, name, _MISSING) for name in _MESSAGE_NAMES}
+        self._saved: Dict[str, object] = {
+            name: getattr(bridge, name, _MISSING) for name in _MESSAGE_NAMES
+        }
         self._saved_guard = bridge._require_ros2
         bridge.TimeMsg = Time  # type: ignore[attr-defined]
         bridge.OdometryMsg = Odometry  # type: ignore[attr-defined]
@@ -280,10 +286,14 @@ class StubTopicSink:
         raise NotImplementedError("ROS2 모드에서는 /estop 구독이 E-Stop 을 공급합니다.")
 
     def publish_odom(self, frame) -> None:
-        self._node.graph.publish("/odom", self._node.bridge.to_ros_odom(frame), at=self._node.sim_time)
+        self._node.graph.publish(
+            "/odom", self._node.bridge.to_ros_odom(frame), at=self._node.sim_time
+        )
 
     def publish_scan(self, frame) -> None:
-        self._node.graph.publish("/scan", self._node.bridge.to_ros_scan(frame), at=self._node.sim_time)
+        self._node.graph.publish(
+            "/scan", self._node.bridge.to_ros_scan(frame), at=self._node.sim_time
+        )
 
     def publish_estop_state(self, frame) -> None:
         self._node.graph.publish(
@@ -292,7 +302,11 @@ class StubTopicSink:
 
     def publish_ground_truth(self, frame) -> None:
         if self._node.publish_ground_truth:
-            self._node.graph.publish("/ground_truth", self._node.bridge.to_ros_odom(frame), at=self._node.sim_time)
+            self._node.graph.publish(
+                "/ground_truth",
+                self._node.bridge.to_ros_odom(frame),
+                at=self._node.sim_time,
+            )
 
 
 class StubBridgeNode:
@@ -302,8 +316,15 @@ class StubBridgeNode:
     도는 구조, `to_ros_*` 변환. 다른 것: 타이머 대신 테스트가 `tick()` 을 부르고, 시간은 시뮬 시계다.
     """
 
-    def __init__(self, graph: StubTopicGraph, *, config=None, control_period: float = 0.02, beams: int = 181,
-                 publish_ground_truth: bool = False) -> None:
+    def __init__(
+        self,
+        graph: StubTopicGraph,
+        *,
+        config=None,
+        control_period: float = 0.02,
+        beams: int = 181,
+        publish_ground_truth: bool = False,
+    ) -> None:
         from sim.ros2_bridge import (  # 지역 임포트 — 스텁 패치는 이미 적용되어 있다
             BridgeConfig,
             ROS2BridgeCore,
@@ -321,7 +342,9 @@ class StubBridgeNode:
             control_period=control_period, lidar=LidarConfig(beams=beams)
         )
         self.core = ROS2BridgeCore(self.config)
-        self.runner = SimBridgeRunner(self.sim, StubTopicSink(self), self.config, core=self.core)
+        self.runner = SimBridgeRunner(
+            self.sim, StubTopicSink(self), self.config, core=self.core
+        )
         self.pub_odom = graph.create_publisher("/odom")
         self.pub_scan = graph.create_publisher("/scan")
         self.pub_estop_state = graph.create_publisher("/estop_state")
@@ -366,7 +389,9 @@ class StubProxyNode:
         self.proxy = proxy_module
         self.bridge = bridge_module
         self.graph = graph
-        self.injector = FaultInjector(FaultConfig() if config is None else config, profile)
+        self.injector = FaultInjector(
+            FaultConfig() if config is None else config, profile
+        )
         self.pub_cmd = graph.create_publisher("/cmd_vel")
         self.pub_odom = graph.create_publisher("/odom_faulty")
         self.pub_scan = graph.create_publisher("/scan_faulty")
@@ -414,7 +439,9 @@ class StubProxyNode:
 class StubController:
     """`/cmd_vel_in` 에 하트비트를 보내는 제어기(실제 `ros2 topic pub` 자리)."""
 
-    def __init__(self, graph: StubTopicGraph, runtime: StubRosRuntime, topic: str = "/cmd_vel_in") -> None:
+    def __init__(
+        self, graph: StubTopicGraph, runtime: StubRosRuntime, topic: str = "/cmd_vel_in"
+    ) -> None:
         self.graph = graph
         self.runtime = runtime
         self.pub = graph.create_publisher(topic)
@@ -436,7 +463,9 @@ class E2ERun:
     proxy: Optional[StubProxyNode]
     controller: StubController
     results: List[object]
-    timeline: List[Tuple[float, str, float, float]]  # (t, state, applied_v, distance_from_start)
+    timeline: List[
+        Tuple[float, str, float, float]
+    ]  # (t, state, applied_v, distance_from_start)
 
     def odom_topic(self) -> str:
         return "/odom_faulty" if self.proxy is not None else "/odom"
@@ -484,7 +513,11 @@ def run_e2e(
             config=bridge_config or BridgeConfig(watchdog_timeout_s=watchdog_timeout),
             beams=beams,
         )
-        proxy = StubProxyNode(graph, config=proxy_config, profile=proxy_profile) if with_proxy else None
+        proxy = (
+            StubProxyNode(graph, config=proxy_config, profile=proxy_profile)
+            if with_proxy
+            else None
+        )
         if proxy is not None:
             proxy.bind_clock(lambda: bridge.sim_time)  # `use_sim_time` 과 같은 의미
         controller = StubController(graph, runtime)
@@ -532,7 +565,14 @@ def run_e2e(
 
             sample = result.sample
             distance = math.hypot(sample.x - start_xy[0], sample.y - start_xy[1])
-            timeline.append((round(result.t, 6), result.state.value, result.command.linear_x, round(distance, 6)))
+            timeline.append(
+                (
+                    round(result.t, 6),
+                    result.state.value,
+                    result.command.linear_x,
+                    round(distance, 6),
+                )
+            )
 
         return E2ERun(
             graph=graph,

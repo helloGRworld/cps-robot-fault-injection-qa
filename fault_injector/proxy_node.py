@@ -128,9 +128,9 @@ ALL_CHANNELS: tuple[str, ...] = FAULTABLE_CHANNELS + SAFETY_CHANNELS
 class LinkFault:
     """링크 계층 장애 3종 — 채널 하나에 걸리는 값."""
 
-    latency_s: float = 0.0     # 고정 전송 지연 [s]
-    jitter_s: float = 0.0      # 지연 흔들림 ±[s] (균등분포, 0 미만으로는 내려가지 않음)
-    drop_rate: float = 0.0     # 패킷 유실 확률 [0, 1]
+    latency_s: float = 0.0  # 고정 전송 지연 [s]
+    jitter_s: float = 0.0  # 지연 흔들림 ±[s] (균등분포, 0 미만으로는 내려가지 않음)
+    drop_rate: float = 0.0  # 패킷 유실 확률 [0, 1]
 
     def __post_init__(self) -> None:
         if self.latency_s < 0.0:
@@ -156,11 +156,11 @@ class LinkFault:
 class NoiseConfig:
     """센서·명령 잡음 크기(표준편차). 채널마다 단위가 다르므로 필드를 나눠 둔다."""
 
-    cmd_linear_mps: float = 0.0     # /cmd_vel linear.x 잡음 σ [m/s]
+    cmd_linear_mps: float = 0.0  # /cmd_vel linear.x 잡음 σ [m/s]
     cmd_angular_radps: float = 0.0  # /cmd_vel angular.z 잡음 σ [rad/s]
-    odom_xy_m: float = 0.0          # /odom x·y 잡음 σ [m] (각 축 독립)
-    odom_yaw_rad: float = 0.0       # /odom yaw 잡음 σ [rad]
-    scan_range_m: float = 0.0       # /scan 빔 거리 잡음 σ [m] (빔마다 독립)
+    odom_xy_m: float = 0.0  # /odom x·y 잡음 σ [m] (각 축 독립)
+    odom_yaw_rad: float = 0.0  # /odom yaw 잡음 σ [rad]
+    scan_range_m: float = 0.0  # /scan 빔 거리 잡음 σ [m] (빔마다 독립)
 
     def __post_init__(self) -> None:
         for f in self.__dataclass_fields__:
@@ -266,7 +266,9 @@ class UniformFaultProfile:
     def should_drop(self, channel: str, now: float, rng: random.Random) -> bool:
         rate = self.config.link(channel).drop_rate
         if rate <= 0.0:
-            return False          # 확률 0 이면 난수를 뽑지 않는다(스트림 소비도 결정론적으로 유지)
+            return (
+                False  # 확률 0 이면 난수를 뽑지 않는다(스트림 소비도 결정론적으로 유지)
+            )
         if rate >= 1.0:
             return True
         return rng.random() < rate
@@ -278,16 +280,26 @@ class UniformFaultProfile:
                 return payload
             assert isinstance(payload, Twist)
             dv = rng.gauss(0.0, noise.cmd_linear_mps) if noise.cmd_linear_mps else 0.0
-            dw = rng.gauss(0.0, noise.cmd_angular_radps) if noise.cmd_angular_radps else 0.0
+            dw = (
+                rng.gauss(0.0, noise.cmd_angular_radps)
+                if noise.cmd_angular_radps
+                else 0.0
+            )
             return Twist(payload.linear_x + dv, payload.angular_z + dw)
 
         if channel == "odom":
             if noise.odom_xy_m == 0.0 and noise.odom_yaw_rad == 0.0:
                 return payload
             assert isinstance(payload, OdometryFrame)
-            x = payload.x + (rng.gauss(0.0, noise.odom_xy_m) if noise.odom_xy_m else 0.0)
-            y = payload.y + (rng.gauss(0.0, noise.odom_xy_m) if noise.odom_xy_m else 0.0)
-            yaw = payload.yaw + (rng.gauss(0.0, noise.odom_yaw_rad) if noise.odom_yaw_rad else 0.0)
+            x = payload.x + (
+                rng.gauss(0.0, noise.odom_xy_m) if noise.odom_xy_m else 0.0
+            )
+            y = payload.y + (
+                rng.gauss(0.0, noise.odom_xy_m) if noise.odom_xy_m else 0.0
+            )
+            yaw = payload.yaw + (
+                rng.gauss(0.0, noise.odom_yaw_rad) if noise.odom_yaw_rad else 0.0
+            )
             # truth_* 는 건드리지 않는다: 잡음이 위치 추정을 얼마나 틀어놓았는지 재는 기준값이다
             return replace(payload, x=x, y=y, yaw=_wrap_to_pi(yaw))
 
@@ -298,7 +310,9 @@ class UniformFaultProfile:
             sigma = noise.scan_range_m
             # 실제 LiDAR 도 측정 한계 밖 값을 내보내지 않는다 — 포화시켜 물리적 범위를 지킨다
             ranges = tuple(
-                min(payload.range_max, max(payload.range_min, r + rng.gauss(0.0, sigma)))
+                min(
+                    payload.range_max, max(payload.range_min, r + rng.gauss(0.0, sigma))
+                )
                 for r in payload.ranges
             )
             return replace(payload, ranges=ranges)
@@ -327,11 +341,15 @@ class ChannelStats:
     sent: int = 0
     dropped: int = 0
     delivered: int = 0
-    reordered: int = 0          # 도착 순서가 송신 순서와 뒤바뀐 횟수(지터의 부작용)
-    drop_streak: int = 0        # 현재 연속 유실 길이(프레임 수)
-    max_drop_streak: int = 0    # 최대 연속 유실 길이 — 버스트 간섭의 실제 지표(Day 5)
-    max_batch: int = 0          # 한 번의 receive 에서 나온 최대 프레임 수 — 핸드오버 flush 지표(Day 5)
-    delays: list[float] = field(default_factory=list)   # 실제 큐 체류 시간 [s] (수신 시점 측정)
+    reordered: int = 0  # 도착 순서가 송신 순서와 뒤바뀐 횟수(지터의 부작용)
+    drop_streak: int = 0  # 현재 연속 유실 길이(프레임 수)
+    max_drop_streak: int = 0  # 최대 연속 유실 길이 — 버스트 간섭의 실제 지표(Day 5)
+    max_batch: int = (
+        0  # 한 번의 receive 에서 나온 최대 프레임 수 — 핸드오버 flush 지표(Day 5)
+    )
+    delays: list[float] = field(
+        default_factory=list
+    )  # 실제 큐 체류 시간 [s] (수신 시점 측정)
     arrivals: list[float] = field(default_factory=list)  # 도착 시각 [s] — 간격 통계용
 
     def gaps(self) -> list[float]:
@@ -349,7 +367,9 @@ class ChannelStats:
             "reordered": self.reordered,
             "max_drop_streak": self.max_drop_streak,
             "max_batch": self.max_batch,
-            "loss_pct": round(100.0 * self.dropped / self.sent, 2) if self.sent else 0.0,
+            "loss_pct": round(100.0 * self.dropped / self.sent, 2)
+            if self.sent
+            else 0.0,
             "delay_ms": {
                 "mean": round(statistics.fmean(delays_ms), 3) if delays_ms else None,
                 "p95": _round(_percentile(delays_ms, 0.95)),
@@ -389,10 +409,14 @@ class FaultInjector:
         allow_safety_faults: bool = False,
     ) -> None:
         self.config = config
-        self.profile: FaultProfile = profile if profile is not None else UniformFaultProfile(config)
+        self.profile: FaultProfile = (
+            profile if profile is not None else UniformFaultProfile(config)
+        )
         self.allow_safety_faults = allow_safety_faults
         self.seed = config.seed
-        self.stats: dict[str, ChannelStats] = {channel: ChannelStats() for channel in ALL_CHANNELS}
+        self.stats: dict[str, ChannelStats] = {
+            channel: ChannelStats() for channel in ALL_CHANNELS
+        }
         self._rngs: dict[tuple[str, str], random.Random] = {}
         self._queues: dict[str, list[tuple[float, int, object, float]]] = {
             channel: [] for channel in ALL_CHANNELS
@@ -428,9 +452,11 @@ class FaultInjector:
             st.max_drop_streak = max(st.max_drop_streak, st.drop_streak)
             return False
 
-        st.drop_streak = 0        # 유실이 끊겼다 — 버스트 길이 계측용
+        st.drop_streak = 0  # 유실이 끊겼다 — 버스트 길이 계측용
         payload = self.profile.corrupt(channel, payload, self._rng(channel, "noise"))
-        delay = max(0.0, float(self.profile.delay_s(channel, now, self._rng(channel, "delay"))))
+        delay = max(
+            0.0, float(self.profile.delay_s(channel, now, self._rng(channel, "delay")))
+        )
         self._push(channel, payload, now, now + delay)
         return True
 
@@ -447,14 +473,16 @@ class FaultInjector:
         while queue and queue[0][0] <= now + _EPS:
             due, seq, payload, sent = heapq.heappop(queue)
             if seq < self._last_seq[channel]:
-                st.reordered += 1      # 지터로 늦게 도착한 옛 패킷이 새 패킷을 덮어쓰는 상황
+                st.reordered += (
+                    1  # 지터로 늦게 도착한 옛 패킷이 새 패킷을 덮어쓰는 상황
+                )
             self._last_seq[channel] = max(self._last_seq[channel], seq)
             st.delivered += 1
-            st.delays.append(due - sent)   # 설정값이 아니라 실제 체류 시간을 기록한다
+            st.delays.append(due - sent)  # 설정값이 아니라 실제 체류 시간을 기록한다
             st.arrivals.append(now)
             out.append(payload)
         if len(out) > st.max_batch:
-            st.max_batch = len(out)    # 핸드오버 재결합 직후의 '몰림' 크기
+            st.max_batch = len(out)  # 핸드오버 재결합 직후의 '몰림' 크기
         return out
 
     def pending(self, channel: str) -> int:
@@ -554,8 +582,8 @@ class FaultInjectingTransport:
         """도착 예정 시각이 지난 패킷을 목적지로 내보낸다(제어 주기마다 호출)."""
         t = self.now() if now is None else now
         for channel, sink in (
-            ("odom", self.inner.publish_odom),          # type: ignore[attr-defined]
-            ("scan", self.inner.publish_scan),          # type: ignore[attr-defined]
+            ("odom", self.inner.publish_odom),  # type: ignore[attr-defined]
+            ("scan", self.inner.publish_scan),  # type: ignore[attr-defined]
             ("estop_state", self.inner.publish_estop_state),  # type: ignore[attr-defined]
         ):
             for payload in self.injector.receive(channel, t):
@@ -779,7 +807,8 @@ def _travel_after(results: Sequence[BridgeTickResult], t_cut: float) -> float | 
         return None
     p0 = results[start].sample
     return round(
-        max(math.hypot(r.sample.x - p0.x, r.sample.y - p0.y) for r in results[start:]), 5
+        max(math.hypot(r.sample.x - p0.x, r.sample.y - p0.y) for r in results[start:]),
+        5,
     )
 
 
@@ -827,7 +856,13 @@ def _scan_noise_metrics(
             if f.range_min < fr < f.range_max:
                 unclamped.append(fr - cr)
     if not diffs:
-        return {"frames": 0, "beams": 0, "rms_m": None, "rms_unclamped_m": None, "max_m": None}
+        return {
+            "frames": 0,
+            "beams": 0,
+            "rms_m": None,
+            "rms_unclamped_m": None,
+            "max_m": None,
+        }
     return {
         "frames": matched,
         "beams": len(diffs),
@@ -856,12 +891,18 @@ def run_case(
     `fault` 는 리포트에 실리는 설정 사본으로 남는다.
     """
     HeadlessDiffDriveSim, LidarConfig = _load_sim_classes()
-    sim = HeadlessDiffDriveSim(control_period=control_period, lidar=LidarConfig(beams=beams))
+    sim = HeadlessDiffDriveSim(
+        control_period=control_period, lidar=LidarConfig(beams=beams)
+    )
     injector = FaultInjector(fault, profile)
     inner = InMemoryTransport()
     transport = FaultInjectingTransport(inner, injector, clock=lambda: sim.time)
-    runner = SimBridgeRunner(sim, transport, BridgeConfig(watchdog_timeout_s=watchdog_timeout))
-    events = build_demo_script(script, duration=duration, linear=linear, cmd_period=cmd_period)
+    runner = SimBridgeRunner(
+        sim, transport, BridgeConfig(watchdog_timeout_s=watchdog_timeout)
+    )
+    events = build_demo_script(
+        script, duration=duration, linear=linear, cmd_period=cmd_period
+    )
     results = runner.run(duration, events)
     summary = summarize(runner, results, label)
 
@@ -877,10 +918,16 @@ def run_case(
         "stop_distance_m": safety.get("stop_distance_m"),
         "command_zero_latency_s": safety.get("command_zero_latency_s"),
         "full_stop_latency_s": safety.get("full_stop_latency_s"),
-        "stop_reaction_s": _stop_reaction_s(results, t_cut) if t_cut is not None else None,
+        "stop_reaction_s": _stop_reaction_s(results, t_cut)
+        if t_cut is not None
+        else None,
         "cut_travel_m": _travel_after(results, t_cut) if t_cut is not None else None,
-        "applied_cmd_mean_mps": round(statistics.fmean(commands), 5) if commands else None,
-        "applied_cmd_std_mps": round(statistics.pstdev(commands), 5) if len(commands) > 1 else None,
+        "applied_cmd_mean_mps": round(statistics.fmean(commands), 5)
+        if commands
+        else None,
+        "applied_cmd_std_mps": round(statistics.pstdev(commands), 5)
+        if len(commands) > 1
+        else None,
         "odom_noise": _odom_noise_metrics([r.odom for r in results], inner.odom),
         "scan_noise": _scan_noise_metrics([r.scan for r in results], inner.scan),
     }
@@ -898,7 +945,9 @@ def run_case(
 
 def _compact(case: dict[str, object]) -> dict[str, object]:
     """프레임 원자료를 뺀 JSON 안전 사본."""
-    return {key: value for key, value in case.items() if key not in ("results", "inner")}
+    return {
+        key: value for key, value in case.items() if key not in ("results", "inner")
+    }
 
 
 # ────────────────────────────── 데모 ──────────────────────────────
@@ -909,9 +958,9 @@ DEMOS = (
     "drop",
     "noise",
     "sweep",
-    "handover",   # Day 5: Wi-Fi 핸드오버 스파이크
-    "burst",      # Day 5: RF 간섭 버스트 유실
-    "drift",      # Day 5: 센서 드리프트
+    "handover",  # Day 5: Wi-Fi 핸드오버 스파이크
+    "burst",  # Day 5: RF 간섭 버스트 유실
+    "drift",  # Day 5: 센서 드리프트
 )
 
 PROFILE_DEMOS: tuple[str, ...] = ("handover", "burst", "drift")
@@ -929,7 +978,10 @@ def _config_from_args(args: object) -> FaultConfig:
             jitter_s=args.jitter_ms / 1000.0,  # type: ignore[attr-defined]
             drop_rate=args.drop_rate,  # type: ignore[attr-defined]
         ),
-        odom=LinkFault(latency_s=args.odom_latency_ms / 1000.0, drop_rate=args.odom_drop_rate),  # type: ignore[attr-defined]
+        odom=LinkFault(
+            latency_s=args.odom_latency_ms / 1000.0,  # type: ignore[attr-defined]
+            drop_rate=args.odom_drop_rate,  # type: ignore[attr-defined]
+        ),
         scan=LinkFault(drop_rate=args.scan_drop_rate),  # type: ignore[attr-defined]
         noise=NoiseConfig(
             cmd_linear_mps=args.cmd_noise_mps,  # type: ignore[attr-defined]
@@ -939,14 +991,18 @@ def _config_from_args(args: object) -> FaultConfig:
     )
 
 
-def _profile_from_args(args: object, config: FaultConfig | None = None) -> FaultProfile | None:
+def _profile_from_args(
+    args: object, config: FaultConfig | None = None
+) -> FaultProfile | None:
     """데모 이름 → 시간 의존 프로파일 (해당 없으면 None).
 
     헤드리스 데모와 ROS2 노드가 **같은 함수**로 프로파일을 만들게 해서, CLI 로 수치를 맞춘
     조건이 컨테이너의 실 ROS2 스택에서도 같은 모양으로 재현되게 한다. 고정 파라미터는
     `UniformFaultProfile` 로 앞에 깔아 `--latency-ms` 같은 기존 인자와 자연스럽게 겹친다.
     """
-    base = UniformFaultProfile(config if config is not None else _config_from_args(args))
+    base = UniformFaultProfile(
+        config if config is not None else _config_from_args(args)
+    )
     demo = getattr(args, "demo", "baseline")
     if demo == "handover":
         spike = HandoverSpikeProfile(
@@ -1058,7 +1114,9 @@ def _case_line(name: str, case: dict[str, object]) -> str:
     proxy = case["proxy"]["channels"]  # type: ignore[index]
     cmd = proxy["cmd_vel"]  # type: ignore[index]
     delay = cmd["delay_ms"]  # type: ignore[index]
-    delay_txt = "-" if delay["mean"] is None else f"{delay['mean']:.0f}/{delay['p95']:.0f} ms"
+    delay_txt = (
+        "-" if delay["mean"] is None else f"{delay['mean']:.0f}/{delay['p95']:.0f} ms"
+    )
     return (
         f"  {name:<9} first_cmd={_fmt_s(m['first_command_t']):>6}  "  # type: ignore[index]
         f"trips={m['watchdog_trips']}  "  # type: ignore[index]
@@ -1089,7 +1147,9 @@ def _print_demo(payload: dict[str, object], args: object) -> None:
             f"[sweep] /cmd_vel 유실률 → Watchdog (seed={args.seed}, heartbeat={args.cmd_period:.2f}s, "
             f"watchdog={args.watchdog_timeout:.2f}s, cut at {args.duration * 0.4:.1f}s)"
         )
-        print("  drop   delivered/sent(+inflight)  trips  first_cmd  react   cut_travel   distance")
+        print(
+            "  drop   delivered/sent(+inflight)  trips  first_cmd  react   cut_travel   distance"
+        )
         for row in rows:  # type: ignore[union-attr]
             print(
                 f"  {row['drop_rate']:>4.0%}   {row['delivered']:>4}/{row['sent']:<4}(+{row['pending']:<2})       "
@@ -1135,7 +1195,9 @@ def _print_demo(payload: dict[str, object], args: object) -> None:
             )
         if demo == "noise" or demo == "drift":
             print(_noise_line(faulty))
-            same_physics = baseline["metrics"]["final_x_m"] == faulty["metrics"]["final_x_m"]  # type: ignore[index]
+            same_physics = (
+                baseline["metrics"]["final_x_m"] == faulty["metrics"]["final_x_m"]
+            )  # type: ignore[index]
             print(f"  physics identical to baseline: {same_physics}")
             if demo == "drift":
                 print(
@@ -1156,40 +1218,111 @@ def _print_demo(payload: dict[str, object], args: object) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     import argparse
 
-    parser = argparse.ArgumentParser(description="ROS2 토픽 지연·지터·유실·잡음 주입 프록시")
+    parser = argparse.ArgumentParser(
+        description="ROS2 토픽 지연·지터·유실·잡음 주입 프록시"
+    )
     parser.add_argument("--mode", choices=("headless", "ros2"), default="headless")
     parser.add_argument("--demo", choices=DEMOS, default="baseline")
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--duration", type=float, default=4.0, help="[s] 시뮬레이션 시간")
+    parser.add_argument(
+        "--duration", type=float, default=4.0, help="[s] 시뮬레이션 시간"
+    )
     parser.add_argument("--linear", type=float, default=0.3, help="[m/s] 데모 선속도")
-    parser.add_argument("--cmd-period", type=float, default=0.1, help="[s] /cmd_vel 하트비트")
+    parser.add_argument(
+        "--cmd-period", type=float, default=0.1, help="[s] /cmd_vel 하트비트"
+    )
     parser.add_argument("--watchdog-timeout", type=float, default=0.5, help="[s]")
-    parser.add_argument("--latency-ms", type=float, default=0.0, help="[ms] /cmd_vel 고정 지연")
-    parser.add_argument("--jitter-ms", type=float, default=0.0, help="[ms] /cmd_vel 지연 지터 ±")
-    parser.add_argument("--drop-rate", type=float, default=0.0, help="/cmd_vel 유실 확률")
-    parser.add_argument("--odom-latency-ms", type=float, default=0.0, help="[ms] /odom 지연")
-    parser.add_argument("--odom-drop-rate", type=float, default=0.0, help="/odom 유실 확률")
-    parser.add_argument("--scan-drop-rate", type=float, default=0.0, help="/scan 유실 확률")
-    parser.add_argument("--cmd-noise-mps", type=float, default=0.0, help="[m/s] 명령 선속도 잡음 σ")
-    parser.add_argument("--odom-noise-mm", type=float, default=0.0, help="[mm] /odom 위치 잡음 σ")
-    parser.add_argument("--scan-noise-mm", type=float, default=0.0, help="[mm] /scan 거리 잡음 σ")
+    parser.add_argument(
+        "--latency-ms", type=float, default=0.0, help="[ms] /cmd_vel 고정 지연"
+    )
+    parser.add_argument(
+        "--jitter-ms", type=float, default=0.0, help="[ms] /cmd_vel 지연 지터 ±"
+    )
+    parser.add_argument(
+        "--drop-rate", type=float, default=0.0, help="/cmd_vel 유실 확률"
+    )
+    parser.add_argument(
+        "--odom-latency-ms", type=float, default=0.0, help="[ms] /odom 지연"
+    )
+    parser.add_argument(
+        "--odom-drop-rate", type=float, default=0.0, help="/odom 유실 확률"
+    )
+    parser.add_argument(
+        "--scan-drop-rate", type=float, default=0.0, help="/scan 유실 확률"
+    )
+    parser.add_argument(
+        "--cmd-noise-mps", type=float, default=0.0, help="[m/s] 명령 선속도 잡음 σ"
+    )
+    parser.add_argument(
+        "--odom-noise-mm", type=float, default=0.0, help="[mm] /odom 위치 잡음 σ"
+    )
+    parser.add_argument(
+        "--scan-noise-mm", type=float, default=0.0, help="[mm] /scan 거리 잡음 σ"
+    )
     # ── Day 5: 시간 의존 프로파일 ────────────────────────────────
-    parser.add_argument("--window-jitter", type=float, default=0.0, help="[s] 스파이크·버스트 시작 시각 흔들림 ±")
-    parser.add_argument("--spike-period", type=float, default=3.0, help="[s] 핸드오버 주기")
-    parser.add_argument("--spike-duration", type=float, default=0.8, help="[s] 링크가 끊긴 채로 있는 시간")
-    parser.add_argument("--spike-first", type=float, default=1.0, help="[s] 첫 핸드오버 시각")
-    parser.add_argument("--spike-residual-ms", type=float, default=20.0, help="[ms] 재결합 후 남는 지연")
-    parser.add_argument("--spike-loss", type=float, default=0.0, help="핸드오버 구간 유실률")
-    parser.add_argument("--burst-period", type=float, default=1.5, help="[s] 간섭 버스트 주기")
-    parser.add_argument("--burst-length", type=float, default=0.6, help="[s] 버스트 길이(연속 유실 구간)")
-    parser.add_argument("--burst-first", type=float, default=0.5, help="[s] 첫 버스트 시각")
-    parser.add_argument("--burst-loss", type=float, default=1.0, help="버스트 구간 유실률")
-    parser.add_argument("--burst-latency-ms", type=float, default=0.0, help="[ms] 버스트 중 재전송 지연")
-    parser.add_argument("--drift-mmps", type=float, default=20.0, help="[mm/s] /odom 위치 드리프트율")
-    parser.add_argument("--drift-yaw-mradps", type=float, default=10.0, help="[mrad/s] /odom yaw 드리프트율")
-    parser.add_argument("--drift-scan-mmps", type=float, default=0.0, help="[mm/s] /scan 거리 드리프트율")
-    parser.add_argument("--drift-heading-deg", type=float, default=0.0, help="[deg] 위치 드리프트 방향")
-    parser.add_argument("--drift-start", type=float, default=0.0, help="[s] 드리프트 시작 시각")
+    parser.add_argument(
+        "--window-jitter",
+        type=float,
+        default=0.0,
+        help="[s] 스파이크·버스트 시작 시각 흔들림 ±",
+    )
+    parser.add_argument(
+        "--spike-period", type=float, default=3.0, help="[s] 핸드오버 주기"
+    )
+    parser.add_argument(
+        "--spike-duration",
+        type=float,
+        default=0.8,
+        help="[s] 링크가 끊긴 채로 있는 시간",
+    )
+    parser.add_argument(
+        "--spike-first", type=float, default=1.0, help="[s] 첫 핸드오버 시각"
+    )
+    parser.add_argument(
+        "--spike-residual-ms", type=float, default=20.0, help="[ms] 재결합 후 남는 지연"
+    )
+    parser.add_argument(
+        "--spike-loss", type=float, default=0.0, help="핸드오버 구간 유실률"
+    )
+    parser.add_argument(
+        "--burst-period", type=float, default=1.5, help="[s] 간섭 버스트 주기"
+    )
+    parser.add_argument(
+        "--burst-length",
+        type=float,
+        default=0.6,
+        help="[s] 버스트 길이(연속 유실 구간)",
+    )
+    parser.add_argument(
+        "--burst-first", type=float, default=0.5, help="[s] 첫 버스트 시각"
+    )
+    parser.add_argument(
+        "--burst-loss", type=float, default=1.0, help="버스트 구간 유실률"
+    )
+    parser.add_argument(
+        "--burst-latency-ms", type=float, default=0.0, help="[ms] 버스트 중 재전송 지연"
+    )
+    parser.add_argument(
+        "--drift-mmps", type=float, default=20.0, help="[mm/s] /odom 위치 드리프트율"
+    )
+    parser.add_argument(
+        "--drift-yaw-mradps",
+        type=float,
+        default=10.0,
+        help="[mrad/s] /odom yaw 드리프트율",
+    )
+    parser.add_argument(
+        "--drift-scan-mmps",
+        type=float,
+        default=0.0,
+        help="[mm/s] /scan 거리 드리프트율",
+    )
+    parser.add_argument(
+        "--drift-heading-deg", type=float, default=0.0, help="[deg] 위치 드리프트 방향"
+    )
+    parser.add_argument(
+        "--drift-start", type=float, default=0.0, help="[s] 드리프트 시작 시각"
+    )
     parser.add_argument("--beams", type=int, default=181)
     parser.add_argument("--control-period", type=float, default=0.02)
     parser.add_argument("--node-name", default="fault_proxy")
@@ -1206,7 +1339,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.mode == "ros2":
         if not ROS2_AVAILABLE:
             print(f"ROS2 모드를 쓸 수 없습니다 — {ROS2_IMPORT_ERROR}")
-            print("힌트: docker compose -f docker/docker-compose.yml run --rm ros2-sim bash")
+            print(
+                "힌트: docker compose -f docker/docker-compose.yml run --rm ros2-sim bash"
+            )
             return 2
         print(f"장애 주입 프록시 기동: {args.node_name} (Ctrl-C 로 종료)")
         run_proxy_node(

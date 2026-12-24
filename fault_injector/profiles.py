@@ -93,7 +93,9 @@ def _unit_noise(seed: int, tag: str, index: int) -> float:
     소비 순서가 밀려 잡음 실현값까지 달라지고, 그러면 "무엇 때문에 결과가 달라졌는가"를
     분리할 수 없기 때문이다. 해시는 호출 순서·프로세스와 무관하게 같은 값을 준다.
     """
-    digest = hashlib.blake2b(f"{seed}:{tag}:{index}".encode("utf-8"), digest_size=8).digest()
+    digest = hashlib.blake2b(
+        f"{seed}:{tag}:{index}".encode("utf-8"), digest_size=8
+    ).digest()
     return int.from_bytes(digest, "big") / float(1 << 63) - 1.0
 
 
@@ -118,11 +120,17 @@ class CycleWindow:
 
     def __post_init__(self) -> None:
         if not math.isfinite(self.period_s) or self.period_s <= 0.0:
-            raise ValueError(f"period_s 는 0 보다 큰 유한값이어야 합니다: {self.period_s}")
+            raise ValueError(
+                f"period_s 는 0 보다 큰 유한값이어야 합니다: {self.period_s}"
+            )
         if not math.isfinite(self.duration_s) or self.duration_s <= 0.0:
-            raise ValueError(f"duration_s 는 0 보다 큰 유한값이어야 합니다: {self.duration_s}")
+            raise ValueError(
+                f"duration_s 는 0 보다 큰 유한값이어야 합니다: {self.duration_s}"
+            )
         if self.period_jitter_s < 0.0:
-            raise ValueError(f"period_jitter_s 는 0 이상이어야 합니다: {self.period_jitter_s}")
+            raise ValueError(
+                f"period_jitter_s 는 0 이상이어야 합니다: {self.period_jitter_s}"
+            )
         if self.duration_s + 2.0 * self.period_jitter_s >= self.period_s:
             raise ValueError(
                 "구간이 이웃 주기와 겹칩니다 — duration + 2·jitter < period 여야 합니다 "
@@ -206,7 +214,9 @@ class HandoverSpikeProfile:
 
     def __post_init__(self) -> None:
         if self.residual_latency_s < 0.0:
-            raise ValueError(f"residual_latency_s 는 0 이상이어야 합니다: {self.residual_latency_s}")
+            raise ValueError(
+                f"residual_latency_s 는 0 이상이어야 합니다: {self.residual_latency_s}"
+            )
         if not 0.0 <= self.loss_rate <= 1.0:
             raise ValueError(f"loss_rate 는 0~1 이어야 합니다: {self.loss_rate}")
         object.__setattr__(
@@ -235,13 +245,13 @@ class HandoverSpikeProfile:
         if channel not in self.channels or not self.window.active(now):
             return False
         if self.loss_rate <= 0.0:
-            return False                      # 확률 0 이면 난수를 뽑지 않는다(스트림 보존)
+            return False  # 확률 0 이면 난수를 뽑지 않는다(스트림 보존)
         if self.loss_rate >= 1.0:
             return True
         return rng.random() < self.loss_rate
 
     def corrupt(self, channel: str, payload: object, rng: object) -> object:
-        return payload                        # 핸드오버는 값을 망가뜨리지 않는다 — 도착만 미룬다
+        return payload  # 핸드오버는 값을 망가뜨리지 않는다 — 도착만 미룬다
 
     def describe(self) -> str:
         return (
@@ -277,7 +287,9 @@ class BurstLossProfile:
         if not 0.0 <= self.loss_rate <= 1.0:
             raise ValueError(f"loss_rate 는 0~1 이어야 합니다: {self.loss_rate}")
         if self.extra_latency_s < 0.0:
-            raise ValueError(f"extra_latency_s 는 0 이상이어야 합니다: {self.extra_latency_s}")
+            raise ValueError(
+                f"extra_latency_s 는 0 이상이어야 합니다: {self.extra_latency_s}"
+            )
         object.__setattr__(
             self,
             "window",
@@ -310,7 +322,9 @@ class BurstLossProfile:
         return payload
 
     def describe(self) -> str:
-        extra = f", +{self.extra_latency_s * 1000:.0f}ms" if self.extra_latency_s else ""
+        extra = (
+            f", +{self.extra_latency_s * 1000:.0f}ms" if self.extra_latency_s else ""
+        )
         return (
             f"burst[{_channel_text(self.channels)}]: {self.window.describe()}, "
             f"loss {self.loss_rate:.0%}{extra}"
@@ -341,11 +355,11 @@ class SensorDriftProfile:
     기준값이기 때문이다(잡음과 같은 원칙).
     """
 
-    odom_drift_mps: float = 0.0        # /odom 위치 바이어스 증가율 [m/s]
-    yaw_drift_radps: float = 0.0       # /odom yaw 바이어스 증가율 [rad/s]
-    scan_drift_mps: float = 0.0        # /scan 거리 바이어스 증가율 [m/s]
-    heading_rad: float = 0.0           # 위치 바이어스가 자라는 방향(로봇 정면 = 0)
-    start_s: float = 0.0               # 이 시각부터 드리프트 시작(주행 구간만 흉내낼 때)
+    odom_drift_mps: float = 0.0  # /odom 위치 바이어스 증가율 [m/s]
+    yaw_drift_radps: float = 0.0  # /odom yaw 바이어스 증가율 [rad/s]
+    scan_drift_mps: float = 0.0  # /scan 거리 바이어스 증가율 [m/s]
+    heading_rad: float = 0.0  # 위치 바이어스가 자라는 방향(로봇 정면 = 0)
+    start_s: float = 0.0  # 이 시각부터 드리프트 시작(주행 구간만 흉내낼 때)
     channels: tuple[str, ...] = ("odom", "scan")
 
     def __post_init__(self) -> None:
@@ -356,20 +370,20 @@ class SensorDriftProfile:
 
     # ── FaultProfile ──────────────────────────────────────────
     def delay_s(self, channel: str, now: float, rng: object) -> float:
-        return 0.0                         # 드리프트는 시간 지연이 아니다
+        return 0.0  # 드리프트는 시간 지연이 아니다
 
     def should_drop(self, channel: str, now: float, rng: object) -> bool:
-        return False                       # 드리프트는 유실이 아니다
+        return False  # 드리프트는 유실이 아니다
 
     def corrupt(self, channel: str, payload: object, rng: object) -> object:
         if channel not in self.channels:
             return payload
         stamp = getattr(payload, "stamp", None)
-        if stamp is None:                  # 타임스탬프를 모르는 페이로드는 건드리지 않는다
+        if stamp is None:  # 타임스탬프를 모르는 페이로드는 건드리지 않는다
             return payload
         elapsed = float(stamp) - self.start_s
         if elapsed <= 0.0:
-            return payload                 # 드리프트 시작 전
+            return payload  # 드리프트 시작 전
 
         if channel == "odom":
             if not isinstance(payload, OdometryFrame):
@@ -387,7 +401,8 @@ class SensorDriftProfile:
                 return payload
             bias = self.scan_drift_mps * elapsed
             ranges = tuple(
-                min(payload.range_max, max(payload.range_min, r + bias)) for r in payload.ranges
+                min(payload.range_max, max(payload.range_min, r + bias))
+                for r in payload.ranges
             )
             return replace(payload, ranges=ranges)
 
@@ -404,7 +419,9 @@ class SensorDriftProfile:
         if self.scan_drift_mps:
             parts.append(f"scan {self.scan_drift_mps * 1000:.1f}mm/s")
         body = ", ".join(parts) if parts else "no drift"
-        return f"drift[{_channel_text(self.channels)}]: {body}, from {self.start_s:.2f}s"
+        return (
+            f"drift[{_channel_text(self.channels)}]: {body}, from {self.start_s:.2f}s"
+        )
 
 
 # ────────────────────────────── 합성 ──────────────────────────────
@@ -439,7 +456,9 @@ class LayeredProfile:
         return payload
 
     def describe(self) -> str:
-        return " + ".join(text for text in (describe_profile(p) for p in self.profiles) if text)
+        return " + ".join(
+            text for text in (describe_profile(p) for p in self.profiles) if text
+        )
 
 
 def layered(base: object, *extra: object) -> object:

@@ -17,7 +17,9 @@ PROBE_PATH = REPO_ROOT / "docker" / "e2e" / "ros2_e2e_probe.py"
 
 
 def load_probe_module() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("ros2_e2e_probe_under_test", PROBE_PATH)
+    spec = importlib.util.spec_from_file_location(
+        "ros2_e2e_probe_under_test", PROBE_PATH
+    )
     assert spec and spec.loader, f"프로브를 읽지 못했다: {PROBE_PATH}"
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module

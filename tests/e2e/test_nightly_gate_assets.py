@@ -30,25 +30,52 @@ def test_probe_writes_the_four_pieces_a_night_failure_needs(tmp_path) -> None:
         "notes": ["discovery=ok"],
         "error": "명령이 흘렀는데 로봇이 0.010 m 밖에 안 움직였다",
     }
-    timeline = [{"t": 0.0, "event": "nodes_up", "nodes": 3}, {"t": 4.1, "event": "verdict", "ok": False}]
-    topics = {"topics": {"/cmd_vel": {"types": ["geometry_msgs/msg/Twist"], "publishers": 1, "subscribers": 1}}}
+    timeline = [
+        {"t": 0.0, "event": "nodes_up", "nodes": 3},
+        {"t": 4.1, "event": "verdict", "ok": False},
+    ]
+    topics = {
+        "topics": {
+            "/cmd_vel": {
+                "types": ["geometry_msgs/msg/Twist"],
+                "publishers": 1,
+                "subscribers": 1,
+            }
+        }
+    }
     env = {"ros_distro": "humble", "python": "3.10.12", "cpu_count": 2}
 
     probe._write_artifacts(str(tmp_path), result, timeline, topics, env)
 
     for name in ("probe.json", "timeline.jsonl", "topics.json", "env.json"):
-        assert (tmp_path / name).is_file(), f"{name} 이 없다 — 야간 실패의 현장이 사라진다"
-    assert json.loads((tmp_path / "probe.json").read_text(encoding="utf-8"))["ok"] is False
-    events = [json.loads(line) for line in (tmp_path / "timeline.jsonl").read_text(encoding="utf-8").splitlines()]
+        assert (tmp_path / name).is_file(), (
+            f"{name} 이 없다 — 야간 실패의 현장이 사라진다"
+        )
+    assert (
+        json.loads((tmp_path / "probe.json").read_text(encoding="utf-8"))["ok"] is False
+    )
+    events = [
+        json.loads(line)
+        for line in (tmp_path / "timeline.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
     assert [e["event"] for e in events] == ["nodes_up", "verdict"]
-    assert json.loads((tmp_path / "env.json").read_text(encoding="utf-8"))["ros_distro"] == "humble"
+    assert (
+        json.loads((tmp_path / "env.json").read_text(encoding="utf-8"))["ros_distro"]
+        == "humble"
+    )
 
 
-def test_probe_never_fails_the_run_just_because_evidence_cannot_be_written(tmp_path) -> None:
+def test_probe_never_fails_the_run_just_because_evidence_cannot_be_written(
+    tmp_path,
+) -> None:
     probe = load_probe_module()
     blocked = tmp_path / "as-a-file"
     blocked.write_text("not a directory", encoding="utf-8")
-    probe._write_artifacts(str(blocked / "sub"), {"ok": True}, [], {}, {})  # 예외가 나면 실패한다
+    probe._write_artifacts(
+        str(blocked / "sub"), {"ok": True}, [], {}, {}
+    )  # 예외가 나면 실패한다
 
 
 def test_probe_declares_the_artifact_flag_and_the_four_files() -> None:
@@ -61,7 +88,13 @@ def test_probe_declares_the_artifact_flag_and_the_four_files() -> None:
 # ────────────────────────────── 진입 스크립트 ──────────────────────────────
 def test_run_script_plan_shows_where_evidence_goes() -> None:
     result = subprocess.run(
-        ["bash", str(RUN_SCRIPT), "--print-plan", "--artifacts-dir", "reports/nightly/run1"],
+        [
+            "bash",
+            str(RUN_SCRIPT),
+            "--print-plan",
+            "--artifacts-dir",
+            "reports/nightly/run1",
+        ],
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
@@ -71,7 +104,10 @@ def test_run_script_plan_shows_where_evidence_goes() -> None:
 
 
 def test_run_script_still_has_valid_syntax() -> None:
-    assert subprocess.run(["bash", "-n", str(RUN_SCRIPT)], capture_output=True).returncode == 0
+    assert (
+        subprocess.run(["bash", "-n", str(RUN_SCRIPT)], capture_output=True).returncode
+        == 0
+    )
 
 
 # ────────────────────────────── 워크플로 ──────────────────────────────
@@ -97,10 +133,14 @@ def test_the_nightly_job_measures_jitter_before_it_judges_time() -> None:
 
 def test_the_nightly_job_uploads_evidence_even_when_it_is_red() -> None:
     steps = _jobs()["nightly-e2e-gate"]["steps"]
-    uploads = [s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact")]
+    uploads = [
+        s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact")
+    ]
     assert uploads, "증적을 올리지 않으면 야간 빨간불에는 아무것도 남지 않는다"
     assert any(s.get("if") == "always()" for s in uploads)
-    assert any("reports/nightly/" in str(s.get("with", {}).get("path", "")) for s in uploads)
+    assert any(
+        "reports/nightly/" in str(s.get("with", {}).get("path", "")) for s in uploads
+    )
     assert any(int(s.get("with", {}).get("retention-days", 0)) >= 30 for s in uploads)
 
 
