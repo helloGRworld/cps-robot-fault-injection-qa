@@ -22,7 +22,7 @@
 | `baseline.json` | 레거시 현재 기준선 — 분리 전(raw)과 분리 후(gated) 수치를 나란히 기록하고 `cleanup`(cppcheck 1건 정리) 이력 포함 |
 | `suppression_ledger.py` | 억제 주석(`cppcheck-suppress`·`# noqa`·`# nosec`)을 COMMENT 토큰에서만 스캔해 대장과 대조 — 미등록·만료·사유 누락·필드 누락·날짜 오류·stale·TTL 초과 시 FAIL(종료 코드 1) |
 | `suppressions.json` | 억제 관리 대장(schema 1) — `scope`(experiments/static_analysis) · `policy.ttl_limit_days` 365 · 항목 23개(`tool`·`rule_id`·`file`·`reason`·`owner`·`created_on`·`expires_on`) |
-| `legacy_suppressions_report.py` | 관리 범위 밖 레거시 억제 주석(#4 기준 130건 · 46파일 → #5 웨이브 1·#7 E731 정리 후 104건 · 33파일)을 규칙·디렉터리 버킷·사유 유무로 집계하고 점진 등록 웨이브를 매기는 정보성 리포트(비차단) |
+| `legacy_suppressions_report.py` | 관리 범위 밖 레거시 억제 주석(#4 기준 130건 · 46파일 → #5 웨이브 1·#7 E731·#8 E402 웨이브 2 정리 후 67건 · 27파일)을 규칙·디렉터리 버킷·사유 유무로 집계하고 점진 등록 웨이브를 매기는 정보성 리포트(비차단) |
 | `misra_probe.py` | `cppcheck --addon=misra` 실측 프로브 — 실행 가능 여부·규칙 ID별 참고 매핑·규칙 텍스트 부재 한계를 정보성으로 기록(비차단, 인증 아님) |
 | `mutation_compare.py` | 정적 vs 동적(뮤테이션) 검출 비교 — 뮤턴트 12종을 ruff·mypy `--strict`·bandit 과 pytest 단위 테스트로 각각 실측해 4사분면(정적만·동적만·둘 다·생존) 행렬을 판정(정적 분석 QA #5) |
 | `mutation_samples/python/` | 뮤턴트 12종(`m01`~`m12`)과 뮤턴트별 pytest 테스트 12파일 — 표본·테스트 모두 억제 주석 없음 |
@@ -30,6 +30,7 @@
 | `mutation_samples/c/` | C 뮤턴트 10종(`c01`~`c10`) — 각 파일의 `main()` 이 테스트 하네스, 억제 주석 없음 |
 | `bucket_budget.py` | 래칫 버킷별 예산 게이트 — critical_security(zero_growth) · type_bug(capped) · style(budget) 정책을 `bucket_policy.json` 으로 적용하고 도구·폴더·규칙별 상한을 본다(정적 분석 QA #6) |
 | `bucket_policy.json` | 버킷별 정책(schema 1) — 기준선·상한·감축 목표와 도구·폴더·규칙별 상한(목록에 없는 항목은 상한 0으로 간주) |
+| `static_junit.py` | 게이트 결과 JSON 5종(ratchet·bucket-budget·suppression-ledger·mutation-compare·c-mutation-compare)을 표준 JUnit XML 하나로 접는 비차단 리포터 — 종료 코드 0(쓰기 실패만 2), 리포트 누락은 skipped·깨진 JSON은 failure(정적 분석 QA #8) |
 
 ## 도구별 역할과 검출 범주
 
@@ -598,11 +599,63 @@ python3 experiments/static_analysis/suppression_ledger.py --ledger experiments/s
   **CI 런 `51508537336` success**(pytest 1,088 passed · 72 skipped = 1,160 · GoogleTest 30/30 ·
   Robot suites 24+27 · ROS2 docker e2e smoke). 워크플로는 legacy 단계 이름 116→104만 갱신했다.
 
+## JUnit 리포트·E402 웨이브 2 — 정적 분석 QA #8
+
+#7 에서 남긴 두 숙제를 마무리했다 — 레거시 억제 `E402` 98건의 웨이브 2 정리와, 게이트 결과 JSON 5종을
+표준 JUnit XML 한 장으로 접는 `static_junit.py` 다.
+
+```bash
+ruff check --select E,F,W,B,S,UP,I,RUF100 --exclude experiments/static_analysis .   # 미사용 E402 noqa 37건
+python3 experiments/static_analysis/static_junit.py \
+    --reports reports/static-analysis \
+    --out reports/static-analysis/static-analysis-junit.xml   # 5 suites · 59 testcases · 0 failure · 0 skipped
+python3 experiments/static_analysis/legacy_suppressions_report.py \
+    --json reports/static-analysis/legacy-suppressions.json --md reports/static-analysis/legacy-suppressions.md   # 67건 · 27파일
+```
+
+| 스위트 | 테스트케이스 | 개수 |
+|---|---|---|
+| ratchet | 도구 4개 + 합계 게이트 | 5 |
+| bucket-budget | 버킷 3개 + 전체 게이트 | 4 |
+| suppression-ledger | 대장 23개 + 전체 게이트 | 24 |
+| mutation-compare | 뮤턴트 12개 + 행렬 + 전체 게이트 | 14 |
+| c-mutation-compare | 뮤턴트 10개 + 행렬 + 전체 게이트 | 12 |
+
+- **E402 웨이브 2 — 미사용 noqa 37건 제거**: `RUF100`(미사용 noqa)을 `E,F,W,B,S,UP,I` 와 함께
+  돌려 E402 noqa 98건 중 37건이 미사용임을 확인해 10파일에서 지웠다.
+  `experiments/wireless/day6~day13/gen_charts.py` 8파일 34건(`matplotlib.use("Agg")` 직후 import를
+  ruff 0.17.8 이 E402로 보지 않음) · `physical_ai/constrained_recal.py` 2건 ·
+  `guard_aware_drift.py` 1건(`except ImportError` 블록 안 `sys.path` 조정 뒤 import). 코드 변경 0 ·
+  `py_compile` OK · 저장소 전체 ruff E402 는 기존 physical_ai 10건 그대로. 남은 61건은
+  `sys.path` 부트스트랩 직후 import 등 실제로 필요한 곳이라 유지했다.
+- **범위 밖 레거시 억제 104건·33파일 → 67건·27파일**: E402 98→61건(32→22파일) · BLE001 4 ·
+  B018 1 · SLF001 1, 사유 있음 8→7 / 없음 96→60, 웨이브 [98, 5, 1] → [61, 5, 1],
+  experiments/wireless 64→30 · experiments/physical_ai 11→8 · experiments 22 · tests/unit 4 ·
+  tests/keywords 3. 갱신한 `test_legacy_suppressions_report.py` 계약은 67건/27파일 · E402 61 ·
+  사유 7/60 · 웨이브 [61, 5, 1] · physical_ai 8건이다.
+- **`static_junit.py`**: `testsuites`/`testsuite`/`testcase`/`failure`/`skipped`/`system-out` 과
+  `tests`·`failures`·`errors`·`skipped`·`time`·`timestamp` 속성. 실패는 `failure message` + detail,
+  리포트 JSON 누락은 `skipped`(report not found), 깨진 JSON은 `failure`(report invalid), 버킷 WARN은
+  통과 + `system-out`. CI 실측 XML 은 `tests=59 failures=0 errors=0 skipped=0 time=49.13` 이고 로그에
+  `[static-junit] tests=59 failures=0 skipped=0 suites=5` 가 남는다.
+- **단위 테스트 14건 추가(`tests/unit/test_static_junit.py`)**: 행복 경로 2 · 실패 message 6 ·
+  누락→skipped/깨짐→failure 2 · 이스케이프·unknown 2 · CLI 2. assert 87건은 ruff S101·bandit
+  B101(test_idiom)로 분리돼 gated 6,190 은 그대로고 raw만 ruff 9,708→9,795 · bandit
+  4,287→4,374 로 늘었다.
+- **워크플로**: `static-analysis.yml` 에 `JUnit report` 단계(`if: always()`) · `Upload JUnit report`
+  아티팩트(`static-analysis-junit`, 14일) · 게이트 JSON 5단계에 `if: always()` · 단위 테스트 목록에
+  `test_static_junit.py` · legacy 단계명 104→67건. 워크플로 커밋 `96160ab` · 코드 커밋 `d087680`.
+- **CI**: **Static analysis 런 `51513360771` success**(bucket PASS 16.13 s · ratchet PASS 15.73 s ·
+  ledger 23=23 · legacy 67건·27파일 · JUnit 59/0/0 · 단위 141 passed·1 skipped) · **CI 런
+  `51513360648` attempt 2 success**(pytest 1,102 passed · 72 skipped = 1,174 · GoogleTest 30/30 ·
+  Robot suites 24+27 · ROS2 docker e2e smoke). attempt 1 은 `test_physical_ai_qa` 2건이 실행 시간
+  타이밍으로 실패(2 failed · 1,100 passed · 72 skipped)해 같은 커밋을 재실행해 success였다.
+
 ## 한계와 다음
 
 - 억제 대장은 관리 범위(`experiments/static_analysis`) 안의 주석 토큰만 센다. C 블록 주석이
   여러 줄에 걸쳐 `cppcheck-suppress` 를 담는 특이한 형식은 줄 단위 스캔이라 놓칠 수 있고,
-  레거시 범위 밖 104건(`E402` 98 · `BLE001` 4 · `B018` 1 · `SLF001` 1)은 정보성 수치·분류 리포트만 남긴다(점진적 등록 후보).
+  레거시 범위 밖 67건(`E402` 61 · `BLE001` 4 · `B018` 1 · `SLF001` 1)은 정보성 수치·분류 리포트만 남긴다(점진적 등록 후보).
 - 심화 C 샘플은 7종, 심화 Python 샘플은 11종이다. cppcheck ID 는 버전에 따라 갈릴 수 있다(`compareValueOutOfTypeRangeError`
   vs `knownConditionTrueFalse` 사례) — 2.16.2·2.22.0 양쪽에서 같은 ID 로 나오는 것만 채택했다.
   Python 심화 샘플도 도구 버전이 바뀌면 규칙 ID 가 달라질 수 있다(현재 ruff 0.17.8 · mypy 2.5.0 · bandit 1.9.4).
@@ -616,6 +669,6 @@ python3 experiments/static_analysis/suppression_ledger.py --ledger experiments/s
   버전을 함께 남긴다). 래칫 비교는 규칙별 정확 일치라 ruff/mypy/bandit 버전을 올리는 커밋에서는
   `--update-baseline` 으로 기준선을 함께 갱신해야 한다. mypy repo 요약은 `--no-site-packages` 로
   설치 패키지 영향을 없애고 `--exclude experiments/static_analysis` 로 엄격 범위를 빼 로컬과 CI 수치를 같게 했다.
-- 다음 단계 후보: 레거시 억제 웨이브 1 나머지(`E402` 98), C 뮤턴트를 GoogleTest 하네스로
+- 다음 단계 후보: 남은 `E402` 61건(`sys.path` 부트스트랩 정리·테스트 `conftest` 이동), C 뮤턴트를 GoogleTest 하네스로
   확장, style 다음 감축 배치(`E501` 4,867 → 함수 분리·메시지 축약). 뮤테이션 비교는 Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
   커버리지 자체(브랜치·뮤테이션 스코어)를 재는 것이 아니다.

@@ -1214,3 +1214,65 @@ python3 -m pytest tests/unit/test_bucket_budget.py tests/unit/test_legacy_suppre
   ledger 23=23 · legacy 104건·33파일 · 단위 127 passed·1 skipped) · **CI 런 `51508537336` success**
   (pytest 1,088 passed · 72 skipped = 1,160 · GoogleTest 30/30 · Robot suites 24+27 · ROS2 docker e2e
   smoke). 로컬 전체 `pytest`는 1,159 passed + 1 skipped(exit 0, c_mutation gcc skip)였다.
+
+## 42. E402 웨이브 2 와 JUnit 리포트 연동 (정적 분석 QA #8)
+
+```bash
+ruff check --select E,F,W,B,S,UP,I,RUF100 --exclude experiments/static_analysis .   # 미사용 E402 noqa 37건 확인
+python3 experiments/static_analysis/static_junit.py \
+    --reports reports/static-analysis \
+    --out reports/static-analysis/static-analysis-junit.xml   # 5 suites · 59 testcases · 0 failure · 0 skipped
+python3 experiments/static_analysis/legacy_suppressions_report.py \
+    --json reports/static-analysis/legacy-suppressions.json --md reports/static-analysis/legacy-suppressions.md   # 67건 · 27파일 (E402 61)
+python3 experiments/static_analysis/bucket_budget.py --policy experiments/static_analysis/bucket_policy.json \
+    --json reports/static-analysis/bucket-budget.json --md reports/static-analysis/bucket-budget.md   # critical 283 · type_bug 759 · style 5,148 PASS
+python3 experiments/static_analysis/baseline_ratchet.py \
+    --json reports/static-analysis/ratchet.json --md reports/static-analysis/ratchet.md   # gated 6,190 PASS
+python3 -m pytest tests/unit/test_static_junit.py tests/unit/test_legacy_suppressions_report.py -q   # 22 passed
+```
+
+#7 에서 남긴 두 숙제 — **E402 억제 98건의 웨이브 2 정리** 와 **게이트 결과를 표준 JUnit XML로
+모으는 리포트** — 를 함께 마무리한 편이다.
+
+- **E402 웨이브 2 — 미사용 noqa 37건 제거**: ruff `RUF100`(미사용 noqa)을 `E,F,W,B,S,UP,I` 와
+  함께 돌려 범위 밖 레거시 억제 중 E402 noqa 37건이 아무것도 막고 있지 않음을 확인해 10파일에서
+  지웠다. `experiments/wireless/day6~day13/gen_charts.py` 8파일 34건은 `matplotlib.use("Agg")`
+  직후 import를 ruff 0.17.8이 E402로 보지 않았고, `experiments/physical_ai/constrained_recal.py`
+  2건 · `guard_aware_drift.py` 1건은 `except ImportError` 블록 안에서 `sys.path` 를 조정한 뒤의
+  import였다. 코드 변경은 0 · `py_compile` OK · 저장소 전체 ruff E402는 기존 physical_ai 10건
+  그대로다. 남은 61건(`wireless/day17~25` · `experiments/gate.py` · `tests/keywords` 등)은
+  `sys.path` 부트스트랩 직후 import라 noqa가 실제로 필요해 유지했다.
+- **범위 밖 레거시 억제 104건·33파일 → 67건·27파일**: E402 98→61건(32→22파일) · BLE001 4 ·
+  B018 1 · SLF001 1, 사유 있음 8→7 / 없음 96→60, 웨이브 [98, 5, 1] → [61, 5, 1]. 폴더 버킷은
+  experiments/wireless 64→30 · experiments/physical_ai 11→8(−3) · experiments 22 · tests/unit 4 ·
+  tests/keywords 3. day6~9 gen_charts 4파일과 physical_ai 2파일이 E402만 있던 파일이라 목록에서
+  빠져 파일 33→27(day10~13 은 BLE001 4건이 남아 유지). 래칫 gated 6,190 · 억제 대장 23=23 불변.
+- **`static_junit.py` — 결과 JSON 5종 → 표준 JUnit XML**: `ratchet.json` → `ratchet.<도구>` 4 +
+  `ratchet.gate`(5) · `bucket-budget.json` → `bucket.<버킷>` 3 + `bucket.gate`(4) ·
+  `suppression-ledger.json` → `ledger.SUP-xxx` 23 + `ledger.gate` + `ledger.violation.N.<종류>`(24) ·
+  `mutation-compare.json` → `mutation.Mxx` 12 + `matrix` + `gate`(14) · `c-mutation-compare.json`
+  → `c-mutation.Cxx` 10 + `matrix` + `gate`(12) = **59 테스트케이스**. `testsuites`/`testsuite`/
+  `testcase`/`failure`/`skipped`/`system-out` 과 `tests`·`failures`·`errors`·`skipped`·`time`·
+  `timestamp` 속성을 쓰고, 리포트 JSON이 없으면 `skipped`, 깨진 JSON이면 `failure`, 버킷 WARN은
+  통과 + `system-out` 으로 남긴다. 게이트를 다시 돌리지 않는 비차단 리포터(종료 코드 0, 쓰기 실패만 2).
+- **단위 테스트 14건 추가(`tests/unit/test_static_junit.py`)**: 합성 픽스처로 행복 경로 2 · 실패
+  message 6(래칫 regression · 버킷 위반 · WARN · 대장 stale과 위반 · 뮤턴트 missing_rules와 행렬
+  불일치 · C 뮤턴트 static_ok) · 누락→skipped/깨짐→failure 2 · 이스케이프·unknown 2 · CLI 2.
+  부모·자식 `tests`·`failures`·`skipped` 개수 일치를 매번 검산한다. 새 테스트 assert 87건은 ruff
+  S101·bandit B101(test_idiom)로 분리돼 gated 6,190 은 그대로고 raw만 ruff 9,708→9,795 · bandit
+  4,287→4,374 로 늘었다. `test_legacy_suppressions_report.py` 계약은 67건/27파일 · E402 61 ·
+  사유 7/60 · 웨이브 [61, 5, 1] · physical_ai 8건으로 갱신(작업 중 docstring 한 줄이 88자를 넘어
+  test:E501 873→874 로 래칫이 먼저 FAIL을 냈고 줄을 나눠 해결).
+- **워크플로**: `.github/workflows/static-analysis.yml` 에 `JUnit report` 단계(`if: always()`) ·
+  `Upload JUnit report` 아티팩트(`static-analysis-junit`, 14일) · 게이트 JSON 5단계(Mutation ·
+  C mutation · Ratchet · Bucket · Ledger)에 `if: always()` · 단위 테스트 목록에
+  `test_static_junit.py` · legacy 단계명 104→67건을 반영했다. 워크플로 커밋 `96160ab`(Contents API) ·
+  코드 커밋 `d087680`.
+- **CI**: **Static analysis 런 `51513360771` success**(HEAD 96160ab · cppcheck 2.19.0 · strict
+  PASS · bucket PASS 16.13 s · ratchet PASS 15.73 s · ledger 23=23 · legacy 67건·27파일 · JUnit
+  `tests=59 failures=0 errors=0 skipped=0 time=49.13` · 단위 **141 passed·1 skipped**) · **CI 런
+  `51513360648` attempt 2 success**(pytest 1,102 passed · 72 skipped = **1,174** · GoogleTest 30/30 ·
+  Robot suites 24+27 · ROS2 docker e2e smoke). attempt 1은 `test_physical_ai_qa` 2건이 실시간 게이트
+  실행 시간 타이밍으로 실패(2 failed · 1,100 passed · 72 skipped)해 같은 커밋을 재실행해 success였다.
+  로컬 전체 `pytest` **1,173 passed + 1 skipped**(190.02 s, c_mutation gcc skip) · 로컬 정적 단위
+  11파일 **141 passed + 1 skipped**(32.07 s).
