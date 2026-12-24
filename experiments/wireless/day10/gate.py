@@ -17,10 +17,16 @@ import sys
 from pathlib import Path
 
 try:  # imported as a package from the test suite
-    from experiments.wireless.day10.soak import (BUILD_ORDER, SEEDS, SEEDS_LONG, gate,
-                                                 gate_matrix, run)
+    from experiments.wireless.day10.soak import (
+        BUILD_ORDER,
+        SEEDS,
+        SEEDS_LONG,
+        gate,
+        gate_matrix,
+        run,
+    )
 except ImportError:  # run as a script
-    from soak import (BUILD_ORDER, SEEDS, SEEDS_LONG, gate, gate_matrix, run)  # type: ignore
+    from soak import BUILD_ORDER, SEEDS, SEEDS_LONG, gate, gate_matrix, run  # type: ignore
 
 
 def main() -> int:
@@ -31,7 +37,7 @@ def main() -> int:
     ap.add_argument("--json")
     args = ap.parse_args()
 
-    seeds = SEEDS if args.seeds == 3 else SEEDS_LONG[:args.seeds]
+    seeds = SEEDS if args.seeds == 3 else SEEDS_LONG[: args.seeds]
     rep = run(seeds=seeds, hours=72.0)
     rssi_ok = rep["classifiers"]  # keep the report shape the gate expects
     del rssi_ok
@@ -40,13 +46,17 @@ def main() -> int:
         matrix = gate_matrix(rep)
         for name in BUILD_ORDER:
             g = matrix[name]
-            print(f"{name} {rep['builds'][name]['label']:<24} {g['passed']}/6  red={g['red']}")
+            print(
+                f"{name} {rep['builds'][name]['label']:<24} {g['passed']}/6  red={g['red']}"
+            )
         out = matrix
         code = 0 if matrix[args.build]["passed"] == 6 else 1
     else:
         g = gate(rep, args.build)
         for c in g["checks"]:
-            print(f"  [{'OK ' if c['ok'] else 'RED'}] {c['label']:<22} {c['value']}  ({c['note']})")
+            print(
+                f"  [{'OK ' if c['ok'] else 'RED'}] {c['label']:<22} {c['value']}  ({c['note']})"
+            )
         print(f"{args.build}: {g['passed']}/{g['total']}")
         out = g
         code = 0 if g["passed"] == g["total"] else 1

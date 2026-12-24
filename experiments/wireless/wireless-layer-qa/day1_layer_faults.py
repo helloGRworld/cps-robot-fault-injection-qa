@@ -30,11 +30,11 @@ OUT = ROOT / "reports" / "wireless-layer-qa"
 
 FRAME_BYTES = 256
 FRAME_BITS = FRAME_BYTES * 8
-INTERVAL_MS = 10.0          # 100 Hz
+INTERVAL_MS = 10.0  # 100 Hz
 DURATION_S = 60.0
 N_FRAMES = int(DURATION_S * 1000 / INTERVAL_MS)
-DEADLINE_MS = 50.0          # 텔레메트리 신선도 요구
-AIR_MS = 1.2                # 1회 전송 점유 시간
+DEADLINE_MS = 50.0  # 텔레메트리 신선도 요구
+AIR_MS = 1.2  # 1회 전송 점유 시간
 RETRY_LIMIT = 7
 SEEDS = [101, 102, 103, 104, 105]
 
@@ -43,29 +43,45 @@ SEEDS = [101, 102, 103, 104, 105]
 class Scenario:
     name: str
     label: str
-    ber: float = 2.0e-7               # PHY 비트 오류율
-    access_lo: float = 0.30           # MAC 채널 접근 지연(ms)
+    ber: float = 2.0e-7  # PHY 비트 오류율
+    access_lo: float = 0.30  # MAC 채널 접근 지연(ms)
     access_hi: float = 1.20
-    cw_extra: float = 0.0             # 경합 시 백오프 추가 확률
-    collision_p: float = 0.0          # 충돌로 재전송되는 확률(CRC 오류 없음)
-    service_ms: float = 1.00          # 드라이버 1프레임 처리 시간
-    qcap: int = 128                   # 드라이버 큐 용량
-    stall_cycle_s: float = 0.0        # 드라이버/이벤트루프 정지 주기
-    stall_ms: float = 0.0             # 정지 길이
-    stall_target: str = ""            # "driver" | "sdk"
+    cw_extra: float = 0.0  # 경합 시 백오프 추가 확률
+    collision_p: float = 0.0  # 충돌로 재전송되는 확률(CRC 오류 없음)
+    service_ms: float = 1.00  # 드라이버 1프레임 처리 시간
+    qcap: int = 128  # 드라이버 큐 용량
+    stall_cycle_s: float = 0.0  # 드라이버/이벤트루프 정지 주기
+    stall_ms: float = 0.0  # 정지 길이
+    stall_target: str = ""  # "driver" | "sdk"
 
 
 SCENARIOS = [
     Scenario("baseline", "정상 링크"),
-    Scenario("phy", "PHY — RF 열화 (BER 2.8e-5)",
-             ber=2.8e-5),
-    Scenario("mac", "MAC — 경합·충돌 (CW 2배 35 %, 충돌 9 %)",
-             cw_extra=0.35, access_lo=1.2, access_hi=6.0, collision_p=0.09),
-    Scenario("driver", "Driver — SDIO 정지 (5 s마다 700 ms, 큐 32)",
-             service_ms=1.0, qcap=32, stall_cycle_s=5.0, stall_ms=700.0,
-             stall_target="driver"),
-    Scenario("sdk", "SDK — 이벤트루프 정지 (2.5 s마다 80 ms)",
-             stall_cycle_s=2.5, stall_ms=80.0, stall_target="sdk"),
+    Scenario("phy", "PHY — RF 열화 (BER 2.8e-5)", ber=2.8e-5),
+    Scenario(
+        "mac",
+        "MAC — 경합·충돌 (CW 2배 35 %, 충돌 9 %)",
+        cw_extra=0.35,
+        access_lo=1.2,
+        access_hi=6.0,
+        collision_p=0.09,
+    ),
+    Scenario(
+        "driver",
+        "Driver — SDIO 정지 (5 s마다 700 ms, 큐 32)",
+        service_ms=1.0,
+        qcap=32,
+        stall_cycle_s=5.0,
+        stall_ms=700.0,
+        stall_target="driver",
+    ),
+    Scenario(
+        "sdk",
+        "SDK — 이벤트루프 정지 (2.5 s마다 80 ms)",
+        stall_cycle_s=2.5,
+        stall_ms=80.0,
+        stall_target="sdk",
+    ),
 ]
 
 
@@ -125,7 +141,9 @@ def run_once(sc: Scenario, seed: int) -> dict:
             if rng.random() < sc.cw_extra:
                 backoff = rng.uniform(width, width + 18.0)
             else:
-                backoff = rng.uniform(sc.access_lo, min(sc.access_lo + width, sc.access_hi + width))
+                backoff = rng.uniform(
+                    sc.access_lo, min(sc.access_lo + width, sc.access_hi + width)
+                )
             clock += backoff + AIR_MS
             if rng.random() < p_crc:
                 crc_ever = True
@@ -137,7 +155,7 @@ def run_once(sc: Scenario, seed: int) -> dict:
             # 재전송 한도 소진: MAC 에서 버린다(프레임 유실)
             f.crc_error = crc_ever
             f.t_mac_done = clock
-            f.drop_driver = True   # 집계는 driver_drop 이 아니라 mac_drop
+            f.drop_driver = True  # 집계는 driver_drop 이 아니라 mac_drop
             f.latency = float("nan")
             f.timeout = True
             f.attempts = -RETRY_LIMIT
@@ -222,8 +240,12 @@ def run_once(sc: Scenario, seed: int) -> dict:
         "p95": float(np.percentile(lat, 95)) if len(lat) else float("nan"),
         "p99": float(np.percentile(lat, 99)) if len(lat) else float("nan"),
         "burst": worst,
-        "access_p95": float(np.percentile([f.access for f in mac_ok], 95)) if mac_ok else float("nan"),
-        "mean_attempts": float(np.mean([f.attempts for f in mac_ok])) if mac_ok else 0.0,
+        "access_p95": float(np.percentile([f.access for f in mac_ok], 95))
+        if mac_ok
+        else float("nan"),
+        "mean_attempts": float(np.mean([f.attempts for f in mac_ok]))
+        if mac_ok
+        else 0.0,
         "_lat": lat.tolist(),
         "_timeline": [(f.idx, f.latency if f.attempts > 0 else None) for f in frames],
     }
@@ -231,9 +253,21 @@ def run_once(sc: Scenario, seed: int) -> dict:
 
 def aggregate(sc: Scenario) -> dict:
     runs = [run_once(sc, s) for s in SEEDS]
-    keys = ["mac_drop", "driver_drop", "crc_frames", "retried", "timeouts",
-            "delivered", "delivery_pct", "p50", "p95", "p99", "burst",
-            "access_p95", "mean_attempts"]
+    keys = [
+        "mac_drop",
+        "driver_drop",
+        "crc_frames",
+        "retried",
+        "timeouts",
+        "delivered",
+        "delivery_pct",
+        "p50",
+        "p95",
+        "p99",
+        "burst",
+        "access_p95",
+        "mean_attempts",
+    ]
     agg = {
         "name": sc.name,
         "label": sc.label,
@@ -243,8 +277,11 @@ def aggregate(sc: Scenario) -> dict:
     }
     for k in keys:
         vals = np.array([r[k] for r in runs], dtype=float)
-        agg["metrics"][k] = {"mean": float(vals.mean()), "min": float(vals.min()),
-                             "max": float(vals.max())}
+        agg["metrics"][k] = {
+            "mean": float(vals.mean()),
+            "min": float(vals.min()),
+            "max": float(vals.max()),
+        }
     # 대표 런(중앙값)의 타임라인·분포를 그림용으로 보관
     idx = int(np.argsort([r["p95"] for r in runs])[len(runs) // 2])
     agg["timeline"] = runs[idx]["_timeline"]
@@ -307,15 +344,17 @@ def main() -> None:
         report["scenarios"].append(agg)
         m = agg["metrics"]
         n = agg["naive"]
-        print(f"[{sc.name:8s}] 도달 {m['delivery_pct']['mean']:6.2f}%  "
-              f"p50 {m['p50']['mean']:6.2f}  p95 {m['p95']['mean']:7.2f}  "
-              f"p99 {m['p99']['mean']:7.2f} ms | CRC {m['crc_frames']['mean']:5.0f}  "
-              f"재전송 {m['retried']['mean']:5.0f}  큐드롭 {m['driver_drop']['mean']:5.0f}  "
-              f"타임아웃 {m['timeouts']['mean']:5.0f} | "
-              f"ping {'PASS' if n['ping']['pass'] else 'FAIL'} "
-              f"({n['ping']['p95_ms']:.1f} ms, 손실 {n['ping']['loss_pct']:.1f}%) "
-              f"thr {'PASS' if n['throughput']['pass'] else 'FAIL'} ({n['throughput']['mbps']:.1f} Mbps) "
-              f"tel {'PASS' if n['telemetry']['pass'] else 'FAIL'}")
+        print(
+            f"[{sc.name:8s}] 도달 {m['delivery_pct']['mean']:6.2f}%  "
+            f"p50 {m['p50']['mean']:6.2f}  p95 {m['p95']['mean']:7.2f}  "
+            f"p99 {m['p99']['mean']:7.2f} ms | CRC {m['crc_frames']['mean']:5.0f}  "
+            f"재전송 {m['retried']['mean']:5.0f}  큐드롭 {m['driver_drop']['mean']:5.0f}  "
+            f"타임아웃 {m['timeouts']['mean']:5.0f} | "
+            f"ping {'PASS' if n['ping']['pass'] else 'FAIL'} "
+            f"({n['ping']['p95_ms']:.1f} ms, 손실 {n['ping']['loss_pct']:.1f}%) "
+            f"thr {'PASS' if n['throughput']['pass'] else 'FAIL'} ({n['throughput']['mbps']:.1f} Mbps) "
+            f"tel {'PASS' if n['telemetry']['pass'] else 'FAIL'}"
+        )
 
     if args.json:
         p = Path(args.json)

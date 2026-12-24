@@ -41,66 +41,120 @@ from pathlib import Path
 import numpy as np
 
 # ── bench constants ─────────────────────────────────────────────────────────
-JOBS = 600                       # jobs simulated per scenario per seed
-RUNS_PER_JOB = 5                 # repeats behind one reproducibility verdict
+JOBS = 600  # jobs simulated per scenario per seed
+RUNS_PER_JOB = 5  # repeats behind one reproducibility verdict
 SEEDS = (13, 26, 39)
 
 # firmware image and the serial bootloader (921600 8N1 → 10 bit per byte)
 IMAGE_KB = 512
-IMAGE_BLOCKS = 64                # 8 KiB blocks
-P_BLOCK_ERR = 5e-4               # write failure per block
+IMAGE_BLOCKS = 64  # 8 KiB blocks
+P_BLOCK_ERR = 5e-4  # write failure per block
 BL_FLASH_BPS = 921600.0
-FLASH_WRITE_MS = IMAGE_KB * 1024.0 * 10.0 / BL_FLASH_BPS * 1000.0   # 5688.9 ms
-FLASH_VERIFY_MS = FLASH_WRITE_MS                                     # read back at the same rate
-FLASH_RETRIES = 2                # extra attempts after a verify mismatch
+FLASH_WRITE_MS = IMAGE_KB * 1024.0 * 10.0 / BL_FLASH_BPS * 1000.0  # 5688.9 ms
+FLASH_VERIFY_MS = FLASH_WRITE_MS  # read back at the same rate
+FLASH_RETRIES = 2  # extra attempts after a verify mismatch
 
 # power rail: relay opens, the rail decays through the bulk capacitance
-DISCHARGE_MEAN_MS = 600.0        # time for the rail to fall below brown-out
+DISCHARGE_MEAN_MS = 600.0  # time for the rail to fall below brown-out
 DISCHARGE_SD_MS = 45.0
-OFF_MS = 1500.0                  # nominal relay off-time
+OFF_MS = 1500.0  # nominal relay off-time
 
 # boot and wait policy
-BOOT_MEDIAN_MS = 850.0           # lognormal median, power-on → boot banner
+BOOT_MEDIAN_MS = 850.0  # lognormal median, power-on → boot banner
 BOOT_SIGMA = 0.32
-BOOT_TIMEOUT_MS = 5000.0         # handshake: wait for the banner, up to this
-FIXED_SLEEP_MS = 2000.0          # fixed sleep: the classic "sleep 2 seconds"
+BOOT_TIMEOUT_MS = 5000.0  # handshake: wait for the banner, up to this
+FIXED_SLEEP_MS = 2000.0  # fixed sleep: the classic "sleep 2 seconds"
 
 # other reset paths
-DTR_TOGGLE_MS = 150.0            # DTR/RTS toggle pulse
-SOFT_BOOT_MS = 180.0             # soft reset → banner (no boot ROM)
-USB_CYCLE_MS = 400.0             # hub port power off
-USB_ENUM_MEAN_MS = 1400.0        # bridge re-enumeration
+DTR_TOGGLE_MS = 150.0  # DTR/RTS toggle pulse
+SOFT_BOOT_MS = 180.0  # soft reset → banner (no boot ROM)
+USB_CYCLE_MS = 400.0  # hub port power off
+USB_ENUM_MEAN_MS = 1400.0  # bridge re-enumeration
 USB_ENUM_SD_MS = 250.0
 
-TEST_MS = 4000.0                 # the scenario itself
-PRECHECK_MS = 50.0               # read the latch / state precondition
+TEST_MS = 4000.0  # the scenario itself
+PRECHECK_MS = 50.0  # read the latch / state precondition
 
 # ── the six scenarios ───────────────────────────────────────────────────────
 SCENARIOS = {
-    "S0": dict(label="정상 벤치", reset="power_relay", off_ms=OFF_MS, verify=True,
-               flash_retries=FLASH_RETRIES, boot_wait="handshake", sleep_ms=FIXED_SLEEP_MS,
-               timeout_ms=BOOT_TIMEOUT_MS, expected="none"),
-    "S1": dict(label="전원 오프 640 ms", reset="power_relay", off_ms=640.0, verify=True,
-               flash_retries=FLASH_RETRIES, boot_wait="handshake", sleep_ms=FIXED_SLEEP_MS,
-               timeout_ms=BOOT_TIMEOUT_MS, expected="cold_boot"),
-    "S2": dict(label="USB 포트 리셋만", reset="usb_port", off_ms=OFF_MS, verify=True,
-               flash_retries=FLASH_RETRIES, boot_wait="handshake", sleep_ms=FIXED_SLEEP_MS,
-               timeout_ms=BOOT_TIMEOUT_MS, expected="state_leak"),
-    "S3": dict(label="플래시 검증 생략", reset="power_relay", off_ms=OFF_MS, verify=False,
-               flash_retries=0, boot_wait="handshake", sleep_ms=FIXED_SLEEP_MS,
-               timeout_ms=BOOT_TIMEOUT_MS, expected="flash_escape"),
-    "S4": dict(label="고정 대기 2.0 s", reset="power_relay", off_ms=OFF_MS, verify=True,
-               flash_retries=FLASH_RETRIES, boot_wait="fixed", sleep_ms=FIXED_SLEEP_MS,
-               timeout_ms=BOOT_TIMEOUT_MS, expected="boot_timeout"),
-    "S5": dict(label="참조 오프 800 ms", reset="power_relay", off_ms=800.0, verify=True,
-               flash_retries=FLASH_RETRIES, boot_wait="handshake", sleep_ms=FIXED_SLEEP_MS,
-               timeout_ms=BOOT_TIMEOUT_MS, expected="none"),
+    "S0": dict(
+        label="정상 벤치",
+        reset="power_relay",
+        off_ms=OFF_MS,
+        verify=True,
+        flash_retries=FLASH_RETRIES,
+        boot_wait="handshake",
+        sleep_ms=FIXED_SLEEP_MS,
+        timeout_ms=BOOT_TIMEOUT_MS,
+        expected="none",
+    ),
+    "S1": dict(
+        label="전원 오프 640 ms",
+        reset="power_relay",
+        off_ms=640.0,
+        verify=True,
+        flash_retries=FLASH_RETRIES,
+        boot_wait="handshake",
+        sleep_ms=FIXED_SLEEP_MS,
+        timeout_ms=BOOT_TIMEOUT_MS,
+        expected="cold_boot",
+    ),
+    "S2": dict(
+        label="USB 포트 리셋만",
+        reset="usb_port",
+        off_ms=OFF_MS,
+        verify=True,
+        flash_retries=FLASH_RETRIES,
+        boot_wait="handshake",
+        sleep_ms=FIXED_SLEEP_MS,
+        timeout_ms=BOOT_TIMEOUT_MS,
+        expected="state_leak",
+    ),
+    "S3": dict(
+        label="플래시 검증 생략",
+        reset="power_relay",
+        off_ms=OFF_MS,
+        verify=False,
+        flash_retries=0,
+        boot_wait="handshake",
+        sleep_ms=FIXED_SLEEP_MS,
+        timeout_ms=BOOT_TIMEOUT_MS,
+        expected="flash_escape",
+    ),
+    "S4": dict(
+        label="고정 대기 2.0 s",
+        reset="power_relay",
+        off_ms=OFF_MS,
+        verify=True,
+        flash_retries=FLASH_RETRIES,
+        boot_wait="fixed",
+        sleep_ms=FIXED_SLEEP_MS,
+        timeout_ms=BOOT_TIMEOUT_MS,
+        expected="boot_timeout",
+    ),
+    "S5": dict(
+        label="참조 오프 800 ms",
+        reset="power_relay",
+        off_ms=800.0,
+        verify=True,
+        flash_retries=FLASH_RETRIES,
+        boot_wait="handshake",
+        sleep_ms=FIXED_SLEEP_MS,
+        timeout_ms=BOOT_TIMEOUT_MS,
+        expected="none",
+    ),
 }
 SCENARIO_ORDER = list(SCENARIOS)
 
 # ── the six release criteria ────────────────────────────────────────────────
-LIMITS = dict(cold_boot=0.2, state_leak=0.2, flash_escape=0.2,
-              boot_timeout=0.2, false_verdict=1.0, cycle_s=45.0)
+LIMITS = dict(
+    cold_boot=0.2,
+    state_leak=0.2,
+    flash_escape=0.2,
+    boot_timeout=0.2,
+    false_verdict=1.0,
+    cycle_s=45.0,
+)
 
 GATE_LABELS = {
     "cold_boot": "전원 미방전(배너 없음)",
@@ -111,11 +165,22 @@ GATE_LABELS = {
     "cycle_s": "잡당 사이클 시간",
 }
 GATE_UNITS = {
-    "cold_boot": "%", "state_leak": "%", "flash_escape": "%",
-    "boot_timeout": "%", "false_verdict": "%", "cycle_s": "s",
+    "cold_boot": "%",
+    "state_leak": "%",
+    "flash_escape": "%",
+    "boot_timeout": "%",
+    "false_verdict": "%",
+    "cycle_s": "s",
 }
 
-OUTCOME_KEYS = ("PASS", "no_boot", "state_leak", "flash_escape", "boot_timeout", "flash_retry")
+OUTCOME_KEYS = (
+    "PASS",
+    "no_boot",
+    "state_leak",
+    "flash_escape",
+    "boot_timeout",
+    "flash_retry",
+)
 VERDICTS = ("GREEN", "FLAKY", "RED")
 
 RESET_KINDS = ("none", "dtr_toggle", "usb_port", "power_relay")
@@ -151,7 +216,7 @@ def sample_enum_ms(rng: np.random.Generator) -> float:
 
 
 def boot_mean_ms() -> float:
-    return BOOT_MEDIAN_MS * math.exp(0.5 * BOOT_SIGMA ** 2)
+    return BOOT_MEDIAN_MS * math.exp(0.5 * BOOT_SIGMA**2)
 
 
 def boot_exceed_pct(limit_ms: float) -> float:
@@ -186,7 +251,9 @@ def flash_image(rng: np.random.Generator, verify: bool, retries: int) -> dict:
 
 
 # ── one run and one job ─────────────────────────────────────────────────────
-def run_once(scn: dict, rng: np.random.Generator, *, latch: bool, image_ok: bool) -> dict:
+def run_once(
+    scn: dict, rng: np.random.Generator, *, latch: bool, image_ok: bool
+) -> dict:
     """One repeat: reset → (boot banner) → precheck → test.
 
     Returns ``cause``: PASS, no_boot, state_leak, flash_escape or boot_timeout.
@@ -203,7 +270,11 @@ def run_once(scn: dict, rng: np.random.Generator, *, latch: bool, image_ok: bool
         t += off
         if off + 1e-9 < discharge_required_ms(rng):
             # rail stayed above brown-out: no reboot, no boot banner
-            t += float(scn["timeout_ms"] if scn["boot_wait"] == "handshake" else scn["sleep_ms"])
+            t += float(
+                scn["timeout_ms"]
+                if scn["boot_wait"] == "handshake"
+                else scn["sleep_ms"]
+            )
             return dict(cause="no_boot", time_ms=t, latch_after=latch)
         rebooted = True
     elif kind == "dtr_toggle":
@@ -211,7 +282,7 @@ def run_once(scn: dict, rng: np.random.Generator, *, latch: bool, image_ok: bool
         rebooted = True
         soft = True
     elif kind == "usb_port":
-        t += USB_CYCLE_MS + sample_enum_ms(rng)      # bridge only; the DUT keeps running
+        t += USB_CYCLE_MS + sample_enum_ms(rng)  # bridge only; the DUT keeps running
         rebooted = False
     elif kind == "none":
         rebooted = False
@@ -219,8 +290,12 @@ def run_once(scn: dict, rng: np.random.Generator, *, latch: bool, image_ok: bool
         raise ValueError(kind)
 
     if rebooted:
-        if not image_ok:                              # corrupt image escaped an unverified flash
-            t += float(scn["timeout_ms"] if scn["boot_wait"] == "handshake" else scn["sleep_ms"])
+        if not image_ok:  # corrupt image escaped an unverified flash
+            t += float(
+                scn["timeout_ms"]
+                if scn["boot_wait"] == "handshake"
+                else scn["sleep_ms"]
+            )
             return dict(cause="flash_escape", time_ms=t, latch_after=latch)
         boot = SOFT_BOOT_MS if soft else sample_boot_ms(rng)
         if scn["boot_wait"] == "handshake":
@@ -234,12 +309,12 @@ def run_once(scn: dict, rng: np.random.Generator, *, latch: bool, image_ok: bool
             if boot > sleep_ms:
                 return dict(cause="boot_timeout", time_ms=t, latch_after=latch)
         if kind == "power_relay":
-            latch = False                             # cold boot clears the hardware latch
+            latch = False  # cold boot clears the hardware latch
 
     if latch:
         t += PRECHECK_MS
         return dict(cause="state_leak", time_ms=t, latch_after=True)
-    t += PRECHECK_MS + TEST_MS                        # the scenario passes; its negative test sets the latch
+    t += PRECHECK_MS + TEST_MS  # the scenario passes; its negative test sets the latch
     return dict(cause="PASS", time_ms=t, latch_after=True)
 
 
@@ -259,9 +334,16 @@ def classify_job(causes: list) -> str:
 def simulate_job(scn: dict, rng: np.random.Generator) -> dict:
     """Flash once, then repeat the reset-boot-test loop RUNS_PER_JOB times."""
     fl = flash_image(rng, bool(scn["verify"]), int(scn.get("flash_retries", 0)))
-    job = dict(flash_ok=fl["ok"], escaped=fl["escaped"], flash_attempts=fl["attempts"],
-               flash_retry=not fl["ok"], time_ms=fl["time_ms"], causes=[], verdict="RED",
-               latch_final=False)
+    job = dict(
+        flash_ok=fl["ok"],
+        escaped=fl["escaped"],
+        flash_attempts=fl["attempts"],
+        flash_retry=not fl["ok"],
+        time_ms=fl["time_ms"],
+        causes=[],
+        verdict="RED",
+        latch_final=False,
+    )
     if not fl["ok"]:
         # verify caught it every time: the job stops at the bench, no DUT verdict
         job["causes"] = ["flash_retry"] * RUNS_PER_JOB
@@ -311,7 +393,8 @@ def simulate_scenario(scn: dict, seed: int, jobs: int = JOBS) -> dict:
         return 100.0 * v / jobs if jobs else 0.0
 
     return dict(
-        jobs=jobs, runs=n_runs,
+        jobs=jobs,
+        runs=n_runs,
         pass_pct=pct_runs(counts["PASS"]),
         cold_boot_pct=pct_runs(counts["no_boot"]),
         state_leak_pct=pct_runs(counts["state_leak"]),
@@ -322,7 +405,8 @@ def simulate_scenario(scn: dict, seed: int, jobs: int = JOBS) -> dict:
         false_verdict_pct=100.0 - pct_jobs(verdicts["GREEN"]),
         verdict_dist={v: pct_jobs(verdicts[v]) for v in VERDICTS},
         cycle_s=float(np.mean(times_ms)) / 1000.0 if times_ms else 0.0,
-        counts=counts, verdict_counts=verdicts,
+        counts=counts,
+        verdict_counts=verdicts,
     )
 
 
@@ -332,26 +416,63 @@ def evaluate(m: dict) -> dict:
     checks = []
 
     def add(key: str, ok: bool, value: float, note: str) -> None:
-        checks.append(dict(key=key, label=GATE_LABELS[key], ok=bool(ok),
-                           value=round(float(value), 3), limit=LIMITS[key],
-                           unit=GATE_UNITS[key], note=note))
+        checks.append(
+            dict(
+                key=key,
+                label=GATE_LABELS[key],
+                ok=bool(ok),
+                value=round(float(value), 3),
+                limit=LIMITS[key],
+                unit=GATE_UNITS[key],
+                note=note,
+            )
+        )
 
-    add("cold_boot", m["cold_boot_pct"] <= LIMITS["cold_boot"], m["cold_boot_pct"],
-        f"배너 없음 {m['cold_boot_pct']:.2f} % · 방전 평균 {DISCHARGE_MEAN_MS:.0f} ms")
-    add("state_leak", m["state_leak_pct"] <= LIMITS["state_leak"], m["state_leak_pct"],
-        f"래치 잔존 {m['state_leak_pct']:.1f} % · 첫 런만 통과 후 실패")
-    add("flash_escape", m["flash_escape_pct"] <= LIMITS["flash_escape"], m["flash_escape_pct"],
-        f"손상 이미지 유출 {m['flash_escape_pct']:.2f} % of 잡")
-    add("boot_timeout", m["boot_timeout_pct"] <= LIMITS["boot_timeout"], m["boot_timeout_pct"],
-        f"느린 부팅 거짓 실패 {m['boot_timeout_pct']:.2f} %")
+    add(
+        "cold_boot",
+        m["cold_boot_pct"] <= LIMITS["cold_boot"],
+        m["cold_boot_pct"],
+        f"배너 없음 {m['cold_boot_pct']:.2f} % · 방전 평균 {DISCHARGE_MEAN_MS:.0f} ms",
+    )
+    add(
+        "state_leak",
+        m["state_leak_pct"] <= LIMITS["state_leak"],
+        m["state_leak_pct"],
+        f"래치 잔존 {m['state_leak_pct']:.1f} % · 첫 런만 통과 후 실패",
+    )
+    add(
+        "flash_escape",
+        m["flash_escape_pct"] <= LIMITS["flash_escape"],
+        m["flash_escape_pct"],
+        f"손상 이미지 유출 {m['flash_escape_pct']:.2f} % of 잡",
+    )
+    add(
+        "boot_timeout",
+        m["boot_timeout_pct"] <= LIMITS["boot_timeout"],
+        m["boot_timeout_pct"],
+        f"느린 부팅 거짓 실패 {m['boot_timeout_pct']:.2f} %",
+    )
     vd = m["verdict_dist"]
-    add("false_verdict", m["false_verdict_pct"] <= LIMITS["false_verdict"], m["false_verdict_pct"],
-        f"GREEN {vd['GREEN']:.1f} · FLAKY {vd['FLAKY']:.1f} · RED {vd['RED']:.1f} %")
-    add("cycle_s", m["cycle_s"] <= LIMITS["cycle_s"], m["cycle_s"],
-        f"잡당 {m['cycle_s']:.1f} s (플래시 1 + 런 {RUNS_PER_JOB}) · 예산 {LIMITS['cycle_s']:.0f} s")
+    add(
+        "false_verdict",
+        m["false_verdict_pct"] <= LIMITS["false_verdict"],
+        m["false_verdict_pct"],
+        f"GREEN {vd['GREEN']:.1f} · FLAKY {vd['FLAKY']:.1f} · RED {vd['RED']:.1f} %",
+    )
+    add(
+        "cycle_s",
+        m["cycle_s"] <= LIMITS["cycle_s"],
+        m["cycle_s"],
+        f"잡당 {m['cycle_s']:.1f} s (플래시 1 + 런 {RUNS_PER_JOB}) · 예산 {LIMITS['cycle_s']:.0f} s",
+    )
 
     red = [c["key"] for c in checks if not c["ok"]]
-    return dict(checks=checks, passed=sum(1 for c in checks if c["ok"]), total=len(checks), red=red)
+    return dict(
+        checks=checks,
+        passed=sum(1 for c in checks if c["ok"]),
+        total=len(checks),
+        red=red,
+    )
 
 
 def _mean(values) -> float:
@@ -363,8 +484,11 @@ def _aggregate(ms: list, scn: str) -> dict:
     """Average per-seed metrics; keep the per-seed numbers for the report."""
     first = ms[0]
     agg = dict(
-        scn=scn, label=SCENARIOS[scn]["label"], expected=SCENARIOS[scn]["expected"],
-        jobs=int(first["jobs"]), runs=int(_mean(r["runs"] for r in ms)),
+        scn=scn,
+        label=SCENARIOS[scn]["label"],
+        expected=SCENARIOS[scn]["expected"],
+        jobs=int(first["jobs"]),
+        runs=int(_mean(r["runs"] for r in ms)),
         pass_pct=_mean(r["pass_pct"] for r in ms),
         cold_boot_pct=_mean(r["cold_boot_pct"] for r in ms),
         state_leak_pct=_mean(r["state_leak_pct"] for r in ms),
@@ -376,10 +500,16 @@ def _aggregate(ms: list, scn: str) -> dict:
         verdict_dist={v: _mean(r["verdict_dist"][v] for r in ms) for v in VERDICTS},
         cycle_s=_mean(r["cycle_s"] for r in ms),
         seeds_detail=[
-            dict(seed=s, cold_boot_pct=r["cold_boot_pct"], state_leak_pct=r["state_leak_pct"],
-                 flash_escape_pct=r["flash_escape_pct"], boot_timeout_pct=r["boot_timeout_pct"],
-                 false_verdict_pct=r["false_verdict_pct"], cycle_s=r["cycle_s"],
-                 verdict_dist=dict(r["verdict_dist"]))
+            dict(
+                seed=s,
+                cold_boot_pct=r["cold_boot_pct"],
+                state_leak_pct=r["state_leak_pct"],
+                flash_escape_pct=r["flash_escape_pct"],
+                boot_timeout_pct=r["boot_timeout_pct"],
+                false_verdict_pct=r["false_verdict_pct"],
+                cycle_s=r["cycle_s"],
+                verdict_dist=dict(r["verdict_dist"]),
+            )
             for s, r in zip(SEEDS, ms)
         ],
     )
@@ -387,17 +517,26 @@ def _aggregate(ms: list, scn: str) -> dict:
 
 
 # ── sweeps: what moves the number ───────────────────────────────────────────
-def off_sweep(seed: int = SEEDS[0], offs=(450, 500, 550, 600, 640, 700, 750, 800, 1000, 1500),
-              jobs: int = 100) -> list:
+def off_sweep(
+    seed: int = SEEDS[0],
+    offs=(450, 500, 550, 600, 640, 700, 750, 800, 1000, 1500),
+    jobs: int = 100,
+) -> list:
     """Relay off-time only: the cold-boot failure falls off a cliff around the discharge time."""
     out = []
     for off in offs:
         scn = dict(SCENARIOS["S0"], off_ms=float(off))
         m = simulate_scenario(scn, seed, jobs=jobs)
-        out.append(dict(off_ms=float(off), cold_boot_pct=m["cold_boot_pct"],
-                        theory_fail_pct=cold_boot_fail_pct(float(off)),
-                        green_pct=m["verdict_dist"]["GREEN"],
-                        false_verdict_pct=m["false_verdict_pct"], cycle_s=m["cycle_s"]))
+        out.append(
+            dict(
+                off_ms=float(off),
+                cold_boot_pct=m["cold_boot_pct"],
+                theory_fail_pct=cold_boot_fail_pct(float(off)),
+                green_pct=m["verdict_dist"]["GREEN"],
+                false_verdict_pct=m["false_verdict_pct"],
+                cycle_s=m["cycle_s"],
+            )
+        )
     return out
 
 
@@ -406,15 +545,36 @@ def reset_sweep(seed: int = SEEDS[0], trials: int = 6000) -> list:
     rng = np.random.default_rng(seed)
     specs = [
         ("none", "리셋 없음", dict(reset="none"), 0.0),
-        ("dtr", "DTR 소프트 리셋", dict(reset="dtr_toggle"), (DTR_TOGGLE_MS + SOFT_BOOT_MS) / 1000.0),
-        ("usb", "USB 포트 전원 리셋", dict(reset="usb_port"),
-         (USB_CYCLE_MS + USB_ENUM_MEAN_MS) / 1000.0),
-        ("relay640", "릴레이 오프 640 ms", dict(reset="power_relay", off_ms=640.0),
-         (640.0 + boot_mean_ms()) / 1000.0),
-        ("relay800", "릴레이 오프 800 ms", dict(reset="power_relay", off_ms=800.0),
-         (800.0 + boot_mean_ms()) / 1000.0),
-        ("relay1500", "릴레이 오프 1500 ms", dict(reset="power_relay", off_ms=1500.0),
-         (1500.0 + boot_mean_ms()) / 1000.0),
+        (
+            "dtr",
+            "DTR 소프트 리셋",
+            dict(reset="dtr_toggle"),
+            (DTR_TOGGLE_MS + SOFT_BOOT_MS) / 1000.0,
+        ),
+        (
+            "usb",
+            "USB 포트 전원 리셋",
+            dict(reset="usb_port"),
+            (USB_CYCLE_MS + USB_ENUM_MEAN_MS) / 1000.0,
+        ),
+        (
+            "relay640",
+            "릴레이 오프 640 ms",
+            dict(reset="power_relay", off_ms=640.0),
+            (640.0 + boot_mean_ms()) / 1000.0,
+        ),
+        (
+            "relay800",
+            "릴레이 오프 800 ms",
+            dict(reset="power_relay", off_ms=800.0),
+            (800.0 + boot_mean_ms()) / 1000.0,
+        ),
+        (
+            "relay1500",
+            "릴레이 오프 1500 ms",
+            dict(reset="power_relay", off_ms=1500.0),
+            (1500.0 + boot_mean_ms()) / 1000.0,
+        ),
     ]
     out = []
     for key, label, overrides, latency_s in specs:
@@ -424,10 +584,16 @@ def reset_sweep(seed: int = SEEDS[0], trials: int = 6000) -> list:
             r = run_once(scn, rng, latch=True, image_ok=True)
             if r["cause"] == "PASS":
                 passed += 1
-        out.append(dict(key=key, label=label, first_run_pass_pct=100.0 * passed / trials,
-                        latency_s=latency_s,
-                        clears_volatile=key in ("dtr", "relay640", "relay800", "relay1500"),
-                        clears_latch=100.0 * passed / trials))
+        out.append(
+            dict(
+                key=key,
+                label=label,
+                first_run_pass_pct=100.0 * passed / trials,
+                latency_s=latency_s,
+                clears_volatile=key in ("dtr", "relay640", "relay800", "relay1500"),
+                clears_latch=100.0 * passed / trials,
+            )
+        )
     return out
 
 
@@ -451,15 +617,23 @@ def flash_sweep(seed: int = SEEDS[0], trials: int = 8000) -> list:
             elif not fl["ok"]:
                 caught += 1
             times.append(fl["time_ms"] / 1000.0)
-        out.append(dict(key=key, label=label, verify=verify, retries=retries,
-                        escape_pct=100.0 * escaped / trials,
-                        caught_pct=100.0 * caught / trials,
-                        time_s=_mean(times)))
+        out.append(
+            dict(
+                key=key,
+                label=label,
+                verify=verify,
+                retries=retries,
+                escape_pct=100.0 * escaped / trials,
+                caught_pct=100.0 * caught / trials,
+                time_s=_mean(times),
+            )
+        )
     return out
 
 
-def boot_sweep(seed: int = SEEDS[0], waits=(0.8, 1.0, 1.2, 1.5, 2.0, 3.0, 5.0),
-               jobs: int = 100) -> list:
+def boot_sweep(
+    seed: int = SEEDS[0], waits=(0.8, 1.0, 1.2, 1.5, 2.0, 3.0, 5.0), jobs: int = 100
+) -> list:
     """Fixed sleep vs handshake at the same wait ceiling."""
     out = []
     for w in waits:
@@ -467,13 +641,18 @@ def boot_sweep(seed: int = SEEDS[0], waits=(0.8, 1.0, 1.2, 1.5, 2.0, 3.0, 5.0),
         hs = dict(SCENARIOS["S0"], boot_wait="handshake", timeout_ms=float(w) * 1000.0)
         mf = simulate_scenario(fixed, seed, jobs=jobs)
         mh = simulate_scenario(hs, seed, jobs=jobs)
-        out.append(dict(wait_s=float(w),
-                        theory_fail_pct=boot_exceed_pct(float(w) * 1000.0),
-                        fixed_fail_pct=mf["boot_timeout_pct"],
-                        handshake_fail_pct=mh["boot_timeout_pct"],
-                        fixed_false_verdict_pct=mf["false_verdict_pct"],
-                        handshake_false_verdict_pct=mh["false_verdict_pct"],
-                        fixed_cycle_s=mf["cycle_s"], handshake_cycle_s=mh["cycle_s"]))
+        out.append(
+            dict(
+                wait_s=float(w),
+                theory_fail_pct=boot_exceed_pct(float(w) * 1000.0),
+                fixed_fail_pct=mf["boot_timeout_pct"],
+                handshake_fail_pct=mh["boot_timeout_pct"],
+                fixed_false_verdict_pct=mf["false_verdict_pct"],
+                handshake_false_verdict_pct=mh["false_verdict_pct"],
+                fixed_cycle_s=mf["cycle_s"],
+                handshake_cycle_s=mh["cycle_s"],
+            )
+        )
     return out
 
 
@@ -483,17 +662,26 @@ def repeat_sweep(ns=(1, 2, 3, 5, 10, 20), ps=(0.05, 0.10, 0.20)) -> dict:
     for p in ps:
         rows = []
         for n in ns:
-            rows.append(dict(n=int(n), detect_pct=100.0 * (1.0 - (1.0 - p) ** n),
-                             all_fail_pct=100.0 * p ** n,
-                             miss_pct=100.0 * (1.0 - p) ** n))
+            rows.append(
+                dict(
+                    n=int(n),
+                    detect_pct=100.0 * (1.0 - (1.0 - p) ** n),
+                    all_fail_pct=100.0 * p**n,
+                    miss_pct=100.0 * (1.0 - p) ** n,
+                )
+            )
         series.append(dict(p=float(p), rows=rows))
     return dict(ns=[int(n) for n in ns], series=series)
 
 
 def sweeps(seed: int = SEEDS[0]) -> dict:
-    return dict(off=off_sweep(seed=seed), reset=reset_sweep(seed=seed),
-                flash=flash_sweep(seed=seed), boot=boot_sweep(seed=seed),
-                repeat=repeat_sweep())
+    return dict(
+        off=off_sweep(seed=seed),
+        reset=reset_sweep(seed=seed),
+        flash=flash_sweep(seed=seed),
+        boot=boot_sweep(seed=seed),
+        repeat=repeat_sweep(),
+    )
 
 
 # ── the whole report ────────────────────────────────────────────────────────
@@ -505,22 +693,44 @@ def run(seeds=SEEDS, jobs: int = JOBS) -> dict:
         agg["gate"] = evaluate(agg)
         per_scn[s] = agg
 
-    env = dict(system=platform.system(), machine=platform.machine(), release=platform.release(),
-               cpu=os.cpu_count(), python=platform.python_version(), numpy=np.__version__)
-    return dict(jobs=jobs, runs_per_job=RUNS_PER_JOB, seeds=list(seeds),
-                image_kb=IMAGE_KB, image_blocks=IMAGE_BLOCKS, p_block_err=P_BLOCK_ERR,
-                image_corrupt_pct=100.0 * image_corrupt_prob(),
-                flash_write_ms=FLASH_WRITE_MS, flash_verify_ms=FLASH_VERIFY_MS,
-                flash_retries=FLASH_RETRIES, discharge_mean_ms=DISCHARGE_MEAN_MS,
-                discharge_sd_ms=DISCHARGE_SD_MS, off_ms=OFF_MS,
-                boot_median_ms=BOOT_MEDIAN_MS, boot_sigma=BOOT_SIGMA,
-                boot_timeout_ms=BOOT_TIMEOUT_MS, fixed_sleep_ms=FIXED_SLEEP_MS,
-                boot_mean_ms=boot_mean_ms(), test_ms=TEST_MS, dtr_toggle_ms=DTR_TOGGLE_MS,
-                soft_boot_ms=SOFT_BOOT_MS, usb_cycle_ms=USB_CYCLE_MS,
-                usb_enum_mean_ms=USB_ENUM_MEAN_MS,
-                limits=dict(LIMITS), env=env, scenarios=per_scn,
-                gate={s: per_scn[s]["gate"] for s in SCENARIO_ORDER},
-                sweeps=sweeps(seeds[0]))
+    env = dict(
+        system=platform.system(),
+        machine=platform.machine(),
+        release=platform.release(),
+        cpu=os.cpu_count(),
+        python=platform.python_version(),
+        numpy=np.__version__,
+    )
+    return dict(
+        jobs=jobs,
+        runs_per_job=RUNS_PER_JOB,
+        seeds=list(seeds),
+        image_kb=IMAGE_KB,
+        image_blocks=IMAGE_BLOCKS,
+        p_block_err=P_BLOCK_ERR,
+        image_corrupt_pct=100.0 * image_corrupt_prob(),
+        flash_write_ms=FLASH_WRITE_MS,
+        flash_verify_ms=FLASH_VERIFY_MS,
+        flash_retries=FLASH_RETRIES,
+        discharge_mean_ms=DISCHARGE_MEAN_MS,
+        discharge_sd_ms=DISCHARGE_SD_MS,
+        off_ms=OFF_MS,
+        boot_median_ms=BOOT_MEDIAN_MS,
+        boot_sigma=BOOT_SIGMA,
+        boot_timeout_ms=BOOT_TIMEOUT_MS,
+        fixed_sleep_ms=FIXED_SLEEP_MS,
+        boot_mean_ms=boot_mean_ms(),
+        test_ms=TEST_MS,
+        dtr_toggle_ms=DTR_TOGGLE_MS,
+        soft_boot_ms=SOFT_BOOT_MS,
+        usb_cycle_ms=USB_CYCLE_MS,
+        usb_enum_mean_ms=USB_ENUM_MEAN_MS,
+        limits=dict(LIMITS),
+        env=env,
+        scenarios=per_scn,
+        gate={s: per_scn[s]["gate"] for s in SCENARIO_ORDER},
+        sweeps=sweeps(seeds[0]),
+    )
 
 
 def main() -> None:  # pragma: no cover - CLI
@@ -530,23 +740,29 @@ def main() -> None:  # pragma: no cover - CLI
     ap.add_argument("--jobs", type=int, default=JOBS)
     args = ap.parse_args()
 
-    rep = run(SEEDS[:args.seeds], jobs=args.jobs)
+    rep = run(SEEDS[: args.seeds], jobs=args.jobs)
     if args.json:
         p = Path(args.json)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(rep, ensure_ascii=False, indent=1, default=str))
 
-    print(f"jobs={rep['jobs']} runs/job={rep['runs_per_job']} seeds={rep['seeds']} "
-          f"image={rep['image_kb']}KB×{rep['image_blocks']} blocks "
-          f"corrupt={rep['image_corrupt_pct']:.2f}% flash={rep['flash_write_ms']:.0f}ms")
-    print(f"{'':3} {'시나리오':<18} {'콜드부트%':>9} {'래치%':>7} {'유출%':>7} {'타임아웃%':>9} "
-          f"{'비GREEN%':>9} {'사이클s':>8}  gate")
+    print(
+        f"jobs={rep['jobs']} runs/job={rep['runs_per_job']} seeds={rep['seeds']} "
+        f"image={rep['image_kb']}KB×{rep['image_blocks']} blocks "
+        f"corrupt={rep['image_corrupt_pct']:.2f}% flash={rep['flash_write_ms']:.0f}ms"
+    )
+    print(
+        f"{'':3} {'시나리오':<18} {'콜드부트%':>9} {'래치%':>7} {'유출%':>7} {'타임아웃%':>9} "
+        f"{'비GREEN%':>9} {'사이클s':>8}  gate"
+    )
     for s in SCENARIO_ORDER:
         m = rep["scenarios"][s]
         g = m["gate"]
-        print(f"{s:3} {m['label']:<18} {m['cold_boot_pct']:9.2f} {m['state_leak_pct']:7.1f} "
-              f"{m['flash_escape_pct']:7.2f} {m['boot_timeout_pct']:9.2f} "
-              f"{m['false_verdict_pct']:9.2f} {m['cycle_s']:8.1f}  {g['passed']}/6 red={g['red']}")
+        print(
+            f"{s:3} {m['label']:<18} {m['cold_boot_pct']:9.2f} {m['state_leak_pct']:7.1f} "
+            f"{m['flash_escape_pct']:7.2f} {m['boot_timeout_pct']:9.2f} "
+            f"{m['false_verdict_pct']:9.2f} {m['cycle_s']:8.1f}  {g['passed']}/6 red={g['red']}"
+        )
     print(" verdict dist (GREEN / FLAKY / RED %)")
     for s in SCENARIO_ORDER:
         v = rep["scenarios"][s]["verdict_dist"]
@@ -554,22 +770,30 @@ def main() -> None:  # pragma: no cover - CLI
     sw = rep["sweeps"]
     print(" off sweep (cold boot fail %)")
     for e in sw["off"]:
-        print(f"   off {e['off_ms']:>6.0f} ms  fail {e['cold_boot_pct']:7.2f} %  "
-              f"(theory {e['theory_fail_pct']:7.2f})  GREEN {e['green_pct']:5.1f} %  "
-              f"cycle {e['cycle_s']:5.1f} s")
+        print(
+            f"   off {e['off_ms']:>6.0f} ms  fail {e['cold_boot_pct']:7.2f} %  "
+            f"(theory {e['theory_fail_pct']:7.2f})  GREEN {e['green_pct']:5.1f} %  "
+            f"cycle {e['cycle_s']:5.1f} s"
+        )
     print(" reset sweep (first run from dirty latch)")
     for e in sw["reset"]:
-        print(f"   {e['key']:<10} {e['label']:<16} pass {e['first_run_pass_pct']:6.1f} %  "
-              f"latency {e['latency_s']:5.2f} s")
+        print(
+            f"   {e['key']:<10} {e['label']:<16} pass {e['first_run_pass_pct']:6.1f} %  "
+            f"latency {e['latency_s']:5.2f} s"
+        )
     print(" flash sweep")
     for e in sw["flash"]:
-        print(f"   {e['label']:<12} escape {e['escape_pct']:6.2f} %  caught {e['caught_pct']:5.2f} %  "
-              f"time {e['time_s']:5.2f} s")
+        print(
+            f"   {e['label']:<12} escape {e['escape_pct']:6.2f} %  caught {e['caught_pct']:5.2f} %  "
+            f"time {e['time_s']:5.2f} s"
+        )
     print(" boot sweep")
     for e in sw["boot"]:
-        print(f"   wait {e['wait_s']:>4.1f} s  fixed fail {e['fixed_fail_pct']:6.2f} %  "
-              f"hs fail {e['handshake_fail_pct']:6.2f} %  fixed cycle {e['fixed_cycle_s']:5.1f} s  "
-              f"hs cycle {e['handshake_cycle_s']:5.1f} s")
+        print(
+            f"   wait {e['wait_s']:>4.1f} s  fixed fail {e['fixed_fail_pct']:6.2f} %  "
+            f"hs fail {e['handshake_fail_pct']:6.2f} %  fixed cycle {e['fixed_cycle_s']:5.1f} s  "
+            f"hs cycle {e['handshake_cycle_s']:5.1f} s"
+        )
     print(" repeat sweep")
     for ser in sw["repeat"]["series"]:
         row = "  ".join(f"N={r['n']}:{r['detect_pct']:5.1f}%" for r in ser["rows"])

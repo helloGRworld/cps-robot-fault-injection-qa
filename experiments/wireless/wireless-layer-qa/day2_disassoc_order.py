@@ -40,8 +40,8 @@ FLUSH_MS = 0.12
 DRAIN_MS = 0.21
 SERVICE_MS = 0.07
 PIPE = 2
-GATE_FLUSH_MS = EVT_MS + CMD_MS + FLUSH_MS     # 게이트+flush 가 한 명령으로 내려갈 때 0.59
-DEFER_MS = 3.00                                 # 워크큐로 밀린 flush 가 실제로 도는 시각
+GATE_FLUSH_MS = EVT_MS + CMD_MS + FLUSH_MS  # 게이트+flush 가 한 명령으로 내려갈 때 0.59
+DEFER_MS = 3.00  # 워크큐로 밀린 flush 가 실제로 도는 시각
 
 # 잔여 큐 깊이 분포 (0~12 프레임, 평균 약 3.5)
 DEPTH_P = np.array([18, 20, 16, 12, 9, 7, 5, 4, 3, 2, 1.5, 1.0, 0.7], dtype=float)
@@ -54,40 +54,69 @@ class Variant:
     key: str
     label: str
     note: str
-    zero: float       # TK 제로화 시각 (ms, 이벤트 기준)
-    block: float      # 신규 TX 가 실제로 멈추는 시각
-    dma: float        # 마지막 in-flight 프레임 전송 완료
+    zero: float  # TK 제로화 시각 (ms, 이벤트 기준)
+    block: float  # 신규 TX 가 실제로 멈추는 시각
+    dma: float  # 마지막 in-flight 프레임 전송 완료
     flush_ack: float  # flush 완료 응답이 온 시각
 
 
 def build_variants() -> list[Variant]:
-    a_flush = EVT_MS + KEYZERO_MS + CMD_MS + FLUSH_MS      # 제로화 뒤 flush 명령 -> 0.62
-    b_dma = EVT_MS + CMD_MS + DRAIN_MS                     # 0.68
-    b_flush = b_dma + FLUSH_MS                             # 0.80
+    a_flush = EVT_MS + KEYZERO_MS + CMD_MS + FLUSH_MS  # 제로화 뒤 flush 명령 -> 0.62
+    b_dma = EVT_MS + CMD_MS + DRAIN_MS  # 0.68
+    b_flush = b_dma + FLUSH_MS  # 0.80
     return [
-        Variant("A", "A. 제로화 → flush", "핸들러에서 키부터 지우고 flush 명령을 보낸다",
-                zero=EVT_MS + KEYZERO_MS, block=a_flush,
-                dma=a_flush + PIPE * SERVICE_MS, flush_ack=a_flush),
-        Variant("B", "B. 게이트 → DMA → flush → 제로화", "TX 를 먼저 막고 in-flight·flush 를 기다린 뒤 키를 지운다",
-                zero=b_flush + KEYZERO_MS, block=GATE_FLUSH_MS, dma=b_dma,
-                flush_ack=b_flush),
-        Variant("C", "C. flush ACK 즉시 제로화", "flush 응답을 DMA 완료로 착각하고 바로 키를 지운다",
-                zero=GATE_FLUSH_MS + KEYZERO_MS, block=GATE_FLUSH_MS, dma=b_dma,
-                flush_ack=GATE_FLUSH_MS),
-        Variant("D", "D. flush 를 워크큐로 미룸", "핸들러는 키만 지우고 큐 정리는 3 ms 뒤 워커가 한다",
-                zero=EVT_MS + KEYZERO_MS, block=EVT_MS + GATE_FLUSH_MS + DEFER_MS,
-                dma=EVT_MS + GATE_FLUSH_MS + DEFER_MS + PIPE * SERVICE_MS,
-                flush_ack=EVT_MS + GATE_FLUSH_MS + DEFER_MS),
-        Variant("E", "E. 잔여 큐 0 (참조)", "같은 순서(A)지만 이벤트 시점 큐가 비어 있는 경우",
-                zero=EVT_MS + KEYZERO_MS, block=a_flush,
-                dma=a_flush + PIPE * SERVICE_MS, flush_ack=a_flush),
+        Variant(
+            "A",
+            "A. 제로화 → flush",
+            "핸들러에서 키부터 지우고 flush 명령을 보낸다",
+            zero=EVT_MS + KEYZERO_MS,
+            block=a_flush,
+            dma=a_flush + PIPE * SERVICE_MS,
+            flush_ack=a_flush,
+        ),
+        Variant(
+            "B",
+            "B. 게이트 → DMA → flush → 제로화",
+            "TX 를 먼저 막고 in-flight·flush 를 기다린 뒤 키를 지운다",
+            zero=b_flush + KEYZERO_MS,
+            block=GATE_FLUSH_MS,
+            dma=b_dma,
+            flush_ack=b_flush,
+        ),
+        Variant(
+            "C",
+            "C. flush ACK 즉시 제로화",
+            "flush 응답을 DMA 완료로 착각하고 바로 키를 지운다",
+            zero=GATE_FLUSH_MS + KEYZERO_MS,
+            block=GATE_FLUSH_MS,
+            dma=b_dma,
+            flush_ack=GATE_FLUSH_MS,
+        ),
+        Variant(
+            "D",
+            "D. flush 를 워크큐로 미룸",
+            "핸들러는 키만 지우고 큐 정리는 3 ms 뒤 워커가 한다",
+            zero=EVT_MS + KEYZERO_MS,
+            block=EVT_MS + GATE_FLUSH_MS + DEFER_MS,
+            dma=EVT_MS + GATE_FLUSH_MS + DEFER_MS + PIPE * SERVICE_MS,
+            flush_ack=EVT_MS + GATE_FLUSH_MS + DEFER_MS,
+        ),
+        Variant(
+            "E",
+            "E. 잔여 큐 0 (참조)",
+            "같은 순서(A)지만 이벤트 시점 큐가 비어 있는 경우",
+            zero=EVT_MS + KEYZERO_MS,
+            block=a_flush,
+            dma=a_flush + PIPE * SERVICE_MS,
+            flush_ack=a_flush,
+        ),
     ]
 
 
 def sample_events(seed: int, n: int = N_EVENTS) -> tuple[np.ndarray, np.ndarray]:
     rng = np.random.default_rng(seed)
     depth = rng.choice(DEPTHS, size=n, p=DEPTH_P)
-    tx0 = rng.uniform(0.0, SERVICE_MS, size=n)   # 첫 잔여 프레임의 위상
+    tx0 = rng.uniform(0.0, SERVICE_MS, size=n)  # 첫 잔여 프레임의 위상
     return depth.astype(int), tx0
 
 
@@ -120,7 +149,9 @@ def simulate(var: Variant, depth: np.ndarray, tx0: np.ndarray, seed: int) -> dic
     for d, t0 in zip(depth, tx0):
         starts, sent, leak = event_frames(var, int(d), float(t0))
         dropped_total += int(d) - len(sent)
-        tx_after_flush += int(np.sum(starts >= min(var.block, var.flush_ack) + PIPE * SERVICE_MS + 1e-9))
+        tx_after_flush += int(
+            np.sum(starts >= min(var.block, var.flush_ack) + PIPE * SERVICE_MS + 1e-9)
+        )
         remaining_at_flush += int(np.sum(starts >= var.flush_ack - 1e-9))
         if leak.size:
             leak_events += 1
@@ -152,9 +183,18 @@ def simulate(var: Variant, depth: np.ndarray, tx0: np.ndarray, seed: int) -> dic
     }
 
 
-KEYS = ["leak_event_pct", "leak_frames", "leak_frames_per_event",
-        "leak_frames_per_leak_event", "leak_max", "dropped_per_event",
-        "tx_after_block", "remaining_at_flush", "reconnect_p50", "reconnect_p95"]
+KEYS = [
+    "leak_event_pct",
+    "leak_frames",
+    "leak_frames_per_event",
+    "leak_frames_per_leak_event",
+    "leak_max",
+    "dropped_per_event",
+    "tx_after_block",
+    "remaining_at_flush",
+    "reconnect_p50",
+    "reconnect_p95",
+]
 
 
 def aggregate(var: Variant) -> dict:
@@ -164,23 +204,34 @@ def aggregate(var: Variant) -> dict:
         if var.key == "E":
             depth = np.zeros_like(depth)
         runs.append(simulate(var, depth, tx0, s))
-    agg = {"key": var.key, "label": var.label, "note": var.note,
-           "zero": var.zero, "block": var.block, "dma": var.dma,
-           "flush_ack": var.flush_ack,
-           "window_ms": max(0.0, min(var.flush_ack + PIPE * SERVICE_MS, var.dma) - var.zero),
-           "metrics": {}}
+    agg = {
+        "key": var.key,
+        "label": var.label,
+        "note": var.note,
+        "zero": var.zero,
+        "block": var.block,
+        "dma": var.dma,
+        "flush_ack": var.flush_ack,
+        "window_ms": max(
+            0.0, min(var.flush_ack + PIPE * SERVICE_MS, var.dma) - var.zero
+        ),
+        "metrics": {},
+    }
     for k in KEYS:
         vals = np.array([r[k] for r in runs], dtype=float)
-        agg["metrics"][k] = {"mean": float(vals.mean()),
-                             "min": float(vals.min()),
-                             "max": float(vals.max())}
+        agg["metrics"][k] = {
+            "mean": float(vals.mean()),
+            "min": float(vals.min()),
+            "max": float(vals.max()),
+        }
     m = agg["metrics"]
     g = {
         "G1 제로키 프레임 0": m["leak_frames"]["mean"] < 1.0,
         "G2 제로화 > 마지막 DMA 완료": var.zero > var.dma,
         "G3 flush ACK 시점 엔진 idle": var.flush_ack >= var.dma,
         "G4 flush ACK ≤ 1 ms": var.flush_ack <= 1.0,
-        "G5 제로화 ≥ 전송 상한": var.zero >= min(var.block, var.flush_ack) + PIPE * SERVICE_MS,
+        "G5 제로화 ≥ 전송 상한": var.zero
+        >= min(var.block, var.flush_ack) + PIPE * SERVICE_MS,
         "G6 재연결 p95 ≤ 45 ms": m["reconnect_p95"]["mean"] <= 45.0,
     }
     agg["gates"] = g
@@ -189,9 +240,13 @@ def aggregate(var: Variant) -> dict:
     return agg
 
 
-def sweep_flush_wait(depth_by_seed: list[np.ndarray], tx0_by_seed: list[np.ndarray]) -> list[dict]:
+def sweep_flush_wait(
+    depth_by_seed: list[np.ndarray], tx0_by_seed: list[np.ndarray]
+) -> list[dict]:
     """C 변형에서 'flush ACK 를 얼마나 더 기다렸나'를 0.02~0.40 ms 로 훑는다."""
-    base = Variant("C", "C", "", zero=0.0, block=GATE_FLUSH_MS, dma=0.0, flush_ack=GATE_FLUSH_MS)
+    base = Variant(
+        "C", "C", "", zero=0.0, block=GATE_FLUSH_MS, dma=0.0, flush_ack=GATE_FLUSH_MS
+    )
     out = []
     for wait in np.round(np.arange(0.02, 0.42, 0.02), 2):
         base.zero = GATE_FLUSH_MS + float(wait)
@@ -202,9 +257,13 @@ def sweep_flush_wait(depth_by_seed: list[np.ndarray], tx0_by_seed: list[np.ndarr
                 if leak.size:
                     ev += 1
                     fr += int(leak.size)
-        out.append({"wait_ms": float(wait),
-                    "leak_event_pct": 100.0 * ev / (N_EVENTS * len(SEEDS)),
-                    "leak_frames": fr})
+        out.append(
+            {
+                "wait_ms": float(wait),
+                "leak_event_pct": 100.0 * ev / (N_EVENTS * len(SEEDS)),
+                "leak_frames": fr,
+            }
+        )
     return out
 
 
@@ -222,8 +281,14 @@ def depth_curve() -> list[dict]:
                 _, _, leak = event_frames(var, int(d), float(t0))
                 tot += int(leak.size)
             per.append(tot / len(tx0s))
-        rows.append({"key": var.key, "label": var.label,
-                     "depth": [int(x) for x in DEPTHS], "leak": per})
+        rows.append(
+            {
+                "key": var.key,
+                "label": var.label,
+                "depth": [int(x) for x in DEPTHS],
+                "leak": per,
+            }
+        )
     return rows
 
 
@@ -233,25 +298,38 @@ def main() -> None:
     args = ap.parse_args()
 
     variants = build_variants()
-    report = {"params": {"events_per_seed": N_EVENTS, "seeds": SEEDS,
-                         "evt_ms": EVT_MS, "keyzero_ms": KEYZERO_MS,
-                         "cmd_ms": CMD_MS, "flush_ms": FLUSH_MS,
-                         "drain_ms": DRAIN_MS, "service_ms": SERVICE_MS,
-                         "pipe": PIPE, "defer_ms": DEFER_MS},
-              "variants": []}
+    report = {
+        "params": {
+            "events_per_seed": N_EVENTS,
+            "seeds": SEEDS,
+            "evt_ms": EVT_MS,
+            "keyzero_ms": KEYZERO_MS,
+            "cmd_ms": CMD_MS,
+            "flush_ms": FLUSH_MS,
+            "drain_ms": DRAIN_MS,
+            "service_ms": SERVICE_MS,
+            "pipe": PIPE,
+            "defer_ms": DEFER_MS,
+        },
+        "variants": [],
+    }
 
     for var in variants:
         agg = aggregate(var)
         report["variants"].append(agg)
         m = agg["metrics"]
         print(f"[{var.key}] {var.label}")
-        print(f"    제로화 {var.zero:5.2f} ms / flush ACK {var.flush_ack:5.2f} ms / "
-              f"취약 창 {agg['window_ms']:5.2f} ms")
-        print(f"    0 키 프레임 {m['leak_frames']['mean']:6.0f}개 "
-              f"({m['leak_event_pct']['mean']:5.1f}% 이벤트, 최대 {m['leak_max']['mean']:4.1f}/건) | "
-              f"flush 드롭 {m['dropped_per_event']['mean']:4.2f}/건 | "
-              f"flush ACK 시 잔여 {m['remaining_at_flush']['mean']:5.2f} | "
-              f"재연결 p95 {m['reconnect_p95']['mean']:5.1f} ms | 게이트 {agg['gate_pass']}/{agg['gate_total']}")
+        print(
+            f"    제로화 {var.zero:5.2f} ms / flush ACK {var.flush_ack:5.2f} ms / "
+            f"취약 창 {agg['window_ms']:5.2f} ms"
+        )
+        print(
+            f"    0 키 프레임 {m['leak_frames']['mean']:6.0f}개 "
+            f"({m['leak_event_pct']['mean']:5.1f}% 이벤트, 최대 {m['leak_max']['mean']:4.1f}/건) | "
+            f"flush 드롭 {m['dropped_per_event']['mean']:4.2f}/건 | "
+            f"flush ACK 시 잔여 {m['remaining_at_flush']['mean']:5.2f} | "
+            f"재연결 p95 {m['reconnect_p95']['mean']:5.1f} ms | 게이트 {agg['gate_pass']}/{agg['gate_total']}"
+        )
         for gname, ok in agg["gates"].items():
             print(f"        {'PASS' if ok else 'FAIL'}  {gname}")
 
@@ -265,8 +343,10 @@ def main() -> None:
 
     ok_waits = [r["wait_ms"] for r in report["sweep"] if r["leak_event_pct"] == 0.0]
     if ok_waits:
-        print(f"\nflush ACK 추가 대기 스윕: 누출 0 이 되는 최소 대기 = {min(ok_waits):.2f} ms "
-              f"(DMA 완료까지 남은 시간 {DRAIN_MS - FLUSH_MS:.2f} ms)")
+        print(
+            f"\nflush ACK 추가 대기 스윕: 누출 0 이 되는 최소 대기 = {min(ok_waits):.2f} ms "
+            f"(DMA 완료까지 남은 시간 {DRAIN_MS - FLUSH_MS:.2f} ms)"
+        )
 
     if args.json:
         p = Path(args.json)

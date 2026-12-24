@@ -39,54 +39,90 @@ RUN_S = 600.0
 RUN_MS = RUN_S * 1000.0
 SEEDS = (12, 23, 34)
 
-UART_BAUD = 115200                  # 8N1: 10 bit per byte
+UART_BAUD = 115200  # 8N1: 10 bit per byte
 BYTES_PER_MS = UART_BAUD / 10.0 / 1000.0
 LINE_BYTES = 80
-LINE_TX_MS = LINE_BYTES / BYTES_PER_MS       # 6.944 ms per 80-byte line
-RING_BYTES = 4096                            # 51 lines of 80 B
-TICK_MS = 1.0                                # DUT timestamp resolution
-BOOT_OFFSET_MS = 431.7                       # DUT clock offset at t = 0
-USB_POLL_MS = 1.0                            # host polls the USB-UART bridge every 1 ms
+LINE_TX_MS = LINE_BYTES / BYTES_PER_MS  # 6.944 ms per 80-byte line
+RING_BYTES = 4096  # 51 lines of 80 B
+TICK_MS = 1.0  # DUT timestamp resolution
+BOOT_OFFSET_MS = 431.7  # DUT clock offset at t = 0
+USB_POLL_MS = 1.0  # host polls the USB-UART bridge every 1 ms
 USB_MEAN_MS = USB_POLL_MS / 2.0
 
 LOG_BASE_HZ = 20.0
-STORM = dict(period_s=30.0, duration_s=8.0, rate_hz=250.0)   # extra lines on top of base
+STORM = dict(period_s=30.0, duration_s=8.0, rate_hz=250.0)  # extra lines on top of base
 
 DRIFT_PPM_NORMAL = 12.0
 SYNC_INTERVAL_MS = 1000.0
 
 # ── what the six bench set-ups look like ────────────────────────────────────
 SCENARIOS = {
-    "S0": dict(label="정상 부하", drift_ppm=DRIFT_PPM_NORMAL, sync="periodic",
-               spi=dict(burst_ms=4.0, period_ms=100.0),
-               sdio=dict(burst_ms=2.0, period_ms=50.0),
-               storm=False, expected="none"),
-    "S1": dict(label="로그 폭주(UART)", drift_ppm=DRIFT_PPM_NORMAL, sync="periodic",
-               spi=dict(burst_ms=4.0, period_ms=100.0),
-               sdio=dict(burst_ms=2.0, period_ms=50.0),
-               storm=True, expected="uart_storm"),
-    "S2": dict(label="SPI 버스트", drift_ppm=DRIFT_PPM_NORMAL, sync="periodic",
-               spi=dict(burst_ms=36.0, period_ms=50.0),
-               sdio=dict(burst_ms=2.0, period_ms=50.0),
-               storm=False, expected="spi_burst"),
-    "S3": dict(label="SDIO 버스트", drift_ppm=DRIFT_PPM_NORMAL, sync="periodic",
-               spi=dict(burst_ms=4.0, period_ms=100.0),
-               sdio=dict(burst_ms=25.0, period_ms=45.0),
-               storm=False, expected="sdio_burst"),
-    "S4": dict(label="클록 이탈(동기 1회)", drift_ppm=150.0, sync="once",
-               spi=dict(burst_ms=4.0, period_ms=100.0),
-               sdio=dict(burst_ms=2.0, period_ms=50.0),
-               storm=False, expected="drift"),
-    "S5": dict(label="참조(±40 ppm)", drift_ppm=40.0, sync="periodic",
-               spi=dict(burst_ms=4.0, period_ms=100.0),
-               sdio=dict(burst_ms=2.0, period_ms=50.0),
-               storm=False, expected="none"),
+    "S0": dict(
+        label="정상 부하",
+        drift_ppm=DRIFT_PPM_NORMAL,
+        sync="periodic",
+        spi=dict(burst_ms=4.0, period_ms=100.0),
+        sdio=dict(burst_ms=2.0, period_ms=50.0),
+        storm=False,
+        expected="none",
+    ),
+    "S1": dict(
+        label="로그 폭주(UART)",
+        drift_ppm=DRIFT_PPM_NORMAL,
+        sync="periodic",
+        spi=dict(burst_ms=4.0, period_ms=100.0),
+        sdio=dict(burst_ms=2.0, period_ms=50.0),
+        storm=True,
+        expected="uart_storm",
+    ),
+    "S2": dict(
+        label="SPI 버스트",
+        drift_ppm=DRIFT_PPM_NORMAL,
+        sync="periodic",
+        spi=dict(burst_ms=36.0, period_ms=50.0),
+        sdio=dict(burst_ms=2.0, period_ms=50.0),
+        storm=False,
+        expected="spi_burst",
+    ),
+    "S3": dict(
+        label="SDIO 버스트",
+        drift_ppm=DRIFT_PPM_NORMAL,
+        sync="periodic",
+        spi=dict(burst_ms=4.0, period_ms=100.0),
+        sdio=dict(burst_ms=25.0, period_ms=45.0),
+        storm=False,
+        expected="sdio_burst",
+    ),
+    "S4": dict(
+        label="클록 이탈(동기 1회)",
+        drift_ppm=150.0,
+        sync="once",
+        spi=dict(burst_ms=4.0, period_ms=100.0),
+        sdio=dict(burst_ms=2.0, period_ms=50.0),
+        storm=False,
+        expected="drift",
+    ),
+    "S5": dict(
+        label="참조(±40 ppm)",
+        drift_ppm=40.0,
+        sync="periodic",
+        spi=dict(burst_ms=4.0, period_ms=100.0),
+        sdio=dict(burst_ms=2.0, period_ms=50.0),
+        storm=False,
+        expected="none",
+    ),
 }
 SCENARIO_ORDER = list(SCENARIOS)
 
 # ── the six release criteria ───────────────────────────────────────────────
-LIMITS = dict(bus_occ=60.0, log_loss=0.1, queue_p99=20.0,
-              resid_p99=15.0, drift_err=10.0, sync_gap=2.0)
+LIMITS = dict(
+    bus_occ=60.0,
+    log_loss=0.1,
+    queue_p99=20.0,
+    resid_p99=15.0,
+    drift_err=10.0,
+    sync_gap=2.0,
+)
 
 GATE_LABELS = {
     "bus_occ": "최대 버스 점유율",
@@ -97,8 +133,12 @@ GATE_LABELS = {
     "sync_gap": "동기 간격 최대",
 }
 GATE_UNITS = {
-    "bus_occ": "%", "log_loss": "%", "queue_p99": "ms",
-    "resid_p99": "ms", "drift_err": "ppm", "sync_gap": "s",
+    "bus_occ": "%",
+    "log_loss": "%",
+    "queue_p99": "ms",
+    "resid_p99": "ms",
+    "drift_err": "ppm",
+    "sync_gap": "s",
 }
 SYNC_METHODS = ("M0", "M1", "M2", "M3", "M4")
 SYNC_METHOD_LABELS = {
@@ -111,7 +151,9 @@ SYNC_METHOD_LABELS = {
 
 
 # ── bus blocking intervals ──────────────────────────────────────────────────
-def periodic_blocks(spec: dict | None, run_ms: float = RUN_MS, phase_ms: float = 0.0) -> np.ndarray:
+def periodic_blocks(
+    spec: dict | None, run_ms: float = RUN_MS, phase_ms: float = 0.0
+) -> np.ndarray:
     """Periodic [start, end) intervals during which the bus holds the shared DMA."""
     if not spec:
         return np.zeros((0, 2), dtype=float)
@@ -171,7 +213,9 @@ def next_free(t: float, starts: np.ndarray, ends: np.ndarray) -> float:
 
 
 # ── log production ──────────────────────────────────────────────────────────
-def produce_events(seed: int, storm: bool = False, storm_spec: dict = STORM) -> np.ndarray:
+def produce_events(
+    seed: int, storm: bool = False, storm_spec: dict = STORM
+) -> np.ndarray:
     """Event times (host ms) of the log lines the firmware tries to write.
 
     Poisson arrivals: logs are not a metronome, and a fixed phase against a periodic bus
@@ -196,8 +240,15 @@ def produce_events(seed: int, storm: bool = False, storm_spec: dict = STORM) -> 
 
 
 # ── the run ─────────────────────────────────────────────────────────────────
-def simulate(scn: dict, seed: int, *, ring_bytes: int | None = None, baud: float | None = None,
-             blocks: np.ndarray | None = None, nbin: int = 20) -> dict:
+def simulate(
+    scn: dict,
+    seed: int,
+    *,
+    ring_bytes: int | None = None,
+    baud: float | None = None,
+    blocks: np.ndarray | None = None,
+    nbin: int = 20,
+) -> dict:
     """One 10-minute run: enqueue, drain, drop, timestamp, and sync the lines."""
     ring_bytes = RING_BYTES if ring_bytes is None else int(ring_bytes)
     baud = UART_BAUD if baud is None else float(baud)
@@ -216,7 +267,7 @@ def simulate(scn: dict, seed: int, *, ring_bytes: int | None = None, baud: float
     end = np.zeros(n)
     wait = np.zeros(n)
 
-    active: deque[float] = deque()      # end times of lines still in the ring (FIFO)
+    active: deque[float] = deque()  # end times of lines still in the ring (FIFO)
     prev_end = -1e18
     nf = next_free
     for i in range(n):
@@ -224,7 +275,7 @@ def simulate(scn: dict, seed: int, *, ring_bytes: int | None = None, baud: float
         while active and active[0] <= te:
             active.popleft()
         if len(active) >= cap:
-            continue                      # ring full: the line is dropped, not delayed
+            continue  # ring full: the line is dropped, not delayed
         acc[i] = True
         s = nf(te if te > prev_end else prev_end, bs, be)
         e = s + line_tx
@@ -241,15 +292,15 @@ def simulate(scn: dict, seed: int, *, ring_bytes: int | None = None, baud: float
 
     rng_usb = np.random.default_rng(seed * 7 + 1)
     usb = rng_usb.uniform(0.0, USB_POLL_MS, len(te))
-    arrival = en + usb                 # when the host has the last byte
+    arrival = en + usb  # when the host has the last byte
 
     ppm = float(scn["drift_ppm"])
 
     def mcu(t):
         return BOOT_OFFSET_MS + t * (1.0 + ppm * 1e-6)
 
-    ts = np.round(mcu(te))             # DUT timestamps, 1 ms tick
-    q_rep = np.round(mcu(st)) - ts     # queue wait the DUT can report in the line (ticks)
+    ts = np.round(mcu(te))  # DUT timestamps, 1 ms tick
+    q_rep = np.round(mcu(st)) - ts  # queue wait the DUT can report in the line (ticks)
 
     # hardware sync pulse: DUT timestamps it, host captures it with 1 ms resolution
     rng_p = np.random.default_rng(seed * 13 + 2)
@@ -270,15 +321,15 @@ def simulate(scn: dict, seed: int, *, ring_bytes: int | None = None, baud: float
         b = float(((host_p - xm) * (y_off - ym)).sum() / ((host_p - xm) ** 2).sum())
         a = float(ym - b * xm)
 
-    host_ev = arrival - line_tx - USB_MEAN_MS     # host estimate of the event time
+    host_ev = arrival - line_tx - USB_MEAN_MS  # host estimate of the event time
 
     def resid(a_: float, b_: float) -> np.ndarray:
         t_est = (ts - a_) / (1.0 + b_)
         return t_est - host_ev
 
-    r0 = ts - host_ev                              # no calibration at all
+    r0 = ts - host_ev  # no calibration at all
     a1 = float(ts[0] - host_ev[0]) if len(ts) else 0.0
-    r1 = resid(a1, 0.0)                            # boot one-shot
+    r1 = resid(a1, 0.0)  # boot one-shot
     # M2: the log lines themselves as anchors (least-squares offset vs host time)
     x = host_ev
     yy = ts - host_ev
@@ -287,8 +338,8 @@ def simulate(scn: dict, seed: int, *, ring_bytes: int | None = None, baud: float
     b2 = float(((x - xm) * (yy - ym)).sum() / ((x - xm) ** 2).sum())
     a2 = float(ym - b2 * xm)
     r2 = resid(a2, b2)
-    r3 = resid(a, b)                               # 1 Hz sync pulse
-    r4 = r3 + q_rep                                # + the DUT-reported queue wait
+    r3 = resid(a, b)  # 1 Hz sync pulse
+    r4 = r3 + q_rep  # + the DUT-reported queue wait
 
     def p99(arr: np.ndarray) -> float:
         return float(np.percentile(np.abs(arr), 99)) if len(arr) else 0.0
@@ -303,7 +354,7 @@ def simulate(scn: dict, seed: int, *, ring_bytes: int | None = None, baud: float
     n_rec = int(len(te))
     loss_pct = 100.0 * (n_prod - n_rec) / n_prod if n_prod else 0.0
     drift_est = b * 1e6
-    sync_gap_s = (RUN_S if mode == "once" else interval_ms / 1000.0)
+    sync_gap_s = RUN_S if mode == "once" else interval_ms / 1000.0
 
     # binned offset curves for the chart (M1: boot-only, M3: 1 Hz sync pulse)
     edges = np.linspace(0.0, RUN_MS, nbin + 1)
@@ -317,17 +368,25 @@ def simulate(scn: dict, seed: int, *, ring_bytes: int | None = None, baud: float
     )
 
     return dict(
-        produced=n_prod, received=n_rec, loss_pct=loss_pct,
-        uart_occ_pct=uart_occ, spi_occ_pct=spi_occ, sdio_occ_pct=sdio_occ,
-        bus_occ_pct=max(occ.values()), bus_occ_who=who,
+        produced=n_prod,
+        received=n_rec,
+        loss_pct=loss_pct,
+        uart_occ_pct=uart_occ,
+        spi_occ_pct=spi_occ,
+        sdio_occ_pct=sdio_occ,
+        bus_occ_pct=max(occ.values()),
+        bus_occ_who=who,
         queue_p50_ms=float(np.percentile(wt, 50)) if n_rec else 0.0,
         queue_p99_ms=float(np.percentile(wt, 99)) if n_rec else 0.0,
         queue_max_ms=float(wt.max()) if n_rec else 0.0,
         resid_p99_ms={m: p99(r) for m, r in zip(SYNC_METHODS, (r0, r1, r2, r3, r4))},
-        drift_true_ppm=ppm, drift_est_ppm=float(drift_est),
+        drift_true_ppm=ppm,
+        drift_est_ppm=float(drift_est),
         drift_err_ppm=float(abs(drift_est - ppm)),
-        sync_gap_s=float(sync_gap_s), sync_anchors=int(len(p)),
-        line_tx_ms=float(line_tx), ring_lines=int(cap),
+        sync_gap_s=float(sync_gap_s),
+        sync_anchors=int(len(p)),
+        line_tx_ms=float(line_tx),
+        ring_lines=int(cap),
         offset_curve=curve,
     )
 
@@ -338,26 +397,64 @@ def evaluate(m: dict) -> dict:
     checks = []
 
     def add(key: str, ok: bool, value: float, note: str) -> None:
-        checks.append(dict(key=key, label=GATE_LABELS[key], ok=bool(ok), value=round(float(value), 3),
-                           limit=LIMITS[key], unit=GATE_UNITS[key], note=note))
+        checks.append(
+            dict(
+                key=key,
+                label=GATE_LABELS[key],
+                ok=bool(ok),
+                value=round(float(value), 3),
+                limit=LIMITS[key],
+                unit=GATE_UNITS[key],
+                note=note,
+            )
+        )
 
-    add("bus_occ", m["bus_occ_pct"] <= LIMITS["bus_occ"], m["bus_occ_pct"],
+    add(
+        "bus_occ",
+        m["bus_occ_pct"] <= LIMITS["bus_occ"],
+        m["bus_occ_pct"],
         f"{m['bus_occ_who']} {m['bus_occ_pct']:.1f} % "
         f"(UART {m['uart_occ_pct']:.1f} · SPI {m['spi_occ_pct']:.1f} · SDIO {m['sdio_occ_pct']:.1f}) "
-        f"· 예산 {LIMITS['bus_occ']:.0f} %")
-    add("log_loss", m["loss_pct"] <= LIMITS["log_loss"], m["loss_pct"],
-        f"손실 {m['produced'] - m['received']:,} / {m['produced']:,} 줄 · 예산 {LIMITS['log_loss']} %")
-    add("queue_p99", m["queue_p99_ms"] <= LIMITS["queue_p99"], m["queue_p99_ms"],
-        f"큐 대기 p99 · 한계 {LIMITS['queue_p99']:.0f} ms")
-    add("resid_p99", m["resid_p99_ms"]["M3"] <= LIMITS["resid_p99"], m["resid_p99_ms"]["M3"],
-        f"1 Hz 동기 펄스 후 잔차 p99 · 한계 {LIMITS['resid_p99']:.0f} ms")
-    add("drift_err", m["drift_err_ppm"] <= LIMITS["drift_err"], m["drift_err_ppm"],
-        f"추정 {m['drift_est_ppm']:.1f} ppm vs 실제 {m['drift_true_ppm']:.0f} ppm")
-    add("sync_gap", m["sync_gap_s"] <= LIMITS["sync_gap"], m["sync_gap_s"],
-        f"동기 간격 {m['sync_gap_s']:.1f} s · 한계 {LIMITS['sync_gap']:.0f} s")
+        f"· 예산 {LIMITS['bus_occ']:.0f} %",
+    )
+    add(
+        "log_loss",
+        m["loss_pct"] <= LIMITS["log_loss"],
+        m["loss_pct"],
+        f"손실 {m['produced'] - m['received']:,} / {m['produced']:,} 줄 · 예산 {LIMITS['log_loss']} %",
+    )
+    add(
+        "queue_p99",
+        m["queue_p99_ms"] <= LIMITS["queue_p99"],
+        m["queue_p99_ms"],
+        f"큐 대기 p99 · 한계 {LIMITS['queue_p99']:.0f} ms",
+    )
+    add(
+        "resid_p99",
+        m["resid_p99_ms"]["M3"] <= LIMITS["resid_p99"],
+        m["resid_p99_ms"]["M3"],
+        f"1 Hz 동기 펄스 후 잔차 p99 · 한계 {LIMITS['resid_p99']:.0f} ms",
+    )
+    add(
+        "drift_err",
+        m["drift_err_ppm"] <= LIMITS["drift_err"],
+        m["drift_err_ppm"],
+        f"추정 {m['drift_est_ppm']:.1f} ppm vs 실제 {m['drift_true_ppm']:.0f} ppm",
+    )
+    add(
+        "sync_gap",
+        m["sync_gap_s"] <= LIMITS["sync_gap"],
+        m["sync_gap_s"],
+        f"동기 간격 {m['sync_gap_s']:.1f} s · 한계 {LIMITS['sync_gap']:.0f} s",
+    )
 
     red = [c["key"] for c in checks if not c["ok"]]
-    return dict(checks=checks, passed=sum(1 for c in checks if c["ok"]), total=len(checks), red=red)
+    return dict(
+        checks=checks,
+        passed=sum(1 for c in checks if c["ok"]),
+        total=len(checks),
+        red=red,
+    )
 
 
 def _mean(values) -> float:
@@ -366,15 +463,25 @@ def _mean(values) -> float:
 
 
 # ── sweeps: what changes the number ─────────────────────────────────────────
-def baud_sweep(seed: int = SEEDS[0], bauds=(57600, 115200, 230400, 460800, 921600)) -> list:
+def baud_sweep(
+    seed: int = SEEDS[0], bauds=(57600, 115200, 230400, 460800, 921600)
+) -> list:
     """Under the same log storm, move the console baud rate."""
     scn = SCENARIOS["S1"]
     out = []
     for baud in bauds:
         r = simulate(scn, seed, baud=baud)
-        out.append(dict(baud=int(baud), loss_pct=r["loss_pct"], uart_occ_pct=r["uart_occ_pct"],
-                        queue_p99_ms=r["queue_p99_ms"], queue_max_ms=r["queue_max_ms"],
-                        received=r["received"], produced=r["produced"]))
+        out.append(
+            dict(
+                baud=int(baud),
+                loss_pct=r["loss_pct"],
+                uart_occ_pct=r["uart_occ_pct"],
+                queue_p99_ms=r["queue_p99_ms"],
+                queue_max_ms=r["queue_max_ms"],
+                received=r["received"],
+                produced=r["produced"],
+            )
+        )
     return out
 
 
@@ -384,59 +491,105 @@ def ring_sweep(seed: int = SEEDS[0], sizes_kb=(1, 2, 4, 8, 16, 32, 64)) -> list:
     out = []
     for kb in sizes_kb:
         r = simulate(scn, seed, ring_bytes=kb * 1024)
-        out.append(dict(ring_kb=int(kb), ring_lines=r["ring_lines"], loss_pct=r["loss_pct"],
-                        queue_p99_ms=r["queue_p99_ms"], queue_max_ms=r["queue_max_ms"],
-                        received=r["received"]))
+        out.append(
+            dict(
+                ring_kb=int(kb),
+                ring_lines=r["ring_lines"],
+                loss_pct=r["loss_pct"],
+                queue_p99_ms=r["queue_p99_ms"],
+                queue_max_ms=r["queue_max_ms"],
+                received=r["received"],
+            )
+        )
     return out
 
 
-def burst_sweep(seed: int = SEEDS[0], duty: float = 0.4,
-                bursts_ms=(0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0)) -> list:
+def burst_sweep(
+    seed: int = SEEDS[0],
+    duty: float = 0.4,
+    bursts_ms=(0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0),
+) -> list:
     """Same average duty, longer blocks: occupancy stays 40 % and the wait grows with the block."""
     out = []
     for b in bursts_ms:
-        scn = dict(SCENARIOS["S0"], spi=dict(burst_ms=float(b), period_ms=float(b) / duty), sdio=None)
+        scn = dict(
+            SCENARIOS["S0"],
+            spi=dict(burst_ms=float(b), period_ms=float(b) / duty),
+            sdio=None,
+        )
         r = simulate(scn, seed)
         g = evaluate(r)
-        out.append(dict(burst_ms=float(b), duty_pct=100.0 * duty,
-                        bus_occ_pct=r["bus_occ_pct"], queue_p99_ms=r["queue_p99_ms"],
-                        queue_max_ms=r["queue_max_ms"],
-                        resid_p99_ms=r["resid_p99_ms"]["M3"], gate_passed=g["passed"],
-                        red=g["red"]))
+        out.append(
+            dict(
+                burst_ms=float(b),
+                duty_pct=100.0 * duty,
+                bus_occ_pct=r["bus_occ_pct"],
+                queue_p99_ms=r["queue_p99_ms"],
+                queue_max_ms=r["queue_max_ms"],
+                resid_p99_ms=r["resid_p99_ms"]["M3"],
+                gate_passed=g["passed"],
+                red=g["red"],
+            )
+        )
     return out
 
 
-def drift_sweep(seed: int = SEEDS[0], ppms=(0.0, 10.0, 25.0, 50.0, 75.0, 100.0, 150.0, 200.0)) -> list:
+def drift_sweep(
+    seed: int = SEEDS[0], ppms=(0.0, 10.0, 25.0, 50.0, 75.0, 100.0, 150.0, 200.0)
+) -> list:
     """Clock drift with one boot-time calibration vs a 1 Hz sync pulse."""
     out = []
     for ppm in ppms:
         once = simulate(dict(SCENARIOS["S0"], drift_ppm=float(ppm), sync="once"), seed)
-        per = simulate(dict(SCENARIOS["S0"], drift_ppm=float(ppm), sync="periodic"), seed)
-        out.append(dict(drift_ppm=float(ppm),
-                        once_resid_p99_ms=once["resid_p99_ms"]["M3"],
-                        periodic_resid_p99_ms=per["resid_p99_ms"]["M3"],
-                        once_drift_err_ppm=once["drift_err_ppm"],
-                        periodic_drift_err_ppm=per["drift_err_ppm"]))
+        per = simulate(
+            dict(SCENARIOS["S0"], drift_ppm=float(ppm), sync="periodic"), seed
+        )
+        out.append(
+            dict(
+                drift_ppm=float(ppm),
+                once_resid_p99_ms=once["resid_p99_ms"]["M3"],
+                periodic_resid_p99_ms=per["resid_p99_ms"]["M3"],
+                once_drift_err_ppm=once["drift_err_ppm"],
+                periodic_drift_err_ppm=per["drift_err_ppm"],
+            )
+        )
     return out
 
 
-def sync_interval_sweep(seed: int = SEEDS[0], ppm: float = 150.0,
-                        intervals_s=(0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 30.0, 60.0)) -> list:
+def sync_interval_sweep(
+    seed: int = SEEDS[0],
+    ppm: float = 150.0,
+    intervals_s=(0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 30.0, 60.0),
+) -> list:
     """How far apart the hardware sync pulses can be at 150 ppm before the residual climbs."""
     out = []
     for t_s in intervals_s:
-        scn = dict(SCENARIOS["S0"], drift_ppm=float(ppm), sync="periodic",
-                   sync_interval_ms=float(t_s) * 1000.0)
+        scn = dict(
+            SCENARIOS["S0"],
+            drift_ppm=float(ppm),
+            sync="periodic",
+            sync_interval_ms=float(t_s) * 1000.0,
+        )
         r = simulate(scn, seed)
-        out.append(dict(interval_s=float(t_s), anchors=r["sync_anchors"],
-                        resid_p99_ms=r["resid_p99_ms"]["M3"],
-                        drift_err_ppm=r["drift_err_ppm"]))
+        out.append(
+            dict(
+                interval_s=float(t_s),
+                anchors=r["sync_anchors"],
+                resid_p99_ms=r["resid_p99_ms"]["M3"],
+                drift_err_ppm=r["drift_err_ppm"],
+            )
+        )
     return out
 
 
 def sweeps(seed: int = SEEDS[0]) -> dict:
-    return dict(baud=baud_sweep(seed), ring=ring_sweep(seed), burst=burst_sweep(seed),
-                drift=drift_sweep(seed), sync_interval=sync_interval_sweep(seed))
+    return dict(
+        baud=baud_sweep(seed),
+        ring=ring_sweep(seed),
+        burst=burst_sweep(seed),
+        drift=drift_sweep(seed),
+        sync_interval=sync_interval_sweep(seed),
+    )
 
 
 # ── the whole report ────────────────────────────────────────────────────────
@@ -447,8 +600,11 @@ def run(seeds=SEEDS) -> dict:
         produced = int(round(_mean(r["produced"] for r in rs)))
         received = int(round(_mean(r["received"] for r in rs)))
         m = dict(
-            scn=s, label=SCENARIOS[s]["label"], expected=SCENARIOS[s]["expected"],
-            produced=produced, received=received,
+            scn=s,
+            label=SCENARIOS[s]["label"],
+            expected=SCENARIOS[s]["expected"],
+            produced=produced,
+            received=received,
             loss_pct=(100.0 * (produced - received) / produced if produced else 0.0),
             uart_occ_pct=_mean(r["uart_occ_pct"] for r in rs),
             spi_occ_pct=_mean(r["spi_occ_pct"] for r in rs),
@@ -458,34 +614,68 @@ def run(seeds=SEEDS) -> dict:
             queue_p50_ms=_mean(r["queue_p50_ms"] for r in rs),
             queue_p99_ms=_mean(r["queue_p99_ms"] for r in rs),
             queue_max_ms=max(r["queue_max_ms"] for r in rs),
-            resid_p99_ms={k: _mean(r["resid_p99_ms"][k] for r in rs) for k in SYNC_METHODS},
+            resid_p99_ms={
+                k: _mean(r["resid_p99_ms"][k] for r in rs) for k in SYNC_METHODS
+            },
             drift_true_ppm=rs[0]["drift_true_ppm"],
             drift_est_ppm=_mean(r["drift_est_ppm"] for r in rs),
             drift_err_ppm=_mean(r["drift_err_ppm"] for r in rs),
-            sync_gap_s=rs[0]["sync_gap_s"], sync_anchors=int(rs[0]["sync_anchors"]),
-            line_tx_ms=rs[0]["line_tx_ms"], ring_lines=int(rs[0]["ring_lines"]),
-            offset_curve={k: rs[0]["offset_curve"][k] for k in ("bin_s", "t_s", "m1_ms", "m3_ms")},
-            seeds_detail=[dict(loss_pct=r["loss_pct"], queue_p99_ms=r["queue_p99_ms"],
-                              resid_p99_ms=r["resid_p99_ms"]["M3"]) for r in rs],
+            sync_gap_s=rs[0]["sync_gap_s"],
+            sync_anchors=int(rs[0]["sync_anchors"]),
+            line_tx_ms=rs[0]["line_tx_ms"],
+            ring_lines=int(rs[0]["ring_lines"]),
+            offset_curve={
+                k: rs[0]["offset_curve"][k] for k in ("bin_s", "t_s", "m1_ms", "m3_ms")
+            },
+            seeds_detail=[
+                dict(
+                    loss_pct=r["loss_pct"],
+                    queue_p99_ms=r["queue_p99_ms"],
+                    resid_p99_ms=r["resid_p99_ms"]["M3"],
+                )
+                for r in rs
+            ],
         )
         m["gate"] = evaluate(m)
         per_scn[s] = m
 
     # the same S4 hardware, with the 1 Hz sync pulse turned on: what the fix buys
     fix = simulate(dict(SCENARIOS["S4"], sync="periodic"), seeds[0])
-    s4_synced = dict(label="S4 + 1 Hz 동기 펄스", drift_ppm=150.0,
-                     resid_p99_ms=fix["resid_p99_ms"], drift_err_ppm=fix["drift_err_ppm"],
-                     offset_curve=fix["offset_curve"])
+    s4_synced = dict(
+        label="S4 + 1 Hz 동기 펄스",
+        drift_ppm=150.0,
+        resid_p99_ms=fix["resid_p99_ms"],
+        drift_err_ppm=fix["drift_err_ppm"],
+        offset_curve=fix["offset_curve"],
+    )
 
-    env = dict(system=platform.system(), machine=platform.machine(),
-               release=platform.release(), cpu=os.cpu_count(),
-               python=platform.python_version(), numpy=np.__version__)
-    return dict(run_s=RUN_S, seeds=list(seeds), line_bytes=LINE_BYTES, uart_baud=UART_BAUD,
-                line_tx_ms=LINE_TX_MS, ring_bytes=RING_BYTES, tick_ms=TICK_MS,
-                boot_offset_ms=BOOT_OFFSET_MS, usb_poll_ms=USB_POLL_MS,
-                base_hz=LOG_BASE_HZ, storm=dict(STORM), limits=dict(LIMITS),
-                env=env, scenarios=per_scn, gate={s: per_scn[s]["gate"] for s in SCENARIO_ORDER},
-                s4_synced=s4_synced, sweeps=sweeps())
+    env = dict(
+        system=platform.system(),
+        machine=platform.machine(),
+        release=platform.release(),
+        cpu=os.cpu_count(),
+        python=platform.python_version(),
+        numpy=np.__version__,
+    )
+    return dict(
+        run_s=RUN_S,
+        seeds=list(seeds),
+        line_bytes=LINE_BYTES,
+        uart_baud=UART_BAUD,
+        line_tx_ms=LINE_TX_MS,
+        ring_bytes=RING_BYTES,
+        tick_ms=TICK_MS,
+        boot_offset_ms=BOOT_OFFSET_MS,
+        usb_poll_ms=USB_POLL_MS,
+        base_hz=LOG_BASE_HZ,
+        storm=dict(STORM),
+        limits=dict(LIMITS),
+        env=env,
+        scenarios=per_scn,
+        gate={s: per_scn[s]["gate"] for s in SCENARIO_ORDER},
+        s4_synced=s4_synced,
+        sweeps=sweeps(),
+    )
 
 
 def main() -> None:
@@ -494,23 +684,29 @@ def main() -> None:
     ap.add_argument("--seeds", type=int, default=3)
     args = ap.parse_args()
 
-    rep = run(SEEDS[:args.seeds])
+    rep = run(SEEDS[: args.seeds])
     if args.json:
         p = Path(args.json)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(rep, ensure_ascii=False, indent=1, default=str))
 
-    print(f"run {rep['run_s']:.0f}s seeds={rep['seeds']} line={rep['line_bytes']}B "
-          f"{rep['line_tx_ms']:.3f}ms @ {rep['uart_baud']} bps ring={rep['ring_bytes']}B")
-    print(f"{'':3} {'시나리오':<20} {'손실%':>7} {'UART':>6} {'SPI':>6} {'SDIO':>6} "
-          f"{'큐p99':>8} {'잔차p99':>8} {'드리프트':>8}  gate")
+    print(
+        f"run {rep['run_s']:.0f}s seeds={rep['seeds']} line={rep['line_bytes']}B "
+        f"{rep['line_tx_ms']:.3f}ms @ {rep['uart_baud']} bps ring={rep['ring_bytes']}B"
+    )
+    print(
+        f"{'':3} {'시나리오':<20} {'손실%':>7} {'UART':>6} {'SPI':>6} {'SDIO':>6} "
+        f"{'큐p99':>8} {'잔차p99':>8} {'드리프트':>8}  gate"
+    )
     for s in SCENARIO_ORDER:
         m = rep["scenarios"][s]
         g = m["gate"]
-        print(f"{s:3} {m['label']:<20} {m['loss_pct']:7.2f} {m['uart_occ_pct']:6.1f} "
-              f"{m['spi_occ_pct']:6.1f} {m['sdio_occ_pct']:6.1f} {m['queue_p99_ms']:8.1f} "
-              f"{m['resid_p99_ms']['M3']:8.1f} {m['drift_err_ppm']:8.2f}  "
-              f"{g['passed']}/6 red={g['red']}")
+        print(
+            f"{s:3} {m['label']:<20} {m['loss_pct']:7.2f} {m['uart_occ_pct']:6.1f} "
+            f"{m['spi_occ_pct']:6.1f} {m['sdio_occ_pct']:6.1f} {m['queue_p99_ms']:8.1f} "
+            f"{m['resid_p99_ms']['M3']:8.1f} {m['drift_err_ppm']:8.2f}  "
+            f"{g['passed']}/6 red={g['red']}"
+        )
     print(" methods (resid p99 ms)")
     for s in SCENARIO_ORDER:
         r = rep["scenarios"][s]["resid_p99_ms"]
@@ -518,25 +714,35 @@ def main() -> None:
     sw = rep["sweeps"]
     print(" baud sweep (S1)")
     for e in sw["baud"]:
-        print(f"   {e['baud']:>7} bps  loss {e['loss_pct']:6.2f}%  uart {e['uart_occ_pct']:5.1f}%  "
-              f"queue p99 {e['queue_p99_ms']:7.1f} ms")
+        print(
+            f"   {e['baud']:>7} bps  loss {e['loss_pct']:6.2f}%  uart {e['uart_occ_pct']:5.1f}%  "
+            f"queue p99 {e['queue_p99_ms']:7.1f} ms"
+        )
     print(" ring sweep (S1)")
     for e in sw["ring"]:
-        print(f"   {e['ring_kb']:>3} KB ({e['ring_lines']:>3} lines) loss {e['loss_pct']:6.2f}%  "
-              f"queue p99 {e['queue_p99_ms']:8.1f} ms max {e['queue_max_ms']:8.1f} ms")
+        print(
+            f"   {e['ring_kb']:>3} KB ({e['ring_lines']:>3} lines) loss {e['loss_pct']:6.2f}%  "
+            f"queue p99 {e['queue_p99_ms']:8.1f} ms max {e['queue_max_ms']:8.1f} ms"
+        )
     print(" burst sweep (40 % duty)")
     for e in sw["burst"]:
-        print(f"   burst {e['burst_ms']:>5.1f} ms occ {e['bus_occ_pct']:5.1f}%  "
-              f"queue p99 {e['queue_p99_ms']:6.1f} ms  resid p99 {e['resid_p99_ms']:6.1f} ms  "
-              f"gate {e['gate_passed']}/6")
+        print(
+            f"   burst {e['burst_ms']:>5.1f} ms occ {e['bus_occ_pct']:5.1f}%  "
+            f"queue p99 {e['queue_p99_ms']:6.1f} ms  resid p99 {e['resid_p99_ms']:6.1f} ms  "
+            f"gate {e['gate_passed']}/6"
+        )
     print(" drift sweep")
     for e in sw["drift"]:
-        print(f"   {e['drift_ppm']:5.0f} ppm  once p99 {e['once_resid_p99_ms']:8.2f} ms  "
-              f"1 Hz p99 {e['periodic_resid_p99_ms']:7.2f} ms  err {e['periodic_drift_err_ppm']:6.2f} ppm")
+        print(
+            f"   {e['drift_ppm']:5.0f} ppm  once p99 {e['once_resid_p99_ms']:8.2f} ms  "
+            f"1 Hz p99 {e['periodic_resid_p99_ms']:7.2f} ms  err {e['periodic_drift_err_ppm']:6.2f} ppm"
+        )
     print(" sync interval sweep (150 ppm)")
     for e in sw["sync_interval"]:
-        print(f"   {e['interval_s']:>5} s anchors {e['anchors']:>4}  resid p99 "
-              f"{e['resid_p99_ms']:7.2f} ms  err {e['drift_err_ppm']:6.2f} ppm")
+        print(
+            f"   {e['interval_s']:>5} s anchors {e['anchors']:>4}  resid p99 "
+            f"{e['resid_p99_ms']:7.2f} ms  err {e['drift_err_ppm']:6.2f} ppm"
+        )
 
 
 if __name__ == "__main__":

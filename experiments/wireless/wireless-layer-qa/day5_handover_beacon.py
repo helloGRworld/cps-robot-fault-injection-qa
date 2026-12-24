@@ -41,14 +41,14 @@ ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "reports" / "wireless-layer-qa"
 
 WALK_S = 70.0
-SPEED = 0.8                 # m/s
+SPEED = 0.8  # m/s
 AP1_X, AP2_X = 0.0, 40.0
-PAUSE_FROM_S, PAUSE_TO_S = 25.0, 35.0   # 두 AP 중간(20 m)에서 10초 멈춤
+PAUSE_FROM_S, PAUSE_TO_S = 25.0, 35.0  # 두 AP 중간(20 m)에서 10초 멈춤
 PAUSE_X = 20.0
 P0_DBM = -35.0
-PATH_N = 30.0               # 10*n = 30 dB/decade
-NOISE_SIGMA = 1.2             # 빠른 잡음 (ms 단위)
-SHADOW_SIGMA = 2.5            # 느린 음영 (사람·짐이 지나가며 생기는 변화, 초 단위)
+PATH_N = 30.0  # 10*n = 30 dB/decade
+NOISE_SIGMA = 1.2  # 빠른 잡음 (ms 단위)
+SHADOW_SIGMA = 2.5  # 느린 음영 (사람·짐이 지나가며 생기는 변화, 초 단위)
 NOISE_TAU_MS = 120.0
 SHADOW_TAU_MS = 2500.0
 SENS_DBM = -84.0
@@ -74,10 +74,23 @@ class Variant:
 
 
 VARIANTS = [
-    Variant("A", "A. 늦은 로밍 (Sticky)", "TH -80 · H 10 dB · 미스 12회", -80.0, 10.0, 12),
+    Variant(
+        "A", "A. 늦은 로밍 (Sticky)", "TH -80 · H 10 dB · 미스 12회", -80.0, 10.0, 12
+    ),
     Variant("B", "B. 기본값", "TH -72 · H 5 dB · 미스 6회", -72.0, 5.0, 6),
-    Variant("C", "C. 잦은 로밍 (Ping-Pong)", "TH -68 · H 1 dB · 미스 2회", -68.0, 1.0, 2),
-    Variant("D", "D. 사전 스캔 + FT", "B 와 같은 판단, 스캔 8 ms · 인증 생략", -72.0, 5.0, 6, True, True),
+    Variant(
+        "C", "C. 잦은 로밍 (Ping-Pong)", "TH -68 · H 1 dB · 미스 2회", -68.0, 1.0, 2
+    ),
+    Variant(
+        "D",
+        "D. 사전 스캔 + FT",
+        "B 와 같은 판단, 스캔 8 ms · 인증 생략",
+        -72.0,
+        5.0,
+        6,
+        True,
+        True,
+    ),
 ]
 
 
@@ -180,8 +193,10 @@ def simulate(v: Variant, seed: int, keep_timeline: bool = False) -> dict:
         for k, d in ((1, d1), (2, d2)):
             noise[k] = rho_f * noise[k] + sig_f * rng.standard_normal()
             shadow[k] = rho_s * shadow[k] + sig_s * rng.standard_normal()
-        rssi = {1: P0_DBM - PATH_N * math.log10(d1) + noise[1] + shadow[1],
-                2: P0_DBM - PATH_N * math.log10(d2) + noise[2] + shadow[2]}
+        rssi = {
+            1: P0_DBM - PATH_N * math.log10(d1) + noise[1] + shadow[1],
+            2: P0_DBM - PATH_N * math.log10(d2) + noise[2] + shadow[2],
+        }
 
         interfered = in_interference(t)
 
@@ -236,12 +251,12 @@ def simulate(v: Variant, seed: int, keep_timeline: bool = False) -> dict:
         # ── 상태 전이 ──
         if state == "scan" and t >= state_end:
             target = roam["target"]
-            need = max(0.5, v.hyst * 0.5)      # 스캔 끝 재확인 — 히스테리시스의 절반
+            need = max(0.5, v.hyst * 0.5)  # 스캔 끝 재확인 — 히스테리시스의 절반
             if rssi[target] > rssi[cur] + need and rssi[target] >= SENS_DBM:
                 state = "auth"
                 state_end = t + (0.0 if v.ft else 4.0 + rng.uniform(0, 2))
             else:
-                close_scan(t, switched_ap=False)       # 후보 없음 → 원래 AP 복귀
+                close_scan(t, switched_ap=False)  # 후보 없음 → 원래 AP 복귀
         elif state == "auth" and t >= state_end:
             state = "reassoc"
             state_end = t + 6.0 + rng.uniform(0, 4)
@@ -269,10 +284,18 @@ def simulate(v: Variant, seed: int, keep_timeline: bool = False) -> dict:
                         # 후보 채널을 모르면 11개 채널 전수 스캔(채널당 35 ms) + probe 대기
                         scan = 385.0 + rng.uniform(0, 60)
                         if rssi[cur] < -78.0:
-                            scan += 60.0        # 약전계에서는 probe 응답을 더 오래 기다린다
-                    roam = {"t_ms": t, "dur_ms": 0.0, "burst": 0, "reason": reason,
-                            "scan_ms": scan, "target": cand, "from": cur,
-                            "rssi_from": rssi[cur], "rssi_to": rssi[cand]}
+                            scan += 60.0  # 약전계에서는 probe 응답을 더 오래 기다린다
+                    roam = {
+                        "t_ms": t,
+                        "dur_ms": 0.0,
+                        "burst": 0,
+                        "reason": reason,
+                        "scan_ms": scan,
+                        "target": cand,
+                        "from": cur,
+                        "rssi_from": rssi[cur],
+                        "rssi_to": rssi[cand],
+                    }
                     state = "scan"
                     state_end = t + scan
 
@@ -288,7 +311,9 @@ def simulate(v: Variant, seed: int, keep_timeline: bool = False) -> dict:
         "wasted_ms": wasted_ms,
         "blackout_ms": sum(r["dur_ms"] for r in roams),
         "roam_p50_ms": float(np.median([r["dur_ms"] for r in roams])) if roams else 0.0,
-        "roam_p95_ms": float(np.percentile([r["dur_ms"] for r in roams], 95)) if roams else 0.0,
+        "roam_p95_ms": float(np.percentile([r["dur_ms"] for r in roams], 95))
+        if roams
+        else 0.0,
         "roam_max_ms": max([r["dur_ms"] for r in roams], default=0.0),
         "burst_mean": float(np.mean(bursts)) if bursts else 0.0,
         "burst_max": max(bursts, default=0),
@@ -310,23 +335,55 @@ def simulate(v: Variant, seed: int, keep_timeline: bool = False) -> dict:
     }
 
 
-KEYS = ["roams", "roams_rssi", "roams_beacon", "spurious", "wasted_ms", "blackout_ms",
-        "roam_p50_ms", "roam_p95_ms", "roam_max_ms", "burst_mean", "burst_max",
-        "frames_total", "frames_lost_weak", "frames_lost_blackout", "delivery_pct",
-        "max_gap_ms", "gaps_over_150", "beacon_expected", "beacon_missed", "beacon_loss_pct",
-        "beacon_miss_max_run", "weak_dwell_s", "worst_1s_pct"]
+KEYS = [
+    "roams",
+    "roams_rssi",
+    "roams_beacon",
+    "spurious",
+    "wasted_ms",
+    "blackout_ms",
+    "roam_p50_ms",
+    "roam_p95_ms",
+    "roam_max_ms",
+    "burst_mean",
+    "burst_max",
+    "frames_total",
+    "frames_lost_weak",
+    "frames_lost_blackout",
+    "delivery_pct",
+    "max_gap_ms",
+    "gaps_over_150",
+    "beacon_expected",
+    "beacon_missed",
+    "beacon_loss_pct",
+    "beacon_miss_max_run",
+    "weak_dwell_s",
+    "worst_1s_pct",
+]
 
 
 def run_variant(v: Variant, seeds: list[int], timeline: bool = False) -> dict:
     runs = [simulate(v, s, keep_timeline=timeline) for s in seeds]
-    agg = {"key": v.key, "label": v.label, "note": v.note,
-           "params": {"th": v.th, "hyst": v.hyst, "miss_n": v.miss_n,
-                      "prescan": v.prescan, "ft": v.ft},
-           "metrics": {}}
+    agg = {
+        "key": v.key,
+        "label": v.label,
+        "note": v.note,
+        "params": {
+            "th": v.th,
+            "hyst": v.hyst,
+            "miss_n": v.miss_n,
+            "prescan": v.prescan,
+            "ft": v.ft,
+        },
+        "metrics": {},
+    }
     for k in KEYS:
         vals = np.array([r[k] for r in runs], dtype=float)
-        agg["metrics"][k] = {"mean": float(vals.mean()), "min": float(vals.min()),
-                             "max": float(vals.max())}
+        agg["metrics"][k] = {
+            "mean": float(vals.mean()),
+            "min": float(vals.min()),
+            "max": float(vals.max()),
+        }
     agg["runs"] = [{k: r[k] for k in KEYS} for r in runs]
     agg["timeline"] = runs[0]["timeline"]
     agg["per_sec"] = runs[0]["per_sec"]
@@ -339,15 +396,23 @@ def sweep_hyst(values: list[float]) -> list[dict]:
     for h in values:
         v = Variant("H", "H", "", -72.0, h, 6)
         runs = [simulate(v, s) for s in SEEDS[:3]]
-        rows.append({
-            "hyst": h,
-            "roams": float(np.mean([r["roams"] for r in runs])),
-            "lost_frames": float(np.mean([r["frames_lost_weak"] + r["frames_lost_blackout"]
-                                          for r in runs])),
-            "blackout_ms": float(np.mean([r["blackout_ms"] for r in runs])),
-            "weak_s": float(np.mean([r["weak_dwell_s"] for r in runs])),
-            "max_gap": float(np.mean([r["max_gap_ms"] for r in runs])),
-        })
+        rows.append(
+            {
+                "hyst": h,
+                "roams": float(np.mean([r["roams"] for r in runs])),
+                "lost_frames": float(
+                    np.mean(
+                        [
+                            r["frames_lost_weak"] + r["frames_lost_blackout"]
+                            for r in runs
+                        ]
+                    )
+                ),
+                "blackout_ms": float(np.mean([r["blackout_ms"] for r in runs])),
+                "weak_s": float(np.mean([r["weak_dwell_s"] for r in runs])),
+                "max_gap": float(np.mean([r["max_gap_ms"] for r in runs])),
+            }
+        )
     return rows
 
 
@@ -356,13 +421,15 @@ def sweep_miss(values: list[int]) -> list[dict]:
     for n in values:
         v = Variant("N", "N", "", -74.0, 4.0, n)
         runs = [simulate(v, s) for s in SEEDS[:3]]
-        rows.append({
-            "miss_n": n,
-            "roams": float(np.mean([r["roams"] for r in runs])),
-            "spurious": float(np.mean([r["spurious"] for r in runs])),
-            "wasted_ms": float(np.mean([r["wasted_ms"] for r in runs])),
-            "blackout_ms": float(np.mean([r["blackout_ms"] for r in runs])),
-        })
+        rows.append(
+            {
+                "miss_n": n,
+                "roams": float(np.mean([r["roams"] for r in runs])),
+                "spurious": float(np.mean([r["spurious"] for r in runs])),
+                "wasted_ms": float(np.mean([r["wasted_ms"] for r in runs])),
+                "blackout_ms": float(np.mean([r["blackout_ms"] for r in runs])),
+            }
+        )
     return rows
 
 
@@ -371,38 +438,69 @@ def main() -> None:
     ap.add_argument("--json", default="")
     args = ap.parse_args()
 
-    report = {"params": {"walk_s": WALK_S, "speed_mps": SPEED, "ap1_x": AP1_X, "ap2_x": AP2_X,
-                         "pause_s": [PAUSE_FROM_S, PAUSE_TO_S], "pause_x": PAUSE_X,
-                         "p0_dbm": P0_DBM, "path_n": PATH_N, "noise_sigma": NOISE_SIGMA,
-                         "shadow_sigma": SHADOW_SIGMA,
-                         "noise_tau_ms": NOISE_TAU_MS, "shadow_tau_ms": SHADOW_TAU_MS, "sens_dbm": SENS_DBM,
-                         "beacon_ms": BEACON_MS, "frame_ms": FRAME_MS,
-                         "cooldown_ms": COOLDOWN_MS, "min_gain_db": MIN_GAIN_DB,
-                         "queue_max": QUEUE_MAX, "interference": INTERFERENCE,
-                         "seeds": SEEDS},
-              "variants": []}
+    report = {
+        "params": {
+            "walk_s": WALK_S,
+            "speed_mps": SPEED,
+            "ap1_x": AP1_X,
+            "ap2_x": AP2_X,
+            "pause_s": [PAUSE_FROM_S, PAUSE_TO_S],
+            "pause_x": PAUSE_X,
+            "p0_dbm": P0_DBM,
+            "path_n": PATH_N,
+            "noise_sigma": NOISE_SIGMA,
+            "shadow_sigma": SHADOW_SIGMA,
+            "noise_tau_ms": NOISE_TAU_MS,
+            "shadow_tau_ms": SHADOW_TAU_MS,
+            "sens_dbm": SENS_DBM,
+            "beacon_ms": BEACON_MS,
+            "frame_ms": FRAME_MS,
+            "cooldown_ms": COOLDOWN_MS,
+            "min_gain_db": MIN_GAIN_DB,
+            "queue_max": QUEUE_MAX,
+            "interference": INTERFERENCE,
+            "seeds": SEEDS,
+        },
+        "variants": [],
+    }
 
     for v in VARIANTS:
         agg = run_variant(v, SEEDS, timeline=True)
         report["variants"].append(agg)
         m = agg["metrics"]
         print(f"[{v.key}] {v.label}  ({v.note})")
-        print(f"    로밍 {m['roams']['mean']:.1f}회 (불필요 스캔 {m['spurious']['mean']:.1f}) | "
-              f"미도착 {m['blackout_ms']['mean']:.0f} ms "
-              f"(p95 {m['roam_p95_ms']['mean']:.0f} · 최대 {m['roam_max_ms']['mean']:.0f}) | "
-              f"버스트 평균 {m['burst_mean']['mean']:.1f} 프레임")
-        print(f"    도달률 {m['delivery_pct']['mean']:.2f}% (최악 1초 {m['worst_1s_pct']['mean']:.1f}%) | "
-              f"최장 공백 {m['max_gap_ms']['mean']:.0f} ms | Beacon 유실 "
-              f"{m['beacon_loss_pct']['mean']:.1f}% ({m['beacon_missed']['mean']:.0f}/"
-              f"{m['beacon_expected']['mean']:.0f}) | 약전계 {m['weak_dwell_s']['mean']:.1f} s")
+        print(
+            f"    로밍 {m['roams']['mean']:.1f}회 (불필요 스캔 {m['spurious']['mean']:.1f}) | "
+            f"미도착 {m['blackout_ms']['mean']:.0f} ms "
+            f"(p95 {m['roam_p95_ms']['mean']:.0f} · 최대 {m['roam_max_ms']['mean']:.0f}) | "
+            f"버스트 평균 {m['burst_mean']['mean']:.1f} 프레임"
+        )
+        print(
+            f"    도달률 {m['delivery_pct']['mean']:.2f}% (최악 1초 {m['worst_1s_pct']['mean']:.1f}%) | "
+            f"최장 공백 {m['max_gap_ms']['mean']:.0f} ms | Beacon 유실 "
+            f"{m['beacon_loss_pct']['mean']:.1f}% ({m['beacon_missed']['mean']:.0f}/"
+            f"{m['beacon_expected']['mean']:.0f}) | 약전계 {m['weak_dwell_s']['mean']:.1f} s"
+        )
 
-    report["sweep_hyst"] = sweep_hyst([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0])
+    report["sweep_hyst"] = sweep_hyst(
+        [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0]
+    )
     report["sweep_miss"] = sweep_miss([1, 2, 3, 4, 6, 8, 10, 12])
-    print("    H 스윕:", ", ".join(f"{r['hyst']:.0f}dB→로밍 {r['roams']:.1f}·손실 {r['lost_frames']:.0f}"
-                                   for r in report["sweep_hyst"]))
-    print("    미스 스윕:", ", ".join(f"{r['miss_n']}회→로밍 {r['roams']:.1f}·불필요 "
-                                     f"{r['spurious']:.1f}·낭비 {r['wasted_ms']:.0f}ms"
-                                     for r in report["sweep_miss"]))
+    print(
+        "    H 스윕:",
+        ", ".join(
+            f"{r['hyst']:.0f}dB→로밍 {r['roams']:.1f}·손실 {r['lost_frames']:.0f}"
+            for r in report["sweep_hyst"]
+        ),
+    )
+    print(
+        "    미스 스윕:",
+        ", ".join(
+            f"{r['miss_n']}회→로밍 {r['roams']:.1f}·불필요 "
+            f"{r['spurious']:.1f}·낭비 {r['wasted_ms']:.0f}ms"
+            for r in report["sweep_miss"]
+        ),
+    )
 
     if args.json:
         p = Path(args.json)

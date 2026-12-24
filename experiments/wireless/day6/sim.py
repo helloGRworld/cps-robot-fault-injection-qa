@@ -43,11 +43,15 @@ from pathlib import Path
 import numpy as np
 
 # 실행 산출물 위치. 기본값은 이 리포의 reports/wireless-day6.
-OUT = Path(os.environ.get("WIRELESS_DAY6_OUT",
-                          Path(__file__).resolve().parents[2] / "reports" / "wireless-day6"))
+OUT = Path(
+    os.environ.get(
+        "WIRELESS_DAY6_OUT",
+        Path(__file__).resolve().parents[2] / "reports" / "wireless-day6",
+    )
+)
 
 SESSION_S = 120.0
-GEN_MS = 10.0                    # 100 pps
+GEN_MS = 10.0  # 100 pps
 DEADLINE_MS = 30.0
 BASE_MS = 2.2
 BASE_JITTER = 0.03
@@ -59,7 +63,7 @@ BAD_MAX_MS = 400.0
 BAD_FRACTION = 0.020
 P_BAD = 0.80
 P_GOOD = 0.001
-P_IID = BAD_FRACTION * P_BAD + (1.0 - BAD_FRACTION) * P_GOOD   # 같은 첫 시도 손실률
+P_IID = BAD_FRACTION * P_BAD + (1.0 - BAD_FRACTION) * P_GOOD  # 같은 첫 시도 손실률
 
 SPIKE_MEAN_GAP_MS = 900.0
 SPIKE_MEAN_DUR_MS = 40.0
@@ -77,7 +81,7 @@ class Variant:
     key: str
     label: str
     note: str
-    loss_mode: str          # "iid" | "ge"
+    loss_mode: str  # "iid" | "ge"
     jitter: bool
     rto_ms: float
     batch_ms: float
@@ -85,12 +89,61 @@ class Variant:
 
 
 VARIANTS = [
-    Variant("A", "A. 실험실 기준", "iid 1.7 % · 지터 없음 · RTO 10 · 배치 0", "iid", False, 10.0, 0.0),
-    Variant("B", "B. 독립 손실 + 지터", "iid 1.7 % · 스파이크 · RTO 10 · 배치 0", "iid", True, 10.0, 0.0),
-    Variant("C", "C. 버스트 유실", "GE 1.7 % · 지터 없음 · RTO 10 · 배치 0", "ge", False, 10.0, 0.0),
-    Variant("D", "D. 버스트 + 지터 (기본값)", "GE · 스파이크 · RTO 10 · 배치 8", "ge", True, 10.0, 8.0),
-    Variant("E", "E. 버스트 + 지터 · RTO 60", "GE · 스파이크 · RTO 60 · 배치 8", "ge", True, 60.0, 8.0),
-    Variant("F", "F. 튜닝 (RTO 60 · 배치 2)", "GE · 스파이크 · RTO 60 · 배치 2 · 재시도 4", "ge", True, 60.0, 2.0, 4),
+    Variant(
+        "A",
+        "A. 실험실 기준",
+        "iid 1.7 % · 지터 없음 · RTO 10 · 배치 0",
+        "iid",
+        False,
+        10.0,
+        0.0,
+    ),
+    Variant(
+        "B",
+        "B. 독립 손실 + 지터",
+        "iid 1.7 % · 스파이크 · RTO 10 · 배치 0",
+        "iid",
+        True,
+        10.0,
+        0.0,
+    ),
+    Variant(
+        "C",
+        "C. 버스트 유실",
+        "GE 1.7 % · 지터 없음 · RTO 10 · 배치 0",
+        "ge",
+        False,
+        10.0,
+        0.0,
+    ),
+    Variant(
+        "D",
+        "D. 버스트 + 지터 (기본값)",
+        "GE · 스파이크 · RTO 10 · 배치 8",
+        "ge",
+        True,
+        10.0,
+        8.0,
+    ),
+    Variant(
+        "E",
+        "E. 버스트 + 지터 · RTO 60",
+        "GE · 스파이크 · RTO 60 · 배치 8",
+        "ge",
+        True,
+        60.0,
+        8.0,
+    ),
+    Variant(
+        "F",
+        "F. 튜닝 (RTO 60 · 배치 2)",
+        "GE · 스파이크 · RTO 60 · 배치 2 · 재시도 4",
+        "ge",
+        True,
+        60.0,
+        2.0,
+        4,
+    ),
 ]
 
 
@@ -107,14 +160,17 @@ def make_bad_episodes(rng: np.random.Generator, horizon_ms: float) -> np.ndarray
     return np.array(out) if out else np.zeros((0, 2))
 
 
-def make_spikes(rng: np.random.Generator, horizon_ms: float,
-                extra_mean: float = SPIKE_EXTRA_MEAN_MS) -> np.ndarray:
+def make_spikes(
+    rng: np.random.Generator, horizon_ms: float, extra_mean: float = SPIKE_EXTRA_MEAN_MS
+) -> np.ndarray:
     """간섭 스파이크 (시작, 끝, 그 구간의 큐 지연)."""
     t = -rng.exponential(SPIKE_MEAN_GAP_MS)
     out: list[tuple[float, float, float]] = []
     while t < horizon_ms:
         dur = float(rng.exponential(SPIKE_MEAN_DUR_MS)) + 2.0
-        extra = float(np.clip(rng.exponential(extra_mean), SPIKE_EXTRA_MIN_MS, SPIKE_EXTRA_MAX_MS))
+        extra = float(
+            np.clip(rng.exponential(extra_mean), SPIKE_EXTRA_MIN_MS, SPIKE_EXTRA_MAX_MS)
+        )
         out.append((t, t + dur, extra))
         t += dur + rng.exponential(SPIKE_MEAN_GAP_MS)
     return np.array(out) if out else np.zeros((0, 3))
@@ -143,7 +199,9 @@ def simulate(v: Variant, seed: int, keep_arrays: bool = False) -> dict:
     horizon = SESSION_S * 1000 + 2000.0
 
     bad = make_bad_episodes(rng, horizon) if v.loss_mode == "ge" else np.zeros((0, 2))
-    spikes = make_spikes(rng, horizon, SPIKE_EXTRA_MEAN_MS) if v.jitter else np.zeros((0, 3))
+    spikes = (
+        make_spikes(rng, horizon, SPIKE_EXTRA_MEAN_MS) if v.jitter else np.zeros((0, 3))
+    )
 
     gen_t = np.arange(n) * GEN_MS
     attempts = np.zeros(n, dtype=np.int32)
@@ -172,7 +230,9 @@ def simulate(v: Variant, seed: int, keep_arrays: bool = False) -> dict:
                 if k == 0:
                     first_lost[i] = True
             else:
-                d = BASE_MS * math.exp(rng.normal(0.0, JITTER_SIGMA if v.jitter else BASE_JITTER))
+                d = BASE_MS * math.exp(
+                    rng.normal(0.0, JITTER_SIGMA if v.jitter else BASE_JITTER)
+                )
                 if v.jitter:
                     # 같은 스파이크 구간의 프레임은 같은 큐 지연을 공유한다(±10 % 잔변동)
                     ex = spike_extra(spikes, t_tx)
@@ -180,7 +240,7 @@ def simulate(v: Variant, seed: int, keep_arrays: bool = False) -> dict:
                         d += ex * (1.0 + 0.10 * float(rng.standard_normal()))
                 got.append(t_tx + d)
                 if min(got) <= t_tx + v.rto_ms:
-                    break            # 다음 재전송을 예약하기 전에 확인이 왔다
+                    break  # 다음 재전송을 예약하기 전에 확인이 왔다
         if not got:
             dropped[i] = True
             continue
@@ -245,7 +305,11 @@ def simulate(v: Variant, seed: int, keep_arrays: bool = False) -> dict:
             if 0 <= k < int(SESSION_S):
                 per_sec_biggap[k] += 1
     valid = per_sec_n > 0
-    if valid.sum() > 5 and np.std(per_sec_biggap[valid]) > 0 and np.std(per_sec_miss[valid]) > 0:
+    if (
+        valid.sum() > 5
+        and np.std(per_sec_biggap[valid]) > 0
+        and np.std(per_sec_miss[valid]) > 0
+    ):
         corr = float(np.corrcoef(per_sec_biggap[valid], per_sec_miss[valid])[0, 1])
     else:
         corr = 0.0
@@ -290,36 +354,81 @@ def simulate(v: Variant, seed: int, keep_arrays: bool = False) -> dict:
         out["_dropped"] = dropped
         out["_gen_t"] = gen_t
         out["_attempts"] = attempts
-        out["_bad"] = np.array([1 if in_intervals(bad, t) else 0 for t in gen_t], dtype=np.int8)
+        out["_bad"] = np.array(
+            [1 if in_intervals(bad, t) else 0 for t in gen_t], dtype=np.int8
+        )
         out["_spike"] = np.array([spike_extra(spikes, t) for t in gen_t])
         out["_sec_biggap"] = per_sec_biggap
         out["_sec_miss"] = per_sec_miss
     return out
 
 
-KEYS = ["frames", "attempt_loss_pct", "first_loss_pct", "attempts_per_frame", "app_loss_pct",
-        "rescue_pct", "dup_pct", "miss_pct", "fail_pct", "cb_p50", "cb_p95", "cb_p99", "cb_max",
-        "gap_p50", "gap_p95", "gap_p99", "gap_max", "gaps_over_30", "gap_cv",
-        "worst_1s_miss", "corr_gap_miss", "queue_peak", "overflow", "retried_pct"]
+KEYS = [
+    "frames",
+    "attempt_loss_pct",
+    "first_loss_pct",
+    "attempts_per_frame",
+    "app_loss_pct",
+    "rescue_pct",
+    "dup_pct",
+    "miss_pct",
+    "fail_pct",
+    "cb_p50",
+    "cb_p95",
+    "cb_p99",
+    "cb_max",
+    "gap_p50",
+    "gap_p95",
+    "gap_p99",
+    "gap_max",
+    "gaps_over_30",
+    "gap_cv",
+    "worst_1s_miss",
+    "corr_gap_miss",
+    "queue_peak",
+    "overflow",
+    "retried_pct",
+]
 
 
 def run_variant(v: Variant, seeds: list[int], arrays: bool = False) -> dict:
     runs = [simulate(v, s, keep_arrays=arrays) for s in seeds]
-    agg = {"key": v.key, "label": v.label, "note": v.note,
-           "params": {"loss_mode": v.loss_mode, "jitter": v.jitter, "rto_ms": v.rto_ms,
-                      "batch_ms": v.batch_ms, "attempts": v.attempts},
-           "metrics": {}, "arrays": {}}
+    agg = {
+        "key": v.key,
+        "label": v.label,
+        "note": v.note,
+        "params": {
+            "loss_mode": v.loss_mode,
+            "jitter": v.jitter,
+            "rto_ms": v.rto_ms,
+            "batch_ms": v.batch_ms,
+            "attempts": v.attempts,
+        },
+        "metrics": {},
+        "arrays": {},
+    }
     for k in KEYS:
         vals = np.array([r[k] for r in runs], dtype=float)
-        agg["metrics"][k] = {"mean": float(vals.mean()), "min": float(vals.min()),
-                             "max": float(vals.max())}
+        agg["metrics"][k] = {
+            "mean": float(vals.mean()),
+            "min": float(vals.min()),
+            "max": float(vals.max()),
+        }
     if arrays:
-        for key, field in (("cb_delay", "_cb"), ("cb_full", "_cb_full"), ("gaps", "_gaps"),
-                           ("per_sec_miss", "_per_sec_miss"),
-                           ("first_arrival", "_first"), ("dup", "_dup"),
-                           ("dropped", "_dropped"), ("attempts", "_attempts"),
-                           ("bad", "_bad"), ("spike", "_spike"),
-                           ("sec_biggap", "_sec_biggap"), ("sec_miss", "_sec_miss")):
+        for key, field in (
+            ("cb_delay", "_cb"),
+            ("cb_full", "_cb_full"),
+            ("gaps", "_gaps"),
+            ("per_sec_miss", "_per_sec_miss"),
+            ("first_arrival", "_first"),
+            ("dup", "_dup"),
+            ("dropped", "_dropped"),
+            ("attempts", "_attempts"),
+            ("bad", "_bad"),
+            ("spike", "_spike"),
+            ("sec_biggap", "_sec_biggap"),
+            ("sec_miss", "_sec_miss"),
+        ):
             agg["arrays"][key] = runs[0][field]
     return agg
 
@@ -329,14 +438,16 @@ def sweep_rto(values: list[float]) -> list[dict]:
     for rto in values:
         v = Variant("R", "R", "", "ge", True, rto, 0.0)
         runs = [simulate(v, s) for s in SEEDS[:4]]
-        rows.append({
-            "rto": rto,
-            "miss": float(np.mean([r["miss_pct"] for r in runs])),
-            "drop": float(np.mean([r["app_loss_pct"] for r in runs])),
-            "dup": float(np.mean([r["dup_pct"] for r in runs])),
-            "p99": float(np.mean([r["cb_p99"] for r in runs])),
-            "attempts": float(np.mean([r["attempts_per_frame"] for r in runs])),
-        })
+        rows.append(
+            {
+                "rto": rto,
+                "miss": float(np.mean([r["miss_pct"] for r in runs])),
+                "drop": float(np.mean([r["app_loss_pct"] for r in runs])),
+                "dup": float(np.mean([r["dup_pct"] for r in runs])),
+                "p99": float(np.mean([r["cb_p99"] for r in runs])),
+                "attempts": float(np.mean([r["attempts_per_frame"] for r in runs])),
+            }
+        )
     return rows
 
 
@@ -346,13 +457,15 @@ def sweep_batch(values: list[float]) -> list[dict]:
     for b in values:
         v = Variant("B", "B", "", "ge", True, 10.0, b)
         runs = [simulate(v, s) for s in SEEDS[:4]]
-        rows.append({
-            "batch": b,
-            "miss": float(np.mean([r["miss_pct"] for r in runs])),
-            "p50": float(np.mean([r["cb_p50"] for r in runs])),
-            "p99": float(np.mean([r["cb_p99"] for r in runs])),
-            "wakeups": (1000.0 / b) if b > 0 else 0.0,
-        })
+        rows.append(
+            {
+                "batch": b,
+                "miss": float(np.mean([r["miss_pct"] for r in runs])),
+                "p50": float(np.mean([r["cb_p50"] for r in runs])),
+                "p99": float(np.mean([r["cb_p99"] for r in runs])),
+                "wakeups": (1000.0 / b) if b > 0 else 0.0,
+            }
+        )
     return rows
 
 
@@ -367,10 +480,14 @@ def sweep_spike(values: list[float]) -> list[dict]:
         SPIKE_EXTRA_MEAN_MS = m
         runs = [simulate(v, s) for s in SEEDS[:4]]
         SPIKE_EXTRA_MEAN_MS = keep
-        rows.append({"extra_ms": m,
-                     "miss": float(np.mean([r["miss_pct"] for r in runs])),
-                     "p99": float(np.mean([r["cb_p99"] for r in runs])),
-                     "gap_p99": float(np.mean([r["gap_p99"] for r in runs]))})
+        rows.append(
+            {
+                "extra_ms": m,
+                "miss": float(np.mean([r["miss_pct"] for r in runs])),
+                "p99": float(np.mean([r["cb_p99"] for r in runs])),
+                "gap_p99": float(np.mean([r["gap_p99"] for r in runs])),
+            }
+        )
     return rows
 
 
@@ -379,14 +496,30 @@ def main() -> None:
     ap.add_argument("--json", default="")
     args = ap.parse_args()
 
-    report = {"params": {
-        "session_s": SESSION_S, "gen_ms": GEN_MS, "deadline_ms": DEADLINE_MS,
-        "base_ms": BASE_MS, "jitter_sigma": JITTER_SIGMA, "p_iid": P_IID,
-        "bad_mean_ms": BAD_MEAN_MS, "bad_fraction": BAD_FRACTION,
-        "p_bad": P_BAD, "p_good": P_GOOD, "spike_gap_ms": SPIKE_MEAN_GAP_MS,
-        "spike_dur_ms": SPIKE_MEAN_DUR_MS, "spike_extra_mean_ms": SPIKE_EXTRA_MEAN_MS,
-        "service_ms": SERVICE_MS, "queue_max": QUEUE_MAX, "seeds": SEEDS},
-        "variants": [], "sweep_rto": [], "sweep_batch": [], "sweep_spike": []}
+    report = {
+        "params": {
+            "session_s": SESSION_S,
+            "gen_ms": GEN_MS,
+            "deadline_ms": DEADLINE_MS,
+            "base_ms": BASE_MS,
+            "jitter_sigma": JITTER_SIGMA,
+            "p_iid": P_IID,
+            "bad_mean_ms": BAD_MEAN_MS,
+            "bad_fraction": BAD_FRACTION,
+            "p_bad": P_BAD,
+            "p_good": P_GOOD,
+            "spike_gap_ms": SPIKE_MEAN_GAP_MS,
+            "spike_dur_ms": SPIKE_MEAN_DUR_MS,
+            "spike_extra_mean_ms": SPIKE_EXTRA_MEAN_MS,
+            "service_ms": SERVICE_MS,
+            "queue_max": QUEUE_MAX,
+            "seeds": SEEDS,
+        },
+        "variants": [],
+        "sweep_rto": [],
+        "sweep_batch": [],
+        "sweep_spike": [],
+    }
 
     arrays = {}
     for v in VARIANTS:
@@ -396,30 +529,56 @@ def main() -> None:
         agg["arrays"] = {}
         m = agg["metrics"]
         print(f"[{v.key}] {v.label}  ({v.note})")
-        print(f"    첫 시도 손실 {m['first_loss_pct']['mean']:.2f} % | 재전송 {m['attempts_per_frame']['mean']:.3f}회/프레임 "
-              f"| 구제 {m['rescue_pct']['mean']:.0f} % | 앱 드롭 {m['app_loss_pct']['mean']:.2f} % | 중복 {m['dup_pct']['mean']:.2f} %")
-        print(f"    콜백 p50 {m['cb_p50']['mean']:.1f} · p95 {m['cb_p95']['mean']:.1f} · p99 {m['cb_p99']['mean']:.1f} ms "
-              f"| 초과 {m['miss_pct']['mean']:.2f} % | 실패(드롭+초과) {m['fail_pct']['mean']:.2f} % "
-              f"| 최악 1초 {m['worst_1s_miss']['mean']:.1f} % | 상관 r {m['corr_gap_miss']['mean']:.2f}")
-        print(f"    도착 간격 p50 {m['gap_p50']['mean']:.1f} · p99 {m['gap_p99']['mean']:.1f} ms "
-              f"| 30ms 초과 간격 {m['gaps_over_30']['mean']:.0f}개 | 큐 최대 {m['queue_peak']['mean']:.0f}")
+        print(
+            f"    첫 시도 손실 {m['first_loss_pct']['mean']:.2f} % | 재전송 {m['attempts_per_frame']['mean']:.3f}회/프레임 "
+            f"| 구제 {m['rescue_pct']['mean']:.0f} % | 앱 드롭 {m['app_loss_pct']['mean']:.2f} % | 중복 {m['dup_pct']['mean']:.2f} %"
+        )
+        print(
+            f"    콜백 p50 {m['cb_p50']['mean']:.1f} · p95 {m['cb_p95']['mean']:.1f} · p99 {m['cb_p99']['mean']:.1f} ms "
+            f"| 초과 {m['miss_pct']['mean']:.2f} % | 실패(드롭+초과) {m['fail_pct']['mean']:.2f} % "
+            f"| 최악 1초 {m['worst_1s_miss']['mean']:.1f} % | 상관 r {m['corr_gap_miss']['mean']:.2f}"
+        )
+        print(
+            f"    도착 간격 p50 {m['gap_p50']['mean']:.1f} · p99 {m['gap_p99']['mean']:.1f} ms "
+            f"| 30ms 초과 간격 {m['gaps_over_30']['mean']:.0f}개 | 큐 최대 {m['queue_peak']['mean']:.0f}"
+        )
 
     report["sweep_rto"] = sweep_rto([5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150])
     report["sweep_batch"] = sweep_batch([0.5, 1, 2, 3, 4, 6, 8, 12, 16, 24])
     report["sweep_spike"] = sweep_spike([0.0, 6.0, 12.0, 18.0, 22.0, 30.0, 40.0])
-    print("    RTO 스윕 (ms: 초과%/드롭%):", "  ".join(
-        f"{r['rto']:.0f}:{r['miss']:.1f}/{r['drop']:.1f}" for r in report["sweep_rto"]))
-    print("    배치 스윕 (ms: p99/초과%):", "  ".join(
-        f"{r['batch']:g}:{r['p99']:.0f}/{r['miss']:.1f}" for r in report["sweep_batch"]))
-    print("    스파이크 스윕 (ms: 초과%):", "  ".join(
-        f"{r['extra_ms']:.0f}:{r['miss']:.1f}" for r in report["sweep_spike"]))
+    print(
+        "    RTO 스윕 (ms: 초과%/드롭%):",
+        "  ".join(
+            f"{r['rto']:.0f}:{r['miss']:.1f}/{r['drop']:.1f}"
+            for r in report["sweep_rto"]
+        ),
+    )
+    print(
+        "    배치 스윕 (ms: p99/초과%):",
+        "  ".join(
+            f"{r['batch']:g}:{r['p99']:.0f}/{r['miss']:.1f}"
+            for r in report["sweep_batch"]
+        ),
+    )
+    print(
+        "    스파이크 스윕 (ms: 초과%):",
+        "  ".join(
+            f"{r['extra_ms']:.0f}:{r['miss']:.1f}" for r in report["sweep_spike"]
+        ),
+    )
 
     if args.json:
         p = OUT / args.json
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(report, ensure_ascii=False, indent=1))
-        np.savez_compressed(OUT / "reports" / "arrays.npz", **{
-            f"{k}__{name}": arr for k, d in arrays.items() for name, arr in d.items()})
+        np.savez_compressed(
+            OUT / "reports" / "arrays.npz",
+            **{
+                f"{k}__{name}": arr
+                for k, d in arrays.items()
+                for name, arr in d.items()
+            },
+        )
         print("saved", p)
 
 

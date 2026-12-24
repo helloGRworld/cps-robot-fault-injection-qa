@@ -17,8 +17,12 @@ import sys
 from pathlib import Path
 
 try:  # imported as a package from the test suite
-    from experiments.wireless.day11.rf_congestion import (SCENARIO_ORDER, SEEDS, gate,
-                                                          run)
+    from experiments.wireless.day11.rf_congestion import (
+        SCENARIO_ORDER,
+        SEEDS,
+        gate,
+        run,
+    )
 except ImportError:  # run as a script
     from rf_congestion import SCENARIO_ORDER, SEEDS, gate, run  # type: ignore
 
@@ -32,13 +36,15 @@ def main() -> int:
     ap.add_argument("--json")
     args = ap.parse_args()
 
-    rep = run(SEEDS[:args.seeds])
+    rep = run(SEEDS[: args.seeds])
     per = rep["scenarios"]
 
     if args.scn:
         g = gate(per[args.scn], ap_view=args.ap_view)
         for c in g["checks"]:
-            print(f"  [{'OK ' if c['ok'] else 'RED'}] {c['label']:<16} {c['value']}  ({c['note']})")
+            print(
+                f"  [{'OK ' if c['ok'] else 'RED'}] {c['label']:<16} {c['value']}  ({c['note']})"
+            )
         print(f"{args.scn}: {g['passed']}/{g['total']}")
         out, code = g, (0 if g["passed"] == g["total"] else 1)
     else:

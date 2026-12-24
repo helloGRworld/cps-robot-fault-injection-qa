@@ -31,16 +31,18 @@ def main() -> int:
     args = ap.parse_args()
 
     if args.jobs:
-        rep = run(SEEDS[:args.seeds], jobs=args.jobs)
+        rep = run(SEEDS[: args.seeds], jobs=args.jobs)
     else:
-        rep = run(SEEDS[:args.seeds])
+        rep = run(SEEDS[: args.seeds])
     per = rep["scenarios"]
 
     if args.scn:
         g = per[args.scn]["gate"]
         for c in g["checks"]:
-            print(f"  [{'OK ' if c['ok'] else 'RED'}] {c['label']:<16} {c['value']:<8} "
-                  f"{c['unit']:<4} ({c['note']})")
+            print(
+                f"  [{'OK ' if c['ok'] else 'RED'}] {c['label']:<16} {c['value']:<8} "
+                f"{c['unit']:<4} ({c['note']})"
+            )
         print(f"{args.scn}: {g['passed']}/{g['total']}")
         out, code = g, (0 if g["passed"] == g["total"] else 1)
     else:

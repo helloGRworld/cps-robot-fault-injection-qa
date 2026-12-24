@@ -41,9 +41,9 @@ N_FRAMES = int(FPS * DURATION_S)
 EVENT_PERIOD_S = 30.0
 SAME_KEY_P = 0.60
 SEEDS = [301, 302, 303, 304, 305]
-REPLAY_FRAMES = 300          # 재생 공격자가 되돌려 보내는 프레임 수
+REPLAY_FRAMES = 300  # 재생 공격자가 되돌려 보내는 프레임 수
 REPLAY_AT_S = 150.0
-WATCHDOG_S = 15.0           # 이만큼 연속으로 버려지면 앱/링크 워치독이 재연결한다
+WATCHDOG_S = 15.0  # 이만큼 연속으로 버려지면 앱/링크 워치독이 재연결한다
 
 
 @dataclass
@@ -51,27 +51,51 @@ class Variant:
     key: str
     label: str
     note: str
-    tx_reset: bool      # 같은 키 재설치 때 송신 PN 을 0 으로
-    rx_reset: bool      # 같은 키 재설치 때 수신 카운터를 0 으로
-    guard: bool         # 중복 msg3 를 무시하는지
+    tx_reset: bool  # 같은 키 재설치 때 송신 PN 을 0 으로
+    rx_reset: bool  # 같은 키 재설치 때 수신 카운터를 0 으로
+    guard: bool  # 중복 msg3 를 무시하는지
 
 
 VARIANTS = [
-    Variant("A", "A. 가드 없음 (송수신 PN 리셋)", "msg3 재전송을 새 키 설치로 착각하고 양쪽 PN 을 0 으로",
-            tx_reset=True, rx_reset=True, guard=False),
-    Variant("B", "B. 수신 카운터만 리셋", "송신 PN 은 유지하지만 수신 측이 재설치 때 카운터를 0 으로",
-            tx_reset=False, rx_reset=True, guard=False),
-    Variant("C", "C. 송신 PN 만 리셋", "송신은 0 부터, 수신 카운터는 유지 → 조용한 드롭",
-            tx_reset=True, rx_reset=False, guard=False),
-    Variant("D", "D. 중복 msg3 무시 (정상)", "키 동일성 검사로 재설치를 막고 PN·카운터를 유지",
-            tx_reset=False, rx_reset=False, guard=True),
+    Variant(
+        "A",
+        "A. 가드 없음 (송수신 PN 리셋)",
+        "msg3 재전송을 새 키 설치로 착각하고 양쪽 PN 을 0 으로",
+        tx_reset=True,
+        rx_reset=True,
+        guard=False,
+    ),
+    Variant(
+        "B",
+        "B. 수신 카운터만 리셋",
+        "송신 PN 은 유지하지만 수신 측이 재설치 때 카운터를 0 으로",
+        tx_reset=False,
+        rx_reset=True,
+        guard=False,
+    ),
+    Variant(
+        "C",
+        "C. 송신 PN 만 리셋",
+        "송신은 0 부터, 수신 카운터는 유지 → 조용한 드롭",
+        tx_reset=True,
+        rx_reset=False,
+        guard=False,
+    ),
+    Variant(
+        "D",
+        "D. 중복 msg3 무시 (정상)",
+        "키 동일성 검사로 재설치를 막고 PN·카운터를 유지",
+        tx_reset=False,
+        rx_reset=False,
+        guard=True,
+    ),
 ]
 
 
 @dataclass
 class Event:
     t_s: float
-    idx: int          # 이벤트 직전까지의 프레임 수
+    idx: int  # 이벤트 직전까지의 프레임 수
     same_key: bool
 
 
@@ -79,8 +103,11 @@ def build_events(rng: np.random.Generator) -> list[Event]:
     evs = []
     t = EVENT_PERIOD_S
     while t < DURATION_S:
-        evs.append(Event(t_s=t, idx=int(round(t * FPS)),
-                         same_key=bool(rng.random() < SAME_KEY_P)))
+        evs.append(
+            Event(
+                t_s=t, idx=int(round(t * FPS)), same_key=bool(rng.random() < SAME_KEY_P)
+            )
+        )
         t += EVENT_PERIOD_S
     return evs
 
@@ -108,14 +135,14 @@ def simulate(v: Variant, events: list[Event]) -> dict:
                     rx_counter = 0
             elif not ev.same_key:
                 key_id += 1
-                rx_counter = 0        # replay counter 는 키별 → 새 키면 새로 시작
+                rx_counter = 0  # replay counter 는 키별 → 새 키면 새로 시작
                 if v.tx_reset:
                     pn = 0
             ev_iter += 1
 
         pn += 1
         if pn <= rx_counter:
-            accepted = False          # MAC ACK 은 이미 나간 뒤라 조용히 버려진다
+            accepted = False  # MAC ACK 은 이미 나간 뒤라 조용히 버려진다
             if drop_run_start is None:
                 drop_run_start = i
             elif (i - drop_run_start) / FPS >= WATCHDOG_S:
@@ -257,8 +284,12 @@ def trace(v: Variant, seed: int = 301) -> dict:
             per_sec.append(round(100.0 * ok_cnt / sec_cnt, 2))
             ok_cnt = 0
             sec_cnt = 0
-    return {"pn": pn_pts, "per_sec": per_sec, "events": [e.t_s for e in events],
-            "same_key": [e.same_key for e in events]}
+    return {
+        "pn": pn_pts,
+        "per_sec": per_sec,
+        "events": [e.t_s for e in events],
+        "same_key": [e.same_key for e in events],
+    }
 
 
 def aggregate(v: Variant, seed: int) -> dict:
@@ -267,8 +298,19 @@ def aggregate(v: Variant, seed: int) -> dict:
     return simulate(v, evs)
 
 
-KEYS = ["reuse", "drops", "delivery_pct", "blackout_count", "blackout_total_s",
-        "blackout_max_s", "blackout_p95_s", "replay_accepted", "retries", "recoveries", "pn_max"]
+KEYS = [
+    "reuse",
+    "drops",
+    "delivery_pct",
+    "blackout_count",
+    "blackout_total_s",
+    "blackout_max_s",
+    "blackout_p95_s",
+    "replay_accepted",
+    "retries",
+    "recoveries",
+    "pn_max",
+]
 
 
 def main() -> None:
@@ -276,27 +318,40 @@ def main() -> None:
     ap.add_argument("--json", default="")
     args = ap.parse_args()
 
-    report = {"params": {"fps": FPS, "duration_s": DURATION_S, "frames": N_FRAMES,
-                         "event_period_s": EVENT_PERIOD_S, "same_key_p": SAME_KEY_P,
-                         "replay_frames": REPLAY_FRAMES, "replay_at_s": REPLAY_AT_S,
-                         "seeds": SEEDS},
-              "variants": []}
+    report = {
+        "params": {
+            "fps": FPS,
+            "duration_s": DURATION_S,
+            "frames": N_FRAMES,
+            "event_period_s": EVENT_PERIOD_S,
+            "same_key_p": SAME_KEY_P,
+            "replay_frames": REPLAY_FRAMES,
+            "replay_at_s": REPLAY_AT_S,
+            "seeds": SEEDS,
+        },
+        "variants": [],
+    }
 
     for v in VARIANTS:
         runs = [aggregate(v, s) for s in SEEDS]
         agg = {"key": v.key, "label": v.label, "note": v.note, "metrics": {}}
         for k in KEYS:
             vals = np.array([r[k] for r in runs], dtype=float)
-            agg["metrics"][k] = {"mean": float(vals.mean()),
-                                 "min": float(vals.min()), "max": float(vals.max())}
+            agg["metrics"][k] = {
+                "mean": float(vals.mean()),
+                "min": float(vals.min()),
+                "max": float(vals.max()),
+            }
         agg["same_key_events"] = runs[0]["same_key_events"]
         report["variants"].append(agg)
         m = agg["metrics"]
         print(f"[{v.key}] {v.label}")
-        print(f"    nonce 재사용 {m['reuse']['mean']:7.0f}프레임 | 앱 도달 {m['delivery_pct']['mean']:6.2f}% | "
-              f"블랙아웃 {m['blackout_count']['mean']:3.0f}회 / 총 {m['blackout_total_s']['mean']:7.1f}s "
-              f"/ 최장 {m['blackout_max_s']['mean']:5.1f}s | 재생 수용 {m['replay_accepted']['mean']:5.0f}/{REPLAY_FRAMES} | "
-              f"MAC 재전송 {m['retries']['mean']:.0f} | 워치독 복구 {m['recoveries']['mean']:.0f}회")
+        print(
+            f"    nonce 재사용 {m['reuse']['mean']:7.0f}프레임 | 앱 도달 {m['delivery_pct']['mean']:6.2f}% | "
+            f"블랙아웃 {m['blackout_count']['mean']:3.0f}회 / 총 {m['blackout_total_s']['mean']:7.1f}s "
+            f"/ 최장 {m['blackout_max_s']['mean']:5.1f}s | 재생 수용 {m['replay_accepted']['mean']:5.0f}/{REPLAY_FRAMES} | "
+            f"MAC 재전송 {m['retries']['mean']:.0f} | 워치독 복구 {m['recoveries']['mean']:.0f}회"
+        )
 
     report["trace"] = {v.key: trace(v) for v in VARIANTS}
 
@@ -304,9 +359,13 @@ def main() -> None:
     rng = np.random.default_rng(SEEDS[0])
     evs = build_events(rng)
     for v in VARIANTS:
-        report.setdefault("slice", {})[v.key] = slice_around(evs, v, 0) if any(e.same_key for e in evs) else None
+        report.setdefault("slice", {})[v.key] = (
+            slice_around(evs, v, 0) if any(e.same_key for e in evs) else None
+        )
 
-    print(f"\n같은 키 재설치 이벤트 {report['variants'][0]['same_key_events']}회 / 전체 {len(evs)}회 (시드 301 기준)")
+    print(
+        f"\n같은 키 재설치 이벤트 {report['variants'][0]['same_key_events']}회 / 전체 {len(evs)}회 (시드 301 기준)"
+    )
 
     if args.json:
         p = Path(args.json)

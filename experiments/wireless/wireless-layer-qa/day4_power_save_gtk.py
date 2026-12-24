@@ -37,11 +37,11 @@ OUT = ROOT / "reports" / "wireless-layer-qa"
 
 SESSION_S = 3600.0
 GTK_PERIOD_S = 60.0
-SP_PERIOD_MS = 512.0        # TWT/PSM 기상 주기
-SP_WINDOW_MS = 8.0          # 한 번 깨어 있을 때 창
+SP_PERIOD_MS = 512.0  # TWT/PSM 기상 주기
+SP_WINDOW_MS = 8.0  # 한 번 깨어 있을 때 창
 RETRY_MS = [0.0, 40.0, 80.0]
-JITTER_MS = 6.0             # 타이머·클록 오차
-GROUP_FPS = 1.0             # ARP·브로드캐스트
+JITTER_MS = 6.0  # 타이머·클록 오차
+GROUP_FPS = 1.0  # ARP·브로드캐스트
 UNICAST_FPS = 1.0
 SEEDS = [401, 402, 403, 404, 405]
 GTK_MISS_ASSUMED = None
@@ -52,14 +52,28 @@ class Variant:
     key: str
     label: str
     note: str
-    detect: str          # "none" | "arp" | "mic" | "awake"
-    recover_s: float     # 탐지 후 복구까지
+    detect: str  # "none" | "arp" | "mic" | "awake"
+    recover_s: float  # 탐지 후 복구까지
 
 
 VARIANTS = [
-    Variant("A", "A. 좀비 (탐지 없음)", "MIC 실패 카운터만 올리고 아무 조치 없음", "none", 0.0),
-    Variant("B", "B. ARP 타임아웃으로 재연결", "앱이 ARP 실패 1.2초 뒤 스스로 재연결", "arp", 1.2),
-    Variant("C", "C. MIC 실패 즉시 GTK 재요청", "첫 복호화 실패에서 GTK 재요청", "mic", 0.04),
+    Variant(
+        "A",
+        "A. 좀비 (탐지 없음)",
+        "MIC 실패 카운터만 올리고 아무 조치 없음",
+        "none",
+        0.0,
+    ),
+    Variant(
+        "B",
+        "B. ARP 타임아웃으로 재연결",
+        "앱이 ARP 실패 1.2초 뒤 스스로 재연결",
+        "arp",
+        1.2,
+    ),
+    Variant(
+        "C", "C. MIC 실패 즉시 GTK 재요청", "첫 복호화 실패에서 GTK 재요청", "mic", 0.04
+    ),
     Variant("D", "D. 항상 깨어 있음 (참조)", "저전력 없음 — 기준선", "awake", 0.0),
 ]
 
@@ -86,8 +100,9 @@ def gtk_events(rng: np.random.Generator, period: float, window: float) -> list[d
     return out
 
 
-def simulate(v: Variant, seed: int, period: float = SP_PERIOD_MS,
-             window: float = SP_WINDOW_MS) -> dict:
+def simulate(
+    v: Variant, seed: int, period: float = SP_PERIOD_MS, window: float = SP_WINDOW_MS
+) -> dict:
     rng = np.random.default_rng(seed)
     events = gtk_events(rng, period, window)
     awake_misses = sum(1 for e in events if not e["hit"])
@@ -114,7 +129,7 @@ def simulate(v: Variant, seed: int, period: float = SP_PERIOD_MS,
         else:
             end = min(SESSION_S, t0 + v.recover_s)
         if fixed_end is not None and t0 < fixed_end:
-            continue          # 이미 좀비 상태면 새 미스는 이어진 것으로 본다
+            continue  # 이미 좀비 상태면 새 미스는 이어진 것으로 본다
         fixed_end = end
         dur = end - t0
         zombie_s += dur
@@ -161,13 +176,28 @@ def simulate(v: Variant, seed: int, period: float = SP_PERIOD_MS,
         "group_total": group_total,
         "arp_success_pct": 100.0 * arp_ok / arp_total,
         "ping_success_pct": 100.0 * unicast_ok / unicast_total,
-        "recovery_ms_p50": (float(np.median(recovery)) if recovery and np.isfinite(np.median(recovery)) else float("inf")),
+        "recovery_ms_p50": (
+            float(np.median(recovery))
+            if recovery and np.isfinite(np.median(recovery))
+            else float("inf")
+        ),
     }
 
 
-KEYS = ["rotations", "awake_misses", "misses", "miss_pct", "zombie_s", "zombie_pct",
-        "zombie_count", "zombie_max_s", "group_fail", "arp_success_pct",
-        "ping_success_pct", "recovery_ms_p50"]
+KEYS = [
+    "rotations",
+    "awake_misses",
+    "misses",
+    "miss_pct",
+    "zombie_s",
+    "zombie_pct",
+    "zombie_count",
+    "zombie_max_s",
+    "group_fail",
+    "arp_success_pct",
+    "ping_success_pct",
+    "recovery_ms_p50",
+]
 
 
 def minute_series(v: Variant, seed: int = 401) -> dict:
@@ -191,16 +221,24 @@ def minute_series(v: Variant, seed: int = 401) -> dict:
             b += 1
         arp.append(100.0 * a / b)
         ping.append(100.0)
-    return {"arp": arp, "ping": ping, "runs": [[round(x, 1), round(y, 1)] for x, y in runs]}
+    return {
+        "arp": arp,
+        "ping": ping,
+        "runs": [[round(x, 1), round(y, 1)] for x, y in runs],
+    }
 
 
 def sweep(periods: list[float]) -> list[dict]:
     rows = []
     for p in periods:
         runs = [simulate(VARIANTS[0], s, period=p) for s in SEEDS[:2]]
-        rows.append({"period_ms": p,
-                     "awake_pct": 100.0 * SP_WINDOW_MS / p,
-                     "miss_pct": float(np.mean([r["miss_pct"] for r in runs]))})
+        rows.append(
+            {
+                "period_ms": p,
+                "awake_pct": 100.0 * SP_WINDOW_MS / p,
+                "miss_pct": float(np.mean([r["miss_pct"] for r in runs])),
+            }
+        )
     return rows
 
 
@@ -209,12 +247,20 @@ def main() -> None:
     ap.add_argument("--json", default="")
     args = ap.parse_args()
 
-    report = {"params": {"session_s": SESSION_S, "gtk_period_s": GTK_PERIOD_S,
-                         "sp_period_ms": SP_PERIOD_MS, "sp_window_ms": SP_WINDOW_MS,
-                         "retry_ms": RETRY_MS, "jitter_ms": JITTER_MS,
-                         "group_fps": GROUP_FPS, "unicast_fps": UNICAST_FPS,
-                         "seeds": SEEDS},
-              "variants": []}
+    report = {
+        "params": {
+            "session_s": SESSION_S,
+            "gtk_period_s": GTK_PERIOD_S,
+            "sp_period_ms": SP_PERIOD_MS,
+            "sp_window_ms": SP_WINDOW_MS,
+            "retry_ms": RETRY_MS,
+            "jitter_ms": JITTER_MS,
+            "group_fps": GROUP_FPS,
+            "unicast_fps": UNICAST_FPS,
+            "seeds": SEEDS,
+        },
+        "variants": [],
+    }
 
     for v in VARIANTS:
         runs = [simulate(v, s) for s in SEEDS]
@@ -231,15 +277,19 @@ def main() -> None:
         report["variants"].append(agg)
         m = agg["metrics"]
         print(f"[{v.key}] {v.label}")
-        print(f"    GTK 갱신 {m['rotations']['mean']:.0f}회 | 미스 {m['misses']['mean']:.0f}회 "
-              f"({m['miss_pct']['mean']:.1f}%) | 좀비 {m['zombie_s']['mean']:.0f}s "
-              f"({m['zombie_pct']['mean']:.1f}%) / 최장 {m['zombie_max_s']['mean']:.0f}s | "
-              f"ARP 성공 {m['arp_success_pct']['mean']:.1f}% | ping {m['ping_success_pct']['mean']:.1f}%")
+        print(
+            f"    GTK 갱신 {m['rotations']['mean']:.0f}회 | 미스 {m['misses']['mean']:.0f}회 "
+            f"({m['miss_pct']['mean']:.1f}%) | 좀비 {m['zombie_s']['mean']:.0f}s "
+            f"({m['zombie_pct']['mean']:.1f}%) / 최장 {m['zombie_max_s']['mean']:.0f}s | "
+            f"ARP 성공 {m['arp_success_pct']['mean']:.1f}% | ping {m['ping_success_pct']['mean']:.1f}%"
+        )
 
     report["minute"] = {v.key: minute_series(v) for v in VARIANTS}
     report["sweep"] = sweep([128.0, 256.0, 512.0, 1024.0, 2048.0, 4096.0])
     for r in report["sweep"]:
-        print(f"    SP {r['period_ms']:6.0f} ms (기상 {r['awake_pct']:5.2f}%) → 미스 {r['miss_pct']:5.1f}%")
+        print(
+            f"    SP {r['period_ms']:6.0f} ms (기상 {r['awake_pct']:5.2f}%) → 미스 {r['miss_pct']:5.1f}%"
+        )
 
     if args.json:
         p = Path(args.json)

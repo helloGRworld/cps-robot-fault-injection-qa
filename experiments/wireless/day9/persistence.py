@@ -50,17 +50,17 @@ TRANSIENT_FIELDS = tuple(k for k, v in DEVICE_FIELDS.items() if v == "TRANSIENT"
 REBUILD_FIELDS = tuple(k for k, v in DEVICE_FIELDS.items() if v == "REBUILD")
 
 # ──────────────────────────── simulated constants ───────────────────────────
-SP_MS = 8                 # service period length inside a TWT wake window
-BEACON_MS = 102.4         # beacon interval
-DATA_MS = 500             # one broadcast data frame each way per 500 ms
-REKEY_MS = 60_000         # AP group rekey period
-APP_MS = 3_000            # app control channel (PS / scan config) every 3 s
-RETRY_DEPTH = 4           # driver retry queue depth
+SP_MS = 8  # service period length inside a TWT wake window
+BEACON_MS = 102.4  # beacon interval
+DATA_MS = 500  # one broadcast data frame each way per 500 ms
+REKEY_MS = 60_000  # AP group rekey period
+APP_MS = 3_000  # app control channel (PS / scan config) every 3 s
+RETRY_DEPTH = 4  # driver retry queue depth
 RETRY_HORIZON_MS = 1_500  # only commands sent this recently are replayed after a resume
-DEDUPE_WINDOW = 16        # ids the driver keeps in RAM for duplicate suppression
-PN_FLOOR_STEP = 64        # E's always-CRC'd PN floor page advances every 64 sends
-ROAM_AT_MS = 300_000      # one disassoc/reassoc inside the 10 minute run
-ROAM_GAP_MS = 45          # reauth + reassoc + 4-way handshake
+DEDUPE_WINDOW = 16  # ids the driver keeps in RAM for duplicate suppression
+PN_FLOOR_STEP = 64  # E's always-CRC'd PN floor page advances every 64 sends
+ROAM_AT_MS = 300_000  # one disassoc/reassoc inside the 10 minute run
+ROAM_GAP_MS = 45  # reauth + reassoc + 4-way handshake
 
 
 @dataclass(frozen=True)
@@ -85,16 +85,46 @@ class Policy:
 
 
 POLICIES: dict[str, Policy] = {
-    "A": Policy("A", "defaults", "none", True, False,
-                "suspend loses everything; resume re-derives conn + epoch from the beacon"),
-    "B": Policy("B", "flat", "none", False, False,
-                "one flat struct snapshot, transient flags included, no resync"),
-    "C": Policy("C", "classified", "ram", True, False,
-                "PERSIST set only, but the duplicate window lives in the driver heap"),
-    "D": Policy("D", "classified", "highwater", True, False,
-                "PERSIST set only, duplicate high-water persisted, transient reset"),
-    "E": Policy("E", "classified", "highwater", True, True,
-                "D plus a CRC'd snapshot and a PN floor page for a corrupt block"),
+    "A": Policy(
+        "A",
+        "defaults",
+        "none",
+        True,
+        False,
+        "suspend loses everything; resume re-derives conn + epoch from the beacon",
+    ),
+    "B": Policy(
+        "B",
+        "flat",
+        "none",
+        False,
+        False,
+        "one flat struct snapshot, transient flags included, no resync",
+    ),
+    "C": Policy(
+        "C",
+        "classified",
+        "ram",
+        True,
+        False,
+        "PERSIST set only, but the duplicate window lives in the driver heap",
+    ),
+    "D": Policy(
+        "D",
+        "classified",
+        "highwater",
+        True,
+        False,
+        "PERSIST set only, duplicate high-water persisted, transient reset",
+    ),
+    "E": Policy(
+        "E",
+        "classified",
+        "highwater",
+        True,
+        True,
+        "D plus a CRC'd snapshot and a PN floor page for a corrupt block",
+    ),
 }
 
 RESUME_COST_MS = {"defaults": 3.4, "flat": 0.4, "classified": 1.1}
@@ -160,16 +190,26 @@ class Metrics:
     def as_dict(self) -> dict:
         d = {k: v for k, v in self.__dict__.items() if k != "wake_lat_ms"}
         d["wake_lat_p95_ms"] = self.p95(self.wake_lat_ms)
-        d["wake_lat_max_ms"] = round(max(self.wake_lat_ms), 2) if self.wake_lat_ms else 0.0
-        d["awake_ratio_pct"] = round(100.0 * self.awake_ms / max(1, self.awake_ms + self.suspend_ms), 2)
+        d["wake_lat_max_ms"] = (
+            round(max(self.wake_lat_ms), 2) if self.wake_lat_ms else 0.0
+        )
+        d["awake_ratio_pct"] = round(
+            100.0 * self.awake_ms / max(1, self.awake_ms + self.suspend_ms), 2
+        )
         return d
 
 
 class Sim:
     """Event-driven STA: TWT sleep, group rekey, one roam, app events with a retry queue."""
 
-    def __init__(self, policy: Policy, seed: int, twt_ms: int, duration_ms: int,
-                 corrupt_rate: float = 0.0):
+    def __init__(
+        self,
+        policy: Policy,
+        seed: int,
+        twt_ms: int,
+        duration_ms: int,
+        corrupt_rate: float = 0.0,
+    ):
         self.policy = policy
         self.seed = seed
         self.rng = random.Random(seed)
@@ -182,10 +222,12 @@ class Sim:
         self.ap_gtk_epoch = 0
 
         self.used_pn: set[tuple[int, int]] = set()
-        self.pn_floor = 0                    # CRC'd page, only used by E
+        self.pn_floor = 0  # CRC'd page, only used by E
         self.pn_since_floor = 0
-        self.exec_log: dict[int, int] = {}   # app seq -> first execution time (harness side)
-        self.retry_q: list[tuple[int, int]] = []   # (seq, sent_ms) still unacked
+        self.exec_log: dict[
+            int, int
+        ] = {}  # app seq -> first execution time (harness side)
+        self.retry_q: list[tuple[int, int]] = []  # (seq, sent_ms) still unacked
         self.trace: list[tuple] = []
         self.leaks: set[str] = set()
 
@@ -252,6 +294,7 @@ class Sim:
         if self._corrupt:
             self.m.corruptions += 1
             self._corrupt_field = self.rng.choice(["gtk_epoch", "tx_pn", "applied_hw"])
+
     def resume(self, t: int) -> None:
         self.m.resumes += 1
         pol = self.policy
@@ -264,19 +307,27 @@ class Sim:
 
         if pol.restore == "defaults":
             # nothing survives: conn and epoch come back from the beacon, PN starts at 0
-            self.st = State(conn="CONNECTED", gtk_epoch=self.ap_gtk_epoch, tx_pn=0,
-                            applied_hw=0, rssi_dbm=self.st.rssi_dbm,
-                            beacon_seen=self.st.beacon_seen)
+            self.st = State(
+                conn="CONNECTED",
+                gtk_epoch=self.ap_gtk_epoch,
+                tx_pn=0,
+                applied_hw=0,
+                rssi_dbm=self.st.rssi_dbm,
+                beacon_seen=self.st.beacon_seen,
+            )
             self.leaks.update({"tx_pn", "applied_hw"})
         elif pol.restore == "flat":
             self.st = snap.copy()
-            if corrupt:                     # no CRC: the bad value is adopted as-is
+            if corrupt:  # no CRC: the bad value is adopted as-is
                 self.m.corrupt_absorbed += 1
-                setattr(self.st, field_hit,
-                        max(0, getattr(self.st, field_hit) - self.rng.randint(20, 200)))
+                setattr(
+                    self.st,
+                    field_hit,
+                    max(0, getattr(self.st, field_hit) - self.rng.randint(20, 200)),
+                )
             if pol.beacon_resync:
                 self.st.gtk_epoch = max(self.st.gtk_epoch, self.ap_gtk_epoch)
-        else:                               # classified
+        else:  # classified
             new = State(rssi_dbm=self.st.rssi_dbm, beacon_seen=self.st.beacon_seen)
             for f in PERSIST_FIELDS:
                 setattr(new, f, getattr(snap, f))
@@ -292,8 +343,11 @@ class Sim:
                     self.m.corrupt_caught += 1
                 else:
                     self.m.corrupt_absorbed += 1
-                    setattr(new, field_hit,
-                            max(0, getattr(new, field_hit) - self.rng.randint(20, 200)))
+                    setattr(
+                        new,
+                        field_hit,
+                        max(0, getattr(new, field_hit) - self.rng.randint(20, 200)),
+                    )
             if pol.beacon_resync:
                 new.gtk_epoch = max(new.gtk_epoch, self.ap_gtk_epoch)
             self.st = new
@@ -311,8 +365,16 @@ class Sim:
             self.m.persist_violations += 1
         if self.st.gtk_epoch < snap.gtk_epoch:
             self.m.persist_violations += 1
-        self.trace.append((t, "resume", self.st.tx_pn, self.st.gtk_epoch,
-                           int(self.st.rekey_pending), int(self.st.roam_in_progress)))
+        self.trace.append(
+            (
+                t,
+                "resume",
+                self.st.tx_pn,
+                self.st.gtk_epoch,
+                int(self.st.rekey_pending),
+                int(self.st.roam_in_progress),
+            )
+        )
 
         # the driver replays what it sent shortly before the suspend and never acked
         for seq, sent in self.retry_q[-RETRY_DEPTH:]:
@@ -388,7 +450,7 @@ class Sim:
                 self.trace.append((t, "app", seq, "suppressed"))
                 return
             self.st.dedupe_window = (self.st.dedupe_window + [seq])[-DEDUPE_WINDOW:]
-        if seq in self.exec_log:            # executed before: this is a second run
+        if seq in self.exec_log:  # executed before: this is a second run
             self.m.dup_app_exec += 1
             self.trace.append((t, "app", seq, "exec-duplicate"))
         else:
@@ -487,8 +549,9 @@ class Sim:
 FUTURE_MS = 60_000
 
 
-def run_history(policy: Policy, seed: int, twt_ms: int, duration_ms: int,
-                corrupt_rate: float = 0.0) -> Sim:
+def run_history(
+    policy: Policy, seed: int, twt_ms: int, duration_ms: int, corrupt_rate: float = 0.0
+) -> Sim:
     return Sim(policy, seed, twt_ms, duration_ms, corrupt_rate=corrupt_rate).run()
 
 
@@ -500,8 +563,15 @@ def inject(dst: State, src: State) -> State:
     return out
 
 
-def run_future(policy: Policy, seed: int, st: State, epoch: int, twt_ms: int,
-               t_base: int, replayed_seq: int) -> list[tuple]:
+def run_future(
+    policy: Policy,
+    seed: int,
+    st: State,
+    epoch: int,
+    twt_ms: int,
+    t_base: int,
+    replayed_seq: int,
+) -> list[tuple]:
     """Continue one branch for FUTURE_MS with the injected state and the same future."""
     sim = Sim(policy, seed + 9001, twt_ms, t_base + FUTURE_MS)
     sim.st = st.copy()
@@ -557,27 +627,39 @@ def run_future(policy: Policy, seed: int, st: State, epoch: int, twt_ms: int,
     return sim.trace
 
 
-def paired_history(policy: Policy, seed: int, twt_ms: int = 1024,
-                   T_ms: int = 120_000, corrupt_rate: float = 0.0) -> dict:
+def paired_history(
+    policy: Policy,
+    seed: int,
+    twt_ms: int = 1024,
+    T_ms: int = 120_000,
+    corrupt_rate: float = 0.0,
+) -> dict:
     """Sleep-heavy history X and always-awake history Y, aligned at T, then one future."""
     x = run_history(policy, seed, twt_ms, T_ms, corrupt_rate)
     y = run_history(policy, seed + 7, 0, T_ms, corrupt_rate)
 
-    y_state = inject(y.st, x.st)            # Y is made to look like X: same declared state
-    replayed = max(1, min(x.st.applied_hw, x.st.applied_hw - 3) if x.st.applied_hw > 3 else 1)
+    y_state = inject(y.st, x.st)  # Y is made to look like X: same declared state
+    replayed = max(
+        1, min(x.st.applied_hw, x.st.applied_hw - 3) if x.st.applied_hw > 3 else 1
+    )
 
     tx = run_future(policy, seed, x.st.copy(), x.ap_gtk_epoch, twt_ms, T_ms, replayed)
     ty = run_future(policy, seed, y_state, x.ap_gtk_epoch, twt_ms, T_ms, replayed)
 
-    leaks = sorted({k for k in TRANSIENT_FIELDS if x.st.as_dict()[k] != y.st.as_dict()[k]})
+    leaks = sorted(
+        {k for k in TRANSIENT_FIELDS if x.st.as_dict()[k] != y.st.as_dict()[k]}
+    )
     first = None
     for i in range(min(len(tx), len(ty))):
         if tx[i] != ty[i]:
             first = {"step": i, "x": list(tx[i]), "y": list(ty[i])}
             break
     if first is None and len(tx) != len(ty):
-        first = {"step": min(len(tx), len(ty)),
-                 "x": ["len", len(tx)], "y": ["len", len(ty)]}
+        first = {
+            "step": min(len(tx), len(ty)),
+            "x": ["len", len(tx)],
+            "y": ["len", len(ty)],
+        }
     return {
         "policy": policy.name,
         "seed": seed,
@@ -595,7 +677,7 @@ def negative_control(policy: Policy, seed: int) -> dict:
     x = run_history(policy, seed, 1024, 120_000)
     y = run_history(policy, seed + 7, 0, 120_000)
     y_state = inject(y.st, x.st)
-    y_state.gtk_epoch += 1                   # a genuinely different declared state
+    y_state.gtk_epoch += 1  # a genuinely different declared state
     replayed = max(1, x.st.applied_hw - 3)
     tx = run_future(policy, seed, x.st.copy(), x.ap_gtk_epoch, 1024, 120_000, replayed)
     ty = run_future(policy, seed, y_state, x.ap_gtk_epoch, 1024, 120_000, replayed)
@@ -610,9 +692,21 @@ PAIR_SEEDS = (101, 202, 303, 404, 505, 606, 707, 808, 909, 1010)
 CORRUPT_RATES = (0.0, 0.002, 0.005, 0.02)
 
 TOTAL_KEYS = (
-    "frames_tx", "pn_reuse", "dup_app_exec", "app_exec", "redundant_rekey", "stale_probe",
-    "mic_fail", "stale_flags", "persist_violations", "rekey_seen",
-    "rekey_completion_dropped", "corruptions", "corrupt_caught", "corrupt_absorbed", "resumes",
+    "frames_tx",
+    "pn_reuse",
+    "dup_app_exec",
+    "app_exec",
+    "redundant_rekey",
+    "stale_probe",
+    "mic_fail",
+    "stale_flags",
+    "persist_violations",
+    "rekey_seen",
+    "rekey_completion_dropped",
+    "corruptions",
+    "corrupt_caught",
+    "corrupt_absorbed",
+    "resumes",
 )
 
 
@@ -657,8 +751,12 @@ def corruption_sweep() -> list[dict]:
                 caught += sim.m.corrupt_caught
                 absorbed += sim.m.corrupt_absorbed
                 corruptions += sim.m.corruptions
-            row[name] = {"pn_reuse": reuse, "corruptions": corruptions,
-                         "caught": caught, "absorbed": absorbed}
+            row[name] = {
+                "pn_reuse": reuse,
+                "corruptions": corruptions,
+                "caught": caught,
+                "absorbed": absorbed,
+            }
         out.append(row)
     return out
 
@@ -669,25 +767,35 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-sweep", action="store_true")
     args = ap.parse_args(argv)
 
-    report = {"twt_ms": TWT_MS, "duration_ms": DURATION_MS, "seeds": list(SEEDS),
-              "pair_seeds": list(PAIR_SEEDS), "fields": DEVICE_FIELDS, "variants": []}
+    report = {
+        "twt_ms": TWT_MS,
+        "duration_ms": DURATION_MS,
+        "seeds": list(SEEDS),
+        "pair_seeds": list(PAIR_SEEDS),
+        "fields": DEVICE_FIELDS,
+        "variants": [],
+    }
     for name in POLICIES:
         v = run_variant(name)
         report["variants"].append(v)
         t = v["totals"]
-        print(f"[{name}] resume {t['resumes']:>5}  pn_reuse {t['pn_reuse']:>6}  "
-              f"dup {t['dup_app_exec']:>4}  stale {t['stale_flags']:>4}  "
-              f"mic {t['mic_fail']:>5}  rekey_drop {t['rekey_completion_dropped']:>3}  "
-              f"pairs {v['pairs_diverged']}/{v['pairs_total']}  "
-              f"ctrl {v['negative_control_detected']}/{v['negative_control_total']}  "
-              f"p95 {v['wake_lat_p95_ms']} ms")
+        print(
+            f"[{name}] resume {t['resumes']:>5}  pn_reuse {t['pn_reuse']:>6}  "
+            f"dup {t['dup_app_exec']:>4}  stale {t['stale_flags']:>4}  "
+            f"mic {t['mic_fail']:>5}  rekey_drop {t['rekey_completion_dropped']:>3}  "
+            f"pairs {v['pairs_diverged']}/{v['pairs_total']}  "
+            f"ctrl {v['negative_control_detected']}/{v['negative_control_total']}  "
+            f"p95 {v['wake_lat_p95_ms']} ms"
+        )
     if not args.no_sweep:
         report["corruption_sweep"] = corruption_sweep()
         for row in report["corruption_sweep"]:
             print("rate", row["rate"], {k: row[k] for k in ("C", "D", "E")})
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
-        args.json.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+        args.json.write_text(
+            json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
         print(f"wrote {args.json}")
     return 0
 

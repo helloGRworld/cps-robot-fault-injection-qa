@@ -101,8 +101,10 @@ def day4_gates(variants: dict[str, dict]) -> dict[str, dict[str, bool]]:
             "g3_max_zombie_le_5s": mm["zombie_max_s"]["mean"] <= 5.0,
             "g4_action_logged_on_mic_fail": k in ("B", "C", "D"),
             "g5_recover_without_reconnect": k in ("C", "D"),
-            "g6_ping_and_arp_ge_95pct": (mm["arp_success_pct"]["mean"] >= 95.0
-                                         and mm["ping_success_pct"]["mean"] >= 95.0),
+            "g6_ping_and_arp_ge_95pct": (
+                mm["arp_success_pct"]["mean"] >= 95.0
+                and mm["ping_success_pct"]["mean"] >= 95.0
+            ),
         }
     return out
 
@@ -122,23 +124,26 @@ def day5_gates(variants: dict[str, dict]) -> dict[str, dict[str, bool]]:
     return out
 
 
-GATE_FUNCS = {1: day1_gates, 2: day2_gates, 3: day3_gates,
-              4: day4_gates, 5: day5_gates}
+GATE_FUNCS = {1: day1_gates, 2: day2_gates, 3: day3_gates, 4: day4_gates, 5: day5_gates}
 
 
 def summarize(gates: dict[str, dict[str, bool]]) -> dict[str, dict]:
     """`{variant: {passed, total, red:[criterion, ...]}}` for one day."""
     return {
-        k: {"passed": sum(1 for ok in g.values() if ok),
+        k: {
+            "passed": sum(1 for ok in g.values() if ok),
             "total": len(g),
-            "red": [name for name, ok in g.items() if not ok]}
+            "red": [name for name, ok in g.items() if not ok],
+        }
         for k, g in gates.items()
     }
 
 
 def _mean_metrics(runs: list[dict]) -> dict:
     keys = [k for k, v in runs[0].items() if isinstance(v, (int, float, np.floating))]
-    return {"metrics": {k: {"mean": float(np.mean([r[k] for r in runs]))} for k in keys}}
+    return {
+        "metrics": {k: {"mean": float(np.mean([r[k] for r in runs]))} for k in keys}
+    }
 
 
 def run_day(day: int) -> dict[str, dict]:
@@ -149,11 +154,15 @@ def run_day(day: int) -> dict[str, dict]:
     if day == 2:
         return {v.key: mod.aggregate(v) for v in mod.build_variants()}
     if day == 3:
-        return {v.key: _mean_metrics([mod.aggregate(v, s) for s in mod.SEEDS])
-                for v in mod.VARIANTS}
+        return {
+            v.key: _mean_metrics([mod.aggregate(v, s) for s in mod.SEEDS])
+            for v in mod.VARIANTS
+        }
     # day 4 and 5 expose simulate(); run_variant() carries chart-only timelines.
-    return {v.key: _mean_metrics([mod.simulate(v, s) for s in mod.SEEDS])
-            for v in mod.VARIANTS}
+    return {
+        v.key: _mean_metrics([mod.simulate(v, s) for s in mod.SEEDS])
+        for v in mod.VARIANTS
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
