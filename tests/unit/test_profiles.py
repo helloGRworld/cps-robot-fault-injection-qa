@@ -68,9 +68,19 @@ def _stream(profile, *, n: int = 40, hb: float = HB) -> ChannelStats:
     return injector.stats["cmd_vel"]
 
 
-def _odom(stamp: float, x: float = 0.0, y: float = 0.0, yaw: float = 0.0) -> OdometryFrame:
+def _odom(
+    stamp: float, x: float = 0.0, y: float = 0.0, yaw: float = 0.0
+) -> OdometryFrame:
     return OdometryFrame(
-        stamp=stamp, x=x, y=y, yaw=yaw, vx=0.3, wz=0.0, truth_x=x, truth_y=y, truth_yaw=yaw
+        stamp=stamp,
+        x=x,
+        y=y,
+        yaw=yaw,
+        vx=0.3,
+        wz=0.0,
+        truth_x=x,
+        truth_y=y,
+        truth_yaw=yaw,
     )
 
 
@@ -84,11 +94,11 @@ def _scan(stamp: float, ranges=(0.10, 1.00, 5.00)) -> LaserScanFrame:
 def test_cycle_window_is_half_open_and_repeats():
     w = CycleWindow(period_s=3.0, duration_s=0.8, first_s=1.0)
 
-    assert w.active(0.99) is False          # 시작 전
-    assert w.active(1.0) is True            # 시작 시각 포함
+    assert w.active(0.99) is False  # 시작 전
+    assert w.active(1.0) is True  # 시작 시각 포함
     assert w.active(1.79) is True
-    assert w.active(1.8) is False           # 끝은 열린 구간
-    assert w.active(4.0) is True            # 1 + 3 → 다음 주기
+    assert w.active(1.8) is False  # 끝은 열린 구간
+    assert w.active(4.0) is True  # 1 + 3 → 다음 주기
     assert w.window(1.3) == (1.0, pytest.approx(1.8), 0)
     assert w.remaining(1.3) == pytest.approx(0.5)
     assert w.index_at(4.05) == 1
@@ -97,9 +107,11 @@ def test_cycle_window_is_half_open_and_repeats():
 
 def test_cycle_window_rejects_overlapping_schedule():
     with pytest.raises(ValueError):
-        CycleWindow(period_s=1.0, duration_s=1.0)          # 구간이 주기를 넘음
+        CycleWindow(period_s=1.0, duration_s=1.0)  # 구간이 주기를 넘음
     with pytest.raises(ValueError):
-        CycleWindow(period_s=1.0, duration_s=0.8, period_jitter_s=0.2)  # 지터가 이웃과 겹침
+        CycleWindow(
+            period_s=1.0, duration_s=0.8, period_jitter_s=0.2
+        )  # 지터가 이웃과 겹침
     with pytest.raises(ValueError):
         CycleWindow(period_s=0.0, duration_s=0.1)
     with pytest.raises(ValueError):
@@ -113,10 +125,12 @@ def test_window_jitter_is_a_hash_not_the_injector_rng():
     starts = [w.start(i) for i in range(6)]
     again = [CycleWindow(seed=7, tag="handover", **kwargs).start(i) for i in range(6)]
 
-    assert starts == again                                     # 새 인스턴스도 같은 값
-    assert all(abs(s - 4.0 * i) <= 0.3 for i, s in enumerate(starts))   # ±jitter 안
-    assert len({round(s, 9) for s in starts}) == 6              # 주기마다 다르다
-    assert [CycleWindow(seed=8, tag="handover", **kwargs).start(i) for i in range(6)] != starts
+    assert starts == again  # 새 인스턴스도 같은 값
+    assert all(abs(s - 4.0 * i) <= 0.3 for i, s in enumerate(starts))  # ±jitter 안
+    assert len({round(s, 9) for s in starts}) == 6  # 주기마다 다르다
+    assert [
+        CycleWindow(seed=8, tag="handover", **kwargs).start(i) for i in range(6)
+    ] != starts
 
     # 창 조회도 지터된 시작 시각을 따라간다
     start = w.start(2)
@@ -130,10 +144,12 @@ def test_handover_delay_counts_down_to_reassociation():
     spike = HandoverSpikeProfile(
         period_s=3.0, duration_s=0.8, first_s=1.0, residual_latency_s=0.02
     )
-    delays = {t: spike.delay_s("cmd_vel", t, None) for t in (0.9, 1.0, 1.4, 1.7, 1.79, 1.8)}
+    delays = {
+        t: spike.delay_s("cmd_vel", t, None) for t in (0.9, 1.0, 1.4, 1.7, 1.79, 1.8)
+    }
 
-    assert delays[0.9] == 0.0 and delays[1.8] == 0.0        # 구간 밖은 지연 없음
-    assert delays[1.0] == pytest.approx(0.8 + 0.02)         # 시작 직후가 가장 길다
+    assert delays[0.9] == 0.0 and delays[1.8] == 0.0  # 구간 밖은 지연 없음
+    assert delays[1.0] == pytest.approx(0.8 + 0.02)  # 시작 직후가 가장 길다
     assert delays[1.4] == pytest.approx(0.4 + 0.02)
     assert delays[1.7] == pytest.approx(0.1 + 0.02)
     assert [delays[t] for t in (1.0, 1.4, 1.7, 1.79)] == sorted(
@@ -154,9 +170,9 @@ def test_handover_flushes_queued_frames_into_one_batch():
     )
     gaps = [b - a for a, b in zip(stats.arrivals, stats.arrivals[1:])]
 
-    assert stats.sent == stats.delivered == 40          # 유실 0 — 링크는 살아 있다
+    assert stats.sent == stats.delivered == 40  # 유실 0 — 링크는 살아 있다
     assert stats.max_batch >= 8, f"flush 크기 {stats.max_batch} — 몰려 오지 않았다"
-    assert max(gaps) == pytest.approx(0.9, abs=1e-6)     # 0.9 s 침묵 > watchdog 0.5 s
+    assert max(gaps) == pytest.approx(0.9, abs=1e-6)  # 0.9 s 침묵 > watchdog 0.5 s
     assert stats.reordered >= 7, "재결합 직후 옛 명령이 새 명령을 덮어쓰지 않았다"
 
 
@@ -186,38 +202,42 @@ def test_burst_is_consecutive_unlike_uniform_loss_at_the_same_ratio():
             BurstLossProfile(period_s=1.5, burst_s=0.6, first_s=0.5),
         )
     )
-    uniform = _stream(UniformFaultProfile(FaultConfig(seed=0, cmd=LinkFault(drop_rate=0.42))))
+    uniform = _stream(
+        UniformFaultProfile(FaultConfig(seed=0, cmd=LinkFault(drop_rate=0.42)))
+    )
 
-    assert burst.dropped == 17 and uniform.dropped == 16          # 총량은 거의 같다
-    assert burst.max_drop_streak == 6                             # 버스트 길이 / 하트비트
+    assert burst.dropped == 17 and uniform.dropped == 16  # 총량은 거의 같다
+    assert burst.max_drop_streak == 6  # 버스트 길이 / 하트비트
     assert uniform.max_drop_streak == 3
     assert burst.max_drop_streak > uniform.max_drop_streak + 1
 
     gaps = [b - a for a, b in zip(burst.arrivals, burst.arrivals[1:])]
-    assert max(gaps) == pytest.approx(0.7, abs=1e-6)              # 0.6 s 버스트 + 하트비트
+    assert max(gaps) == pytest.approx(0.7, abs=1e-6)  # 0.6 s 버스트 + 하트비트
 
 
 def test_burst_loss_rate_and_extra_latency_are_bounded_to_the_window():
     partial = _stream(
         layered(
             UniformFaultProfile(FaultConfig(seed=2)),
-            BurstLossProfile(period_s=1.5, burst_s=0.6, first_s=0.5, loss_rate=0.5, seed=2),
+            BurstLossProfile(
+                period_s=1.5, burst_s=0.6, first_s=0.5, loss_rate=0.5, seed=2
+            ),
         )
     )
     assert 3 <= partial.dropped <= 12, f"반쪽 유실 설정에서 {partial.dropped}건"
 
-    burst = BurstLossProfile(extra_latency_s=0.25, period_s=1.5, burst_s=0.6, first_s=0.5)
-    assert burst.delay_s("cmd_vel", 0.7, None) == pytest.approx(0.25)   # 버스트 안
-    assert burst.delay_s("cmd_vel", 1.2, None) == 0.0                   # 밖
+    burst = BurstLossProfile(
+        extra_latency_s=0.25, period_s=1.5, burst_s=0.6, first_s=0.5
+    )
+    assert burst.delay_s("cmd_vel", 0.7, None) == pytest.approx(0.25)  # 버스트 안
+    assert burst.delay_s("cmd_vel", 1.2, None) == 0.0  # 밖
     assert burst.should_drop("cmd_vel", 1.2, random.Random(0)) is False
 
 
 def test_burst_jitter_keeps_windows_disjoint():
     burst = BurstLossProfile(period_s=2.0, burst_s=0.4, period_jitter_s=0.3, seed=3)
     starts = [burst.window.start(i) for i in range(10)]
-    assert all(
-        abs(starts[i + 1] - starts[i] - 2.0) <= 2 * 0.3 + 1e-9 for i in range(9)
-    )
+    assert all(abs(starts[i + 1] - starts[i] - 2.0) <= 2 * 0.3 + 1e-9 for i in range(9))
     # 어떤 시각이든 켜진 구간은 최대 하나
     for t in [i * 0.05 for i in range(100)]:
         active = [i for i in range(10) if starts[i] <= t < starts[i] + 0.4]
@@ -231,24 +251,26 @@ def test_drift_bias_is_linear_in_stamp_and_leaves_truth_alone():
 
     for stamp, expected in ((0.0, 0.0), (1.0, 0.05), (2.0, 0.10), (4.0, 0.20)):
         out = drift.corrupt("odom", _odom(stamp, x=1.0), rng)
-        assert out.x == pytest.approx(1.0 + expected)     # 위치만 이동
-        assert (out.truth_x, out.truth_y) == (1.0, 0.0)   # 정답은 그대로(오차 측정 기준)
+        assert out.x == pytest.approx(1.0 + expected)  # 위치만 이동
+        assert (out.truth_x, out.truth_y) == (1.0, 0.0)  # 정답은 그대로(오차 측정 기준)
         assert out.stamp == stamp and out.vx == 0.3
 
     assert drift.corrupt("odom", _odom(2.0, x=1.0), rng).y == pytest.approx(0.0)
 
 
 def test_drift_direction_and_yaw_are_parameterised():
-    drift = SensorDriftProfile(odom_drift_mps=0.1, yaw_drift_radps=0.5, heading_rad=math.pi / 2)
+    drift = SensorDriftProfile(
+        odom_drift_mps=0.1, yaw_drift_radps=0.5, heading_rad=math.pi / 2
+    )
     out = drift.corrupt("odom", _odom(3.0, x=2.0, y=-1.0), random.Random(0))
-    assert out.x == pytest.approx(2.0, abs=1e-9)          # 90° 방향이면 x 는 그대로
-    assert out.y == pytest.approx(-1.0 + 0.3)             # 0.1 m/s × 3 s
+    assert out.x == pytest.approx(2.0, abs=1e-9)  # 90° 방향이면 x 는 그대로
+    assert out.y == pytest.approx(-1.0 + 0.3)  # 0.1 m/s × 3 s
     assert out.yaw == pytest.approx(1.5, abs=1e-9)
 
     wrapped = SensorDriftProfile(yaw_drift_radps=1.0).corrupt(
         "odom", _odom(4.0, yaw=3.0), random.Random(0)
     )
-    assert -math.pi <= wrapped.yaw <= math.pi             # 3.0 + 4.0 → 감김
+    assert -math.pi <= wrapped.yaw <= math.pi  # 3.0 + 4.0 → 감김
     assert wrapped.yaw == pytest.approx(3.0 + 4.0 - 2 * math.pi, abs=1e-9)
 
 
@@ -256,10 +278,14 @@ def test_drift_scan_bias_is_clamped_to_sensor_limits():
     drift = SensorDriftProfile(scan_drift_mps=0.02, channels=("scan",))
     out = drift.corrupt("scan", _scan(10.0), random.Random(0))
 
-    assert out.ranges == pytest.approx((0.30, 1.20, 5.00))     # 하한 0.05, 상한 5.0 포화
+    assert out.ranges == pytest.approx((0.30, 1.20, 5.00))  # 하한 0.05, 상한 5.0 포화
     assert all(0.05 <= r <= 5.0 for r in out.ranges)
     # 정지 상태(시작 전)에서는 아무것도 바뀌지 않는다
-    assert drift.corrupt("scan", _scan(0.0), random.Random(0)).ranges == (0.10, 1.00, 5.00)
+    assert drift.corrupt("scan", _scan(0.0), random.Random(0)).ranges == (
+        0.10,
+        1.00,
+        5.00,
+    )
 
 
 def test_zero_drift_and_out_of_channel_payloads_are_untouched():
@@ -271,7 +297,7 @@ def test_zero_drift_and_out_of_channel_payloads_are_untouched():
 
     only_odom = SensorDriftProfile(odom_drift_mps=0.1, channels=("odom",))
     scan = _scan(5.0)
-    assert only_odom.corrupt("scan", scan, random.Random(0)) is scan   # 채널 스코프
+    assert only_odom.corrupt("scan", scan, random.Random(0)) is scan  # 채널 스코프
 
 
 def test_drift_values_are_independent_of_link_latency():
@@ -279,38 +305,56 @@ def test_drift_values_are_independent_of_link_latency():
 
     def delivered(latency_s: float):
         config = FaultConfig(seed=3, odom=LinkFault(latency_s=latency_s))
-        profile = layered(UniformFaultProfile(config), SensorDriftProfile(odom_drift_mps=0.05))
+        profile = layered(
+            UniformFaultProfile(config), SensorDriftProfile(odom_drift_mps=0.05)
+        )
         injector = FaultInjector(config, profile)
         for i in range(50):
             stamp = round(i * 0.02, 4)
             injector.transmit("odom", _odom(stamp), stamp)
         frames = injector.receive("odom", 10.0)
-        return [(round(f.stamp, 6), round(f.x, 9)) for f in sorted(frames, key=lambda f: f.stamp)]
+        return [
+            (round(f.stamp, 6), round(f.x, 9))
+            for f in sorted(frames, key=lambda f: f.stamp)
+        ]
 
     assert delivered(0.0) == delivered(0.4)
 
 
 # ────────────────────────────── 5. 합성 ──────────────────────────────
 def test_layered_profile_sums_delay_ors_loss_and_chains_corruption():
-    config = FaultConfig(seed=0, cmd=LinkFault(latency_s=0.05), noise=NoiseConfig(odom_xy_m=0.01))
-    spike = HandoverSpikeProfile(period_s=3.0, duration_s=0.8, first_s=1.0, residual_latency_s=0.02)
+    config = FaultConfig(
+        seed=0, cmd=LinkFault(latency_s=0.05), noise=NoiseConfig(odom_xy_m=0.01)
+    )
+    spike = HandoverSpikeProfile(
+        period_s=3.0, duration_s=0.8, first_s=1.0, residual_latency_s=0.02
+    )
     profile = LayeredProfile((UniformFaultProfile(config), spike))
 
     assert profile.delay_s("cmd_vel", 0.5, random.Random(0)) == pytest.approx(0.05)
-    assert profile.delay_s("cmd_vel", 1.4, random.Random(0)) == pytest.approx(0.05 + 0.4 + 0.02)
+    assert profile.delay_s("cmd_vel", 1.4, random.Random(0)) == pytest.approx(
+        0.05 + 0.4 + 0.02
+    )
 
     lossy = LayeredProfile(
-        (UniformFaultProfile(FaultConfig(seed=0, cmd=LinkFault(drop_rate=1.0))), BurstLossProfile())
+        (
+            UniformFaultProfile(FaultConfig(seed=0, cmd=LinkFault(drop_rate=1.0))),
+            BurstLossProfile(),
+        )
     )
-    assert lossy.should_drop("cmd_vel", 0.0, random.Random(0)) is True   # 앞에서 버리면 끝
+    assert (
+        lossy.should_drop("cmd_vel", 0.0, random.Random(0)) is True
+    )  # 앞에서 버리면 끝
 
     # 잡음 → 드리프트 순서로 체이닝: 같은 시드의 잡음 실현값에 드리프트가 더해진다
     drift = SensorDriftProfile(odom_drift_mps=0.05)
     frame = _odom(2.0, x=1.0)
     noisy = UniformFaultProfile(config).corrupt("odom", frame, random.Random(4)).x
-    combined = LayeredProfile((UniformFaultProfile(config), drift)).corrupt(
-        "odom", frame, random.Random(4)
-    ).x
+    combined = (
+        LayeredProfile((UniformFaultProfile(config), drift))
+        .corrupt("odom", frame, random.Random(4))
+        .x
+    )
     assert combined == pytest.approx(noisy + 0.1)
 
     assert "handover" in describe_profile(profile)
@@ -323,7 +367,7 @@ def test_layered_profile_requires_a_profile():
     with pytest.raises(ValueError):
         layered(None, None)
     one = BurstLossProfile()
-    assert layered(one) is one                        # 하나면 감싸지 않는다
+    assert layered(one) is one  # 하나면 감싸지 않는다
     assert isinstance(layered(None, one, HandoverSpikeProfile()), LayeredProfile)
 
 
@@ -333,14 +377,23 @@ def test_profile_does_not_disturb_the_noise_stream():
 
     def realised(profile):
         config = FaultConfig(seed=5, noise=noise)
-        injector = FaultInjector(config, layered(UniformFaultProfile(config), profile) if profile else None)
+        injector = FaultInjector(
+            config, layered(UniformFaultProfile(config), profile) if profile else None
+        )
         for i in range(60):
             injector.transmit("cmd_vel", Twist(0.3, float(i)), round(i * HB, 4))
         frames = injector.receive("cmd_vel", 20.0)
-        return [(int(c.angular_z), round(c.linear_x, 12)) for c in sorted(frames, key=lambda c: c.angular_z)]
+        return [
+            (int(c.angular_z), round(c.linear_x, 12))
+            for c in sorted(frames, key=lambda c: c.angular_z)
+        ]
 
-    spike = HandoverSpikeProfile(period_s=3.0, duration_s=0.8, first_s=1.0, loss_rate=0.0)
-    burst = BurstLossProfile(period_s=1.5, burst_s=0.6, first_s=0.5, loss_rate=0.0, extra_latency_s=0.05)
+    spike = HandoverSpikeProfile(
+        period_s=3.0, duration_s=0.8, first_s=1.0, loss_rate=0.0
+    )
+    burst = BurstLossProfile(
+        period_s=1.5, burst_s=0.6, first_s=0.5, loss_rate=0.0, extra_latency_s=0.05
+    )
 
     assert realised(spike) == realised(None)
     assert realised(burst) == realised(None)
@@ -357,13 +410,15 @@ def test_handover_trips_the_watchdog_on_a_link_that_never_died():
     metrics, cmd = case["metrics"], case["proxy"]["channels"]["cmd_vel"]
 
     assert case["summary"]["state_sequence"] == ["NOMINAL", "WATCHDOG_STOP", "NOMINAL"]
-    assert metrics["watchdog_trips"] == 1                  # 스파이크마다 한 번
-    assert cmd["max_batch"] >= 8 and cmd["reordered"] >= 7  # 몰려 온 옛 명령이 새 명령을 덮어씀
-    assert cmd["arrival_gap_ms"]["max"] >= 800.0            # watchdog 500 ms 를 넘겼다
+    assert metrics["watchdog_trips"] == 1  # 스파이크마다 한 번
+    assert (
+        cmd["max_batch"] >= 8 and cmd["reordered"] >= 7
+    )  # 몰려 온 옛 명령이 새 명령을 덮어씀
+    assert cmd["arrival_gap_ms"]["max"] >= 800.0  # watchdog 500 ms 를 넘겼다
     blocked = [r for r in case["results"] if r.state is SafetyState.WATCHDOG_STOP]
-    assert blocked and all(r.command.is_zero for r in blocked)   # 정지 구간은 명령 0
-    assert case["results"][-1].state is SafetyState.NOMINAL      # 같은 링크로 스스로 복귀
-    assert metrics["distance_m"] > 0.9                          # 정지 후 주행 재개
+    assert blocked and all(r.command.is_zero for r in blocked)  # 정지 구간은 명령 0
+    assert case["results"][-1].state is SafetyState.NOMINAL  # 같은 링크로 스스로 복귀
+    assert metrics["distance_m"] > 0.9  # 정지 후 주행 재개
 
 
 def test_bursts_trip_the_watchdog_repeatedly_but_the_mission_continues():
@@ -375,11 +430,11 @@ def test_bursts_trip_the_watchdog_repeatedly_but_the_mission_continues():
     case = P.run_case("burst", config, profile=profile, script="hold", duration=4.0)
     metrics, cmd = case["metrics"], case["proxy"]["channels"]["cmd_vel"]
 
-    assert metrics["watchdog_trips"] >= 2                 # 버스트마다 반복
+    assert metrics["watchdog_trips"] >= 2  # 버스트마다 반복
     assert cmd["max_drop_streak"] == 6
     assert cmd["loss_pct"] == pytest.approx(42.5, abs=1.0)
     assert case["summary"]["state_sequence"].count("NOMINAL") >= 3
-    assert metrics["distance_m"] > 0.8                     # 버스트 사이에 다시 달린다
+    assert metrics["distance_m"] > 0.8  # 버스트 사이에 다시 달린다
 
 
 def test_drift_degrades_odometry_without_touching_the_physics():
@@ -389,24 +444,30 @@ def test_drift_degrades_odometry_without_touching_the_physics():
         "drift",
         config,
         profile=layered(
-            UniformFaultProfile(config), SensorDriftProfile(odom_drift_mps=0.02, yaw_drift_radps=0.01)
+            UniformFaultProfile(config),
+            SensorDriftProfile(odom_drift_mps=0.02, yaw_drift_radps=0.01),
         ),
         script="hold",
         duration=4.0,
     )
 
     noise = drifted["metrics"]["odom_noise"]
-    assert noise["max_m"] == pytest.approx(0.08, abs=0.005)      # 20 mm/s × 4 s
+    assert noise["max_m"] == pytest.approx(0.08, abs=0.005)  # 20 mm/s × 4 s
     assert 0.035 <= noise["rms_m"] <= 0.055
-    assert drifted["metrics"]["scan_noise"]["rms_m"] == pytest.approx(0.0)  # 채널 스코프(스캔은 손대지 않음)
-    assert drifted["metrics"]["watchdog_trips"] == 0             # 안전정지는 나지 않는다
-    assert drifted["metrics"]["final_x_m"] == clean["metrics"]["final_x_m"]  # 물리 bit 동일
+    assert drifted["metrics"]["scan_noise"]["rms_m"] == pytest.approx(
+        0.0
+    )  # 채널 스코프(스캔은 손대지 않음)
+    assert drifted["metrics"]["watchdog_trips"] == 0  # 안전정지는 나지 않는다
+    assert (
+        drifted["metrics"]["final_x_m"] == clean["metrics"]["final_x_m"]
+    )  # 물리 bit 동일
 
 
 def test_profile_instance_is_stateless_and_reproducible():
     config = FaultConfig(seed=0)
     profile = layered(
-        UniformFaultProfile(config), BurstLossProfile(period_s=1.5, burst_s=0.6, first_s=0.5)
+        UniformFaultProfile(config),
+        BurstLossProfile(period_s=1.5, burst_s=0.6, first_s=0.5),
     )
     first = P.run_case("burst", config, profile=profile, script="hold", duration=2.0)
     second = P.run_case("burst", config, profile=profile, script="hold", duration=2.0)
@@ -421,17 +482,17 @@ def test_profile_instance_is_stateless_and_reproducible():
 def test_each_profile_demo_reports_its_profile_and_metrics(demo, capsys):
     assert P.main(["--demo", demo, "--duration", "2", "--json"]) == 0
     out = capsys.readouterr().out
-    payload = json.loads(out[out.index("{"):])
+    payload = json.loads(out[out.index("{") :])
 
     assert payload["demo"] == demo
-    assert demo in payload["profile"]                    # 어떤 프로파일로 돌렸는지 남는다
+    assert demo in payload["profile"]  # 어떤 프로파일로 돌렸는지 남는다
     assert payload["cases"]["faulty"]["metrics"]["distance_m"] > 0.3
 
 
 def test_fixed_parameter_demos_have_no_profile(capsys):
     assert P.main(["--demo", "baseline", "--duration", "1", "--json"]) == 0
     out = capsys.readouterr().out
-    payload = json.loads(out[out.index("{"):])
+    payload = json.loads(out[out.index("{") :])
     assert "profile" not in payload
 
 
@@ -444,7 +505,9 @@ def test_handover_cli_text_reports_the_flush(capsys):
     assert "NOMINAL → WATCHDOG_STOP → NOMINAL" in out
 
 
-@pytest.mark.skipif(P.ROS2_AVAILABLE, reason="ROS2 가 설치된 환경에서는 미설치 경로를 검증하지 않는다")
+@pytest.mark.skipif(
+    P.ROS2_AVAILABLE, reason="ROS2 가 설치된 환경에서는 미설치 경로를 검증하지 않는다"
+)
 def test_ros2_mode_accepts_a_profile_demo(capsys):
     """프로파일 데모를 ROS2 모드로 넘겨도 노드 생성 전에 같은 안내로 끝난다(rclpy 없음)."""
     assert P.main(["--mode", "ros2", "--demo", "burst"]) == 2
@@ -453,5 +516,7 @@ def test_ros2_mode_accepts_a_profile_demo(capsys):
 
 def test_uniform_profile_describes_only_real_faults():
     assert UniformFaultProfile(FaultConfig()).describe() == ""
-    described = UniformFaultProfile(FaultConfig(seed=0, cmd=LinkFault(latency_s=0.2))).describe()
+    described = UniformFaultProfile(
+        FaultConfig(seed=0, cmd=LinkFault(latency_s=0.2))
+    ).describe()
     assert "cmd_vel" in described and "200ms" in described

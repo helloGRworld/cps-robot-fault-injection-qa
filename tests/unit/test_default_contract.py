@@ -30,7 +30,9 @@ def test_contract_file_is_readable_and_versioned() -> None:
     assert contract.version >= 4
     assert "watchdog_timeout_s" in contract.defaults
     lo, hi = contract.band("watchdog_timeout_s")
-    assert (lo, hi) == pytest.approx((0.205, 0.73)), "하한 2주기+흔들림 · 상한 정지 예산 - 제어 1주기"
+    assert (lo, hi) == pytest.approx((0.205, 0.73)), (
+        "하한 2주기+흔들림 · 상한 정지 예산 - 제어 1주기"
+    )
 
 
 def test_band_rejects_a_field_without_a_derivation_rule() -> None:
@@ -54,7 +56,9 @@ def test_bands_are_derived_from_the_spec_not_duplicated() -> None:
 def test_default_timeout_stops_half_a_second_after_the_stream_breaks() -> None:
     contract = dc.load_contract()
     s = stop = dc.stop_latency(
-        BridgeConfig(), resend_period=contract.spec["cmd_resend_period_s"], control_period=contract.spec["control_period_s"]
+        BridgeConfig(),
+        resend_period=contract.spec["cmd_resend_period_s"],
+        control_period=contract.spec["control_period_s"],
     )
     assert stop["stop_latency_s"] == pytest.approx(0.5, abs=1e-6)
     assert stop["state"] == "WATCHDOG_STOP"
@@ -62,7 +66,9 @@ def test_default_timeout_stops_half_a_second_after_the_stream_breaks() -> None:
     assert stop["stop_latency_s"] <= s["config_timeout_s"] + 1e-9
 
 
-def test_the_75_mutant_only_misses_because_the_control_loop_quantises_the_stop() -> None:
+def test_the_75_mutant_only_misses_because_the_control_loop_quantises_the_stop() -> (
+    None
+):
     """0.75 s 로 늘리면 정지 명령은 37.5번째 틱이 아니라 38번째 틱에 나간다 — 예산을 넘는다."""
     contract = dc.load_contract()
     stop = dc.stop_latency(
@@ -121,21 +127,38 @@ def test_all_checks_pass_with_the_shipped_default() -> None:
 
 # ────────────────────────────── 뮤턴트 검출 ──────────────────────────────
 MUTANT_CONFIGS = {
-    "watchdog-default-750": ({"watchdog_timeout_s": 0.75}, "watchdog_stops_within_budget"),
-    "watchdog-default-1000": ({"watchdog_timeout_s": 1.0}, "watchdog_stops_within_budget"),
-    "watchdog-default-100": ({"watchdog_timeout_s": 0.1}, "watchdog_no_false_trip_on_lost_packet"),
+    "watchdog-default-750": (
+        {"watchdog_timeout_s": 0.75},
+        "watchdog_stops_within_budget",
+    ),
+    "watchdog-default-1000": (
+        {"watchdog_timeout_s": 1.0},
+        "watchdog_stops_within_budget",
+    ),
+    "watchdog-default-100": (
+        {"watchdog_timeout_s": 0.1},
+        "watchdog_no_false_trip_on_lost_packet",
+    ),
     "linear-cap-700": ({"max_linear_speed": 0.7}, "linear_cap_below_mechanical_limit"),
     "scan-rate-2hz": ({"scan_rate_hz": 2.0}, "scan_rate_meets_lidar_and_cpu_budget"),
-    "estop-rate-500mhz": ({"estop_state_rate_hz": 0.5}, "estop_heartbeat_detects_within_budget"),
+    "estop-rate-500mhz": (
+        {"estop_state_rate_hz": 0.5},
+        "estop_heartbeat_detects_within_budget",
+    ),
     "event-log-64": ({"event_log_limit": 64}, "postmortem_buffer_holds_events"),
-    "ground-truth-on": ({"publish_ground_truth": True}, "ground_truth_off_in_production"),
+    "ground-truth-on": (
+        {"publish_ground_truth": True},
+        "ground_truth_off_in_production",
+    ),
 }
 
 
 @pytest.mark.parametrize("mid", sorted(MUTANT_CONFIGS))
 def test_each_default_mutant_is_caught_by_a_named_check(mid: str) -> None:
     override, expected = MUTANT_CONFIGS[mid]
-    results = dc.checks_as_dict(dc.run_checks(config=dataclasses.replace(BridgeConfig(), **override)))
+    results = dc.checks_as_dict(
+        dc.run_checks(config=dataclasses.replace(BridgeConfig(), **override))
+    )
     assert results[expected] is False, f"{mid} 를 {expected} 가 잡지 못한다"
 
 
@@ -143,7 +166,9 @@ def test_every_mutant_anchor_still_exists_and_changes_one_place() -> None:
     for mutant in dc.DEFAULT_MUTANTS:
         text = (ROOT / mutant.path).read_text(encoding="utf-8")
         assert mutant.old in text, f"{mutant.mid}: 앵커가 사라졌다({mutant.path})"
-        assert text.count(mutant.old) == 1, f"{mutant.mid}: 앵커가 여러 곳에 있다 — 한 곳만 바뀐다고 말할 수 없다"
+        assert text.count(mutant.old) == 1, (
+            f"{mutant.mid}: 앵커가 여러 곳에 있다 — 한 곳만 바뀐다고 말할 수 없다"
+        )
         assert mutant.new != mutant.old
 
 

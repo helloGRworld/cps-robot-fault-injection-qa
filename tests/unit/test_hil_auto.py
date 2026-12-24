@@ -113,7 +113,7 @@ def test_scenario_keys_and_expectations() -> None:
 
 # ────────────────────────────── 플래시 ──────────────────────────────
 def test_flash_no_verify_corrupt_escapes_without_verify_time() -> None:
-    rng = FakeRng(corrupt=[1e-9])                      # 첫 블록이 P_BLOCK_ERR 미만 → 손상
+    rng = FakeRng(corrupt=[1e-9])  # 첫 블록이 P_BLOCK_ERR 미만 → 손상
     fl = H.flash_image(rng, verify=False, retries=0)
     assert fl["escaped"] is True and fl["ok"] is True
     assert fl["attempts"] == 1
@@ -128,7 +128,7 @@ def test_flash_no_verify_clean_is_ok() -> None:
 
 
 def test_flash_verify_catches_and_retries_until_clean() -> None:
-    rng = FakeRng(corrupt=[1e-9, None])                 # 1차 손상 → 검증이 잡고, 2차 깨끗
+    rng = FakeRng(corrupt=[1e-9, None])  # 1차 손상 → 검증이 잡고, 2차 깨끗
     fl = H.flash_image(rng, verify=True, retries=2)
     assert fl["ok"] is True and fl["escaped"] is False
     assert fl["attempts"] == 2
@@ -156,12 +156,14 @@ def test_cold_power_cycle_clears_the_latch_and_passes() -> None:
     scn = dict(H.SCENARIOS["S0"])
     r = H.run_once(scn, np.random.default_rng(1), latch=True, image_ok=True)
     assert r["cause"] == "PASS"
-    assert r["latch_after"] is True                    # 검사가 마이너스 테스트로 다시 세운다
+    assert r["latch_after"] is True  # 검사가 마이너스 테스트로 다시 세운다
     assert r["time_ms"] > H.OFF_MS + H.TEST_MS
 
 
 def test_short_off_time_never_reboots() -> None:
-    scn = dict(H.SCENARIOS["S0"], off_ms=250.0)        # 방전 최소 300 ms < 250 ms? 아니다 → 300 이하 클립
+    scn = dict(
+        H.SCENARIOS["S0"], off_ms=250.0
+    )  # 방전 최소 300 ms < 250 ms? 아니다 → 300 이하 클립
     rng = np.random.default_rng(2)
     for _ in range(30):
         r = H.run_once(scn, rng, latch=False, image_ok=True)
@@ -183,7 +185,9 @@ def test_dtr_soft_reset_does_not_clear_the_latch() -> None:
     assert dirty["cause"] == "state_leak"
     clean = H.run_once(scn, rng, latch=False, image_ok=True)
     assert clean["cause"] == "PASS"
-    assert clean["time_ms"] == pytest.approx(H.DTR_TOGGLE_MS + H.SOFT_BOOT_MS + H.PRECHECK_MS + H.TEST_MS)
+    assert clean["time_ms"] == pytest.approx(
+        H.DTR_TOGGLE_MS + H.SOFT_BOOT_MS + H.PRECHECK_MS + H.TEST_MS
+    )
 
 
 def test_usb_port_reset_only_re_enumerates_the_bridge() -> None:
@@ -211,9 +215,13 @@ def test_corrupt_image_with_ok_false_escapes_at_boot() -> None:
 
 
 def test_slow_boot_fails_a_fixed_sleep_but_passes_handshake() -> None:
-    slow = FakeRng(normal=3.0)                         # 850 * exp(0.32*3) ≈ 2.2 s
-    fixed = dict(H.SCENARIOS["S0"], boot_wait="fixed", sleep_ms=2000.0, reset="dtr_toggle")
-    hs = dict(H.SCENARIOS["S0"], reset="dtr_toggle", boot_wait="handshake", timeout_ms=5000.0)
+    slow = FakeRng(normal=3.0)  # 850 * exp(0.32*3) ≈ 2.2 s
+    fixed = dict(
+        H.SCENARIOS["S0"], boot_wait="fixed", sleep_ms=2000.0, reset="dtr_toggle"
+    )
+    hs = dict(
+        H.SCENARIOS["S0"], reset="dtr_toggle", boot_wait="handshake", timeout_ms=5000.0
+    )
     # dtr는 SOFT_BOOT_MS로 고정이므로 power_relay 경로로 본다
     fixed["reset"] = "power_relay"
     hs["reset"] = "power_relay"
@@ -258,7 +266,7 @@ def test_usb_reset_job_is_a_sawtooth_one_pass_then_four_leaks() -> None:
 
 def test_unverified_corrupt_flash_makes_the_whole_job_red() -> None:
     scn = dict(H.SCENARIOS["S3"])
-    rng = FakeRng(corrupt=[1e-9])                      # flash_image 한 번만 호출되는 경로
+    rng = FakeRng(corrupt=[1e-9])  # flash_image 한 번만 호출되는 경로
     j = H.simulate_job(scn, rng)
     assert all(c == "flash_escape" for c in j["causes"])
     assert j["verdict"] == "RED"
@@ -330,28 +338,62 @@ def test_gate_keys_match_the_labels() -> None:
 
 
 def test_gate_accepts_a_value_exactly_at_the_limit() -> None:
-    m = dict(cold_boot_pct=0.2, state_leak_pct=0.2, flash_escape_pct=0.2,
-             boot_timeout_pct=0.2, false_verdict_pct=1.0, cycle_s=45.0,
-             verdict_dist={"GREEN": 100.0, "FLAKY": 0.0, "RED": 0.0})
+    m = dict(
+        cold_boot_pct=0.2,
+        state_leak_pct=0.2,
+        flash_escape_pct=0.2,
+        boot_timeout_pct=0.2,
+        false_verdict_pct=1.0,
+        cycle_s=45.0,
+        verdict_dist={"GREEN": 100.0, "FLAKY": 0.0, "RED": 0.0},
+    )
     g = H.evaluate(m)
     assert g["passed"] == 6 and g["red"] == []
 
 
 def test_gate_rejects_a_value_just_over_the_limit() -> None:
-    m = dict(cold_boot_pct=0.21, state_leak_pct=0.0, flash_escape_pct=0.0,
-             boot_timeout_pct=0.0, false_verdict_pct=0.0, cycle_s=44.0,
-             verdict_dist={"GREEN": 100.0, "FLAKY": 0.0, "RED": 0.0})
+    m = dict(
+        cold_boot_pct=0.21,
+        state_leak_pct=0.0,
+        flash_escape_pct=0.0,
+        boot_timeout_pct=0.0,
+        false_verdict_pct=0.0,
+        cycle_s=44.0,
+        verdict_dist={"GREEN": 100.0, "FLAKY": 0.0, "RED": 0.0},
+    )
     g = H.evaluate(m)
     assert g["passed"] == 5 and g["red"] == ["cold_boot"]
 
 
 def test_gate_cli_exit_codes_match_the_scenario() -> None:
-    ok = subprocess.run([sys.executable, "-m", "experiments.wireless.day13.gate",
-                         "--scn", "S0", "--seeds", "1"],
-                        cwd=REPO, capture_output=True, text=True)
-    bad = subprocess.run([sys.executable, "-m", "experiments.wireless.day13.gate",
-                          "--scn", "S4", "--seeds", "1"],
-                         cwd=REPO, capture_output=True, text=True)
+    ok = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "experiments.wireless.day13.gate",
+            "--scn",
+            "S0",
+            "--seeds",
+            "1",
+        ],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    )
+    bad = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "experiments.wireless.day13.gate",
+            "--scn",
+            "S4",
+            "--seeds",
+            "1",
+        ],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    )
     assert ok.returncode == 0 and "S0: 6/6" in ok.stdout
     assert bad.returncode == 1 and "RED" in bad.stdout and "S4: 3/6" in bad.stdout
 
@@ -376,7 +418,9 @@ def test_reset_sweep_fast_resets_clear_nothing(report: dict) -> None:
     assert sw["relay1500"]["first_run_pass_pct"] == 100.0
     assert sw["relay800"]["first_run_pass_pct"] > 99.0
     assert 70.0 < sw["relay640"]["first_run_pass_pct"] < 90.0
-    assert sw["dtr"]["latency_s"] < sw["usb"]["latency_s"] < sw["relay1500"]["latency_s"]
+    assert (
+        sw["dtr"]["latency_s"] < sw["usb"]["latency_s"] < sw["relay1500"]["latency_s"]
+    )
 
 
 def test_flash_sweep_verify_catches_what_no_verify_lets_escape(report: dict) -> None:
@@ -387,7 +431,9 @@ def test_flash_sweep_verify_catches_what_no_verify_lets_escape(report: dict) -> 
     assert 2.0 < sw["verify"]["caught_pct"] < 4.5
     assert sw["verify1"]["caught_pct"] < 0.25
     assert sw["verify2"]["caught_pct"] <= sw["verify1"]["caught_pct"]
-    assert sw["verify"]["time_s"] == pytest.approx(2 * H.FLASH_WRITE_MS / 1000, abs=0.01)
+    assert sw["verify"]["time_s"] == pytest.approx(
+        2 * H.FLASH_WRITE_MS / 1000, abs=0.01
+    )
     assert sw["write"]["time_s"] == pytest.approx(H.FLASH_WRITE_MS / 1000, abs=0.01)
 
 
@@ -413,7 +459,9 @@ def test_repeat_sweep_detection_grows_with_n_and_p(report: dict) -> None:
         for r in ser["rows"]:
             assert r["all_fail_pct"] == pytest.approx(100.0 * p ** r["n"], abs=1e-9)
             assert r["detect_pct"] + r["miss_pct"] == pytest.approx(100.0)
-    by_p = {round(ser["p"], 2): {r["n"]: r for r in ser["rows"]} for ser in rp["series"]}
+    by_p = {
+        round(ser["p"], 2): {r["n"]: r for r in ser["rows"]} for ser in rp["series"]
+    }
     assert by_p[0.10][5]["detect_pct"] == pytest.approx(41.0, abs=0.1)
     assert by_p[0.20][5]["detect_pct"] == pytest.approx(67.2, abs=0.1)
     assert by_p[0.05][20]["detect_pct"] == pytest.approx(64.2, abs=0.2)

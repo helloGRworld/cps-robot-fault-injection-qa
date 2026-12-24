@@ -365,12 +365,12 @@ def test_repo_policy_matches_baseline_contract() -> None:
         assert sum(spec["per_folder_cap"].values()) == buckets[name], name
     style = policy["buckets"]["style"]
     assert style["mode"] == "budget"
-    assert style["target"] == style["cap"] == 2919
+    assert style["target"] == style["cap"] == 2439
     type_bug = policy["buckets"]["type_bug"]
     assert type_bug["mode"] == "capped"
     assert sum(type_bug["per_rule_cap"].values()) == buckets["type_bug"]
     assert policy["buckets"]["critical_security"]["mode"] == "zero_growth"
-    assert sum(buckets.values()) == policy["baseline_gated_total"] == 3960
+    assert sum(buckets.values()) == policy["baseline_gated_total"] == 3480
 
 
 _TOOLS_PRESENT = all(G.resolve_tool(name) is not None for name in G.TOOL_NAMES)
@@ -390,7 +390,7 @@ def test_bucket_budget_runs_end_to_end_with_real_tools(tmp_path: Path) -> None:
     style = payload["buckets"]["style"]
     assert (crit["total"], crit["status"]) == (283, "PASS")
     assert (type_bug["total"], type_bug["status"]) == (758, "PASS")
-    assert (style["total"], style["status"]) == (2919, "PASS")
+    assert (style["total"], style["status"]) == (2439, "PASS")
     assert style["target_met"] is True
-    assert payload["gated_total"] == 3960
+    assert payload["gated_total"] == 3480
     assert payload["warnings"] == []

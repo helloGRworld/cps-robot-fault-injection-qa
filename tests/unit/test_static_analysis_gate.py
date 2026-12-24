@@ -37,53 +37,61 @@ CPPCHECK_XML_SAMPLE = """<?xml version="1.0" encoding="UTF-8"?>
 </results>
 """
 
-RUFF_JSON_SAMPLE = json.dumps([
-    {
-        "code": "F401",
-        "message": "`os` imported but unused",
-        "filename": "buggy_samples.py",
-        "location": {"row": 7, "column": 8},
-    },
-    {
-        "code": "S602",
-        "message": "`subprocess` call with `shell=True` identified, security issue",
-        "filename": "buggy_samples.py",
-        "location": {"row": 21, "column": 12},
-    },
-])
-
-MYPY_JSONL_SAMPLE = "\n".join([
-    '{"file": "buggy_samples.py", "line": 10, "column": 38, "message": '
-    '"Missing type arguments for generic type \\"dict\\"", "code": "type-arg", "severity": "error"}',
-    '{"file": "buggy_samples.py", "line": 57, "column": 4, "message": '
-    '"Incompatible return value type", "code": "return-value", "severity": "error"}',
-    "Success: no issues found in 1 source file",
-])
-
-BANDIT_JSON_SAMPLE = "Running bandit...\n" + json.dumps({
-    "results": [
+RUFF_JSON_SAMPLE = json.dumps(
+    [
         {
-            "test_id": "B105",
-            "issue_severity": "LOW",
-            "issue_confidence": "MEDIUM",
+            "code": "F401",
+            "message": "`os` imported but unused",
             "filename": "buggy_samples.py",
-            "line_number": 34,
-            "issue_text": "Possible hardcoded password",
+            "location": {"row": 7, "column": 8},
         },
         {
-            "test_id": "B602",
-            "issue_severity": "HIGH",
-            "issue_confidence": "HIGH",
+            "code": "S602",
+            "message": "`subprocess` call with `shell=True` identified, security issue",
             "filename": "buggy_samples.py",
-            "line_number": 21,
-            "issue_text": "subprocess call with shell=True",
+            "location": {"row": 21, "column": 12},
         },
     ]
-})
+)
+
+MYPY_JSONL_SAMPLE = "\n".join(
+    [
+        '{"file": "buggy_samples.py", "line": 10, "column": 38, "message": '
+        '"Missing type arguments for generic type \\"dict\\"", "code": "type-arg", "severity": "error"}',
+        '{"file": "buggy_samples.py", "line": 57, "column": 4, "message": '
+        '"Incompatible return value type", "code": "return-value", "severity": "error"}',
+        "Success: no issues found in 1 source file",
+    ]
+)
+
+BANDIT_JSON_SAMPLE = "Running bandit...\n" + json.dumps(
+    {
+        "results": [
+            {
+                "test_id": "B105",
+                "issue_severity": "LOW",
+                "issue_confidence": "MEDIUM",
+                "filename": "buggy_samples.py",
+                "line_number": 34,
+                "issue_text": "Possible hardcoded password",
+            },
+            {
+                "test_id": "B602",
+                "issue_severity": "HIGH",
+                "issue_confidence": "HIGH",
+                "filename": "buggy_samples.py",
+                "line_number": 21,
+                "issue_text": "subprocess call with shell=True",
+            },
+        ]
+    }
+)
 
 
 def _finding(tool: str, rule: str, line: int = 1) -> G.Finding:
-    return G.Finding(tool=tool, rule=rule, severity="error", file="sample", line=line, message=rule)
+    return G.Finding(
+        tool=tool, rule=rule, severity="error", file="sample", line=line, message=rule
+    )
 
 
 def _findings(tool: str, rules: Sequence[str]) -> list[G.Finding]:
@@ -181,7 +189,9 @@ def test_evaluate_tool_fails_when_fixed_has_finding() -> None:
 
 
 def test_count_by_sorts_and_counts() -> None:
-    counts = G.count_by([_finding("ruff", "F841"), _finding("ruff", "F401"), _finding("ruff", "F401")])
+    counts = G.count_by(
+        [_finding("ruff", "F841"), _finding("ruff", "F401"), _finding("ruff", "F401")]
+    )
     assert counts == {"F401": 2, "F841": 1}
     assert list(counts) == ["F401", "F841"]
 
@@ -215,7 +225,10 @@ def test_fixed_c_has_justified_suppression_example() -> None:
     text = FIXED_C.read_text(encoding="utf-8")
     check = G.check_suppression_example(text)
     assert check["ok"] is True
-    assert check["hits"] and check["hits"][0]["marker"] == "cppcheck-suppress unreadVariable"
+    assert (
+        check["hits"]
+        and check["hits"][0]["marker"] == "cppcheck-suppress unreadVariable"
+    )
     assert "사유:" in text
 
 
@@ -238,7 +251,9 @@ def test_fixed_samples_have_no_expect_markers() -> None:
 
 
 # ── 5. 진입점·도구 부재 처리 (스텁) ──────────────────────────────────────────
-def test_main_returns_2_when_tools_missing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_main_returns_2_when_tools_missing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     env = _stub_env()
     env["tools"] = {name: None for name in G.TOOL_NAMES}
     monkeypatch.setattr(G, "collect_environment", lambda: env)
@@ -278,7 +293,9 @@ def _patch_scanners(
     monkeypatch.setattr(G, "scan_bandit", fake_py("bandit"))
 
 
-def test_main_strict_pass_writes_ok_json(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_main_strict_pass_writes_ok_json(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _patch_scanners(monkeypatch, strict_ok=True)
     out = tmp_path / "run.json"
     md = tmp_path / "summary.md"
@@ -291,7 +308,9 @@ def test_main_strict_pass_writes_ok_json(monkeypatch: pytest.MonkeyPatch, tmp_pa
     assert "PASS" in md.read_text(encoding="utf-8")
 
 
-def test_main_strict_fail_returns_1(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_main_strict_fail_returns_1(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _patch_scanners(monkeypatch, strict_ok=True)
     # cppcheck 만 버그본 검출 0건으로 바꿔 전체 게이트를 실패시킨다.
     monkeypatch.setattr(G, "scan_cppcheck", lambda path: [])
@@ -309,8 +328,21 @@ def test_main_repo_only_does_not_fail_on_tool_error(
     env = _stub_env()
     monkeypatch.setattr(G, "collect_environment", lambda: env)
     fake_repo = {
-        "ruff": {"ok": False, "error": "boom", "total": 0, "by_id": {}, "files": 0, "seconds": 0.0},
-        "bandit": {"ok": True, "total": 3, "by_id": {"B101": 3}, "files": 1, "seconds": 0.01},
+        "ruff": {
+            "ok": False,
+            "error": "boom",
+            "total": 0,
+            "by_id": {},
+            "files": 0,
+            "seconds": 0.0,
+        },
+        "bandit": {
+            "ok": True,
+            "total": 3,
+            "by_id": {"B101": 3},
+            "files": 1,
+            "seconds": 0.01,
+        },
     }
     monkeypatch.setattr(G, "run_repo_report", lambda: fake_repo)
     out = tmp_path / "repo.json"
@@ -321,12 +353,15 @@ def test_main_repo_only_does_not_fail_on_tool_error(
     assert payload["ok"] is True
 
 
-def test_resolve_tool_returns_none_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_resolve_tool_returns_none_when_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(shutil, "which", lambda name: None)
     from subprocess import CompletedProcess
 
     monkeypatch.setattr(
-        G, "_run",
+        G,
+        "_run",
         lambda *a, **k: CompletedProcess(args=[], returncode=1, stdout="", stderr=""),
     )
     assert G.resolve_tool("cppcheck") is None
@@ -336,7 +371,9 @@ def test_resolve_tool_returns_none_when_missing(monkeypatch: pytest.MonkeyPatch)
 _TOOLS_PRESENT = all(G.resolve_tool(name) is not None for name in G.TOOL_NAMES)
 
 
-@pytest.mark.skipif(not _TOOLS_PRESENT, reason="정적 분석 도구가 PATH 에 없다(일반 pytest CI)")
+@pytest.mark.skipif(
+    not _TOOLS_PRESENT, reason="정적 분석 도구가 PATH 에 없다(일반 pytest CI)"
+)
 def test_strict_gate_runs_end_to_end_with_real_tools(tmp_path: Path) -> None:
     out = tmp_path / "run.json"
     assert G.main(["--json", str(out)]) == 0

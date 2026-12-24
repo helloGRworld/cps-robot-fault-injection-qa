@@ -83,7 +83,9 @@ def test_simulate_drift_keeps_mean_and_inflates_dispersion() -> None:
     groups = [(tuple(range(12)), 0.02)]
     out = {}
     for sigma in (0.0, 0.15, 0.30):
-        hist = NG.simulate_drift(groups, sigma, NG.DRIFT_PHI, reps, np.random.default_rng(11))
+        hist = NG.simulate_drift(
+            groups, sigma, NG.DRIFT_PHI, reps, np.random.default_rng(11)
+        )
         od = NG.overdispersion(hist[-1], np.ones(12, dtype=bool))
         out[sigma] = od
     # σ=0 은 i.i.d. 와 같다
@@ -113,10 +115,15 @@ def test_simulate_burst_mean_matches_formula_and_overdisperses() -> None:
     assert od["var_ratio"] > 1.8
     # λ=0 이면 버스트가 없다
     hist0 = NG.simulate_burst(groups, 0.0, L, pb, reps, np.random.default_rng(5))
-    assert NG.overdispersion(hist0[-1], np.ones(12, dtype=bool))["var_ratio"] == pytest.approx(1.0, abs=0.1)
+    assert NG.overdispersion(hist0[-1], np.ones(12, dtype=bool))[
+        "var_ratio"
+    ] == pytest.approx(1.0, abs=0.1)
     # 버스트가 잦을수록 과대산포가 크다
     hist2 = NG.simulate_burst(groups, 0.20, L, pb, reps, np.random.default_rng(6))
-    assert NG.overdispersion(hist2[-1], np.ones(12, dtype=bool))["var_ratio"] > od["var_ratio"]
+    assert (
+        NG.overdispersion(hist2[-1], np.ones(12, dtype=bool))["var_ratio"]
+        > od["var_ratio"]
+    )
 
 
 def test_simulate_ramp_follows_the_ramp_mean() -> None:
@@ -142,15 +149,15 @@ def test_evaluate_method_stops_at_first_rejection() -> None:
     assert hi3 == 20
     hist = [np.zeros((2, 12), dtype=np.int32) for _ in NG.LOOKS]
     for i in range(3, 8):
-        hist[i][0, 3] = 20            # 불량 지표(재전송률)가 열람 3부터 계속 기각
-    hist[-1][1, 0] = hi3 - 1          # rep1 은 어느 열람에서도 경계 아래
+        hist[i][0, 3] = 20  # 불량 지표(재전송률)가 열람 3부터 계속 기각
+    hist[-1][1, 0] = hi3 - 1  # rep1 은 어느 열람에서도 경계 아래
     bad = np.zeros(12, dtype=bool)
     bad[3] = True
     out = NG.evaluate_method(hist, "BONF_OBF", ~bad, bad)
     assert out["p_block"] == pytest.approx(50.0)
     assert out["power_any"] == pytest.approx(50.0)
     assert out["mean_runs"] == pytest.approx((80 + 765) / 2.0)
-    assert out["fwer"] == pytest.approx(0.0)          # 기각된 것은 불량 지표뿐
+    assert out["fwer"] == pytest.approx(0.0)  # 기각된 것은 불량 지표뿐
     assert out["wrong_reason"] == pytest.approx(0.0)
     # SINGLE 은 마지막 열람에서만 본다 — 같은 자료에서 20 < 24 라 기각 없음
     single = NG.evaluate_method(hist, "SINGLE", ~bad, bad)
@@ -176,7 +183,9 @@ def test_evaluate_method_null_scenario_and_wrong_reason() -> None:
     ob = NG.evaluate_method(hist_b, "BONF_OBF", nm, bm)
     assert bh["p_block"] > 95.0 and bh["wrong_reason"] > 35.0
     assert ob["wrong_reason"] < bh["wrong_reason"]
-    assert bh["wrong_reason"] <= bh["p_block"] and bh["miss_pct"] == pytest.approx(100 - bh["power_any"])
+    assert bh["wrong_reason"] <= bh["p_block"] and bh["miss_pct"] == pytest.approx(
+        100 - bh["power_any"]
+    )
 
 
 # ────────────────────────────── 통합 신뢰도 · 게이트 ──────────────────────────────
@@ -188,11 +197,13 @@ def _fake_grid(p_block_good: float = 0.0, p_bad: float = 100.0) -> dict:
             good = sc["good"]
             methods[m] = dict(
                 p_block=p_block_good if good else p_bad,
-                fwer=p_block_good if good else 0.0, fdr=0.0,
+                fwer=p_block_good if good else 0.0,
+                fdr=0.0,
                 power_any=None if good else p_bad,
                 miss_pct=None if good else 100.0 - p_bad,
                 wrong_reason=None if good else 0.0,
-                mean_runs=765.0 * 0.70, mean_min=765.0 * 0.70 * NG.RUN_S / 60.0,
+                mean_runs=765.0 * 0.70,
+                mean_min=765.0 * 0.70 * NG.RUN_S / 60.0,
             )
         grid[s] = dict(scn=s, good=bool(sc["good"]), n_bad=sc["n_bad"], methods=methods)
     return grid
@@ -220,26 +231,54 @@ def _fake_report() -> dict:
             good = sc["good"]
             pb = (0.0 if s == "G0" else 2.0) if good else 99.0
             methods[m] = dict(
-                p_block=pb, fwer=pb if good else 0.0, fdr=0.0,
-                power_any=None if good else 99.0, miss_pct=None if good else 1.0,
-                wrong_reason=None if good else 0.0, mean_runs=765.0 * 0.6,
+                p_block=pb,
+                fwer=pb if good else 0.0,
+                fdr=0.0,
+                power_any=None if good else 99.0,
+                miss_pct=None if good else 1.0,
+                wrong_reason=None if good else 0.0,
+                mean_runs=765.0 * 0.6,
                 mean_min=765.0 * 0.6 * NG.RUN_S / 60.0,
             )
         grid[s] = dict(scn=s, good=bool(good), n_bad=sc["n_bad"], methods=methods)
-    rel = {m: dict(savings=30.0, false_alarm=1.0, detection=99.0, accuracy=99.0, ppv=99.0)
-           for m in NG.METHODS}
-    return dict(grid=grid, reliability=rel, reps=50000, seed_base=NG.SEED_BASE,
-                env=dict(system="Linux", machine="x86_64", cpu=4, python="3.12", numpy="2.5.4"),
-                scenario_order=NG.SCENARIO_ORDER, scenarios=NG.SCENARIOS,
-                looks=list(NG.LOOKS), drift_sweep_sigmas=list(NG.DRIFT_SIGMAS),
-                drift_phi=NG.DRIFT_PHI,
-                drift_sweep=[dict(sigma=0.0, overdispersion=dict(var_ratio=1.0),
-                                  methods={m: dict(fwer=2.0) for m in NG.METHODS})],
-                burst_sweep=[dict(rate=0.0, p_avg_pct=1.5, overdispersion=dict(var_ratio=1.0),
-                                  methods={m: dict(fwer=1.0) for m in NG.METHODS},
-                                  iid_ref={m: dict(fwer=1.0) for m in NG.METHODS})],
-                ramp_sweep=[dict(p_end_pct=8.0,
-                                 methods={m: dict(power_any=99.0, mean_runs=765.0) for m in NG.METHODS})])
+    rel = {
+        m: dict(savings=30.0, false_alarm=1.0, detection=99.0, accuracy=99.0, ppv=99.0)
+        for m in NG.METHODS
+    }
+    return dict(
+        grid=grid,
+        reliability=rel,
+        reps=50000,
+        seed_base=NG.SEED_BASE,
+        env=dict(system="Linux", machine="x86_64", cpu=4, python="3.12", numpy="2.5.4"),
+        scenario_order=NG.SCENARIO_ORDER,
+        scenarios=NG.SCENARIOS,
+        looks=list(NG.LOOKS),
+        drift_sweep_sigmas=list(NG.DRIFT_SIGMAS),
+        drift_phi=NG.DRIFT_PHI,
+        drift_sweep=[
+            dict(
+                sigma=0.0,
+                overdispersion=dict(var_ratio=1.0),
+                methods={m: dict(fwer=2.0) for m in NG.METHODS},
+            )
+        ],
+        burst_sweep=[
+            dict(
+                rate=0.0,
+                p_avg_pct=1.5,
+                overdispersion=dict(var_ratio=1.0),
+                methods={m: dict(fwer=1.0) for m in NG.METHODS},
+                iid_ref={m: dict(fwer=1.0) for m in NG.METHODS},
+            )
+        ],
+        ramp_sweep=[
+            dict(
+                p_end_pct=8.0,
+                methods={m: dict(power_any=99.0, mean_runs=765.0) for m in NG.METHODS},
+            )
+        ],
+    )
 
 
 def test_gate_criteria_directions_and_red_cells() -> None:

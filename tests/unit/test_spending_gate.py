@@ -62,7 +62,18 @@ def test_curve_family_identities_and_front_loading_order() -> None:
     g0 = (1.0 - math.exp(-1e-9 * 0.3)) / (1.0 - math.exp(-1e-9))
     assert g0 == pytest.approx(0.3, abs=1e-6)
     # 앞당김 지수 F(189): OBF < 중간 곡선 < Pocock 쪽 — 사다리 순서
-    order = ["obf", "kd4", "kd3", "kd2.5", "kd2", "kd1.5", "kd1", "poc", "hsdp2", "kd0.5"]
+    order = [
+        "obf",
+        "kd4",
+        "kd3",
+        "kd2.5",
+        "kd2",
+        "kd1.5",
+        "kd1",
+        "poc",
+        "hsdp2",
+        "kd0.5",
+    ]
     fis = [S.front_index(c) for c in order]
     assert all(b > a for a, b in zip(fis, fis[1:]))
     assert S.front_index("obf") < 1e-4
@@ -131,7 +142,8 @@ def test_frontier_shows_the_three_cell_tradeoff() -> None:
     f_obf, f_poc = fr["obf"], fr["poc"]
     for f in fr.values():
         assert f["fwer12_pct"] == pytest.approx(
-            100.0 * (1.0 - (1.0 - f["q_pct"] / 100.0) ** S.M_FULL), rel=1e-3)
+            100.0 * (1.0 - (1.0 - f["q_pct"] / 100.0) ** S.M_FULL), rel=1e-3
+        )
         assert 0.0 < f["b1_det_pct"] <= 100.0
         assert 0.0 < f["b4_det_pct"] <= 100.0
         assert f["front_765"] == pytest.approx(1.0, abs=1e-9)
@@ -222,9 +234,16 @@ def test_pooled_reliability_formulas() -> None:
     grid = {}
     for s in S.SCENARIO_ORDER:
         good = S.SCENARIOS[s]["good"]
-        grid[s] = {"methods": {"X": dict(
-            p_block=2.0 if good else 80.0, power_any=None if good else 80.0,
-            wrong_reason=None if good else 4.0, mean_runs=600.0)}}
+        grid[s] = {
+            "methods": {
+                "X": dict(
+                    p_block=2.0 if good else 80.0,
+                    power_any=None if good else 80.0,
+                    wrong_reason=None if good else 4.0,
+                    mean_runs=600.0,
+                )
+            }
+        }
     rel = S.pooled_reliability(grid, "X")
     assert rel["false_alarm"] == pytest.approx(2.0)
     assert rel["detection"] == pytest.approx(80.0)
@@ -238,7 +257,12 @@ def test_gate_evaluations_flags_criteria_and_extras() -> None:
         rep["grid"][s] = {"good": S.SCENARIOS[s]["good"], "methods": {}}
         for m in S.ALL_METHODS:
             rep["grid"][s]["methods"][m] = dict(
-                p_block=1.0, power_any=50.0, miss_pct=50.0, wrong_reason=1.0, mean_runs=700.0)
+                p_block=1.0,
+                power_any=50.0,
+                miss_pct=50.0,
+                wrong_reason=1.0,
+                mean_runs=700.0,
+            )
     for m in S.ALL_METHODS:
         rep["reliability"][m] = dict(savings=10.0)
     ev = G21.evaluate(rep)
@@ -250,15 +274,29 @@ def test_gate_evaluations_flags_criteria_and_extras() -> None:
     assert row["passed"] == 5
     assert set(row["red"]) == {"miss_acute", "miss_ramp", "savings"}
     assert G21.RECOMMENDED == ("EB_ADAPT",)
-    assert G21.CRIT_KEYS == ["alpha_edge", "alpha_norm", "miss_acute", "alpha_drift",
-                             "alpha_burst", "miss_ramp", "misattrib", "savings"]
+    assert G21.CRIT_KEYS == [
+        "alpha_edge",
+        "alpha_norm",
+        "miss_acute",
+        "alpha_drift",
+        "alpha_burst",
+        "miss_ramp",
+        "misattrib",
+        "savings",
+    ]
     met = G21.metrics_for(rep, "OBF")
-    assert met["alpha_edge"] == 1.0 and met["miss_acute"] == 50.0 and met["savings"] == 10.0
+    assert (
+        met["alpha_edge"] == 1.0
+        and met["miss_acute"] == 50.0
+        and met["savings"] == 10.0
+    )
 
 
 def test_adaptive_profile_and_boundaries_helpers_small() -> None:
     eb = _eb()
-    h, _ = OG.simulate_iid([(tuple(range(S.M_FULL)), S.THETA)], 300, np.random.default_rng(55))
+    h, _ = OG.simulate_iid(
+        [(tuple(range(S.M_FULL)), S.THETA)], 300, np.random.default_rng(55)
+    )
     hists = {"G1": h}
     prof = S.adaptive_profile(hists, eb)
     p = prof["G1"]

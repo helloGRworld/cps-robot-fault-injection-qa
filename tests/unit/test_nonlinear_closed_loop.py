@@ -48,18 +48,20 @@ def test_designs_have_bench_length_and_bounds() -> None:
 
 def test_backlash_lost_motion_is_two_gap() -> None:
     h = N.hysteresis_metrics()
-    assert abs(h["lost_motion_mm"] - 16.0) <= 1.0          # 2·gap = 16 mm
+    assert abs(h["lost_motion_mm"] - 16.0) <= 1.0  # 2·gap = 16 mm
     assert h["play_2gap_mm"] == pytest.approx(16.0)
     # 백래시가 없으면 유실 운동이 없다
-    h0 = N.hysteresis_metrics((N.G_TRUE, N.B_TRUE, N.MU_C_TRUE, N.MU_S_TRUE, N.VS_TRUE, 1e-6))
-    assert h0["lost_motion_mm"] < 1.5           # 유격이 없으면 남는 건 한 틱 추종분뿐
+    h0 = N.hysteresis_metrics(
+        (N.G_TRUE, N.B_TRUE, N.MU_C_TRUE, N.MU_S_TRUE, N.VS_TRUE, 1e-6)
+    )
+    assert h0["lost_motion_mm"] < 1.5  # 유격이 없으면 남는 건 한 틱 추종분뿐
 
 
 def test_hysteresis_friction_has_loop_and_stiction_peak() -> None:
     h = N.hysteresis_metrics()
     assert h["friction_loop_area"] > 0.0
     assert abs(h["friction_loop_span"]) >= 0.05
-    assert h["breakaway_peak"] > N.MU_C_TRUE             # 정지마찰 봉우리 > 쿨롱 마찰
+    assert h["breakaway_peak"] > N.MU_C_TRUE  # 정지마찰 봉우리 > 쿨롱 마찰
     assert h["mu_s"] == pytest.approx(N.MU_S_TRUE)
 
 
@@ -75,11 +77,18 @@ def test_observe_is_delayed_and_missing_before_delay() -> None:
 def test_noiseless_nonlinear_fit_recovers_parameters() -> None:
     u = N.design_bench()
     x = N.simulate_nl(u, N.THETA_NL_TRUE)["x"]
-    y: list[float | None] = [None] * (N.N_BENCH + 1)          # 지연 2틱 위치만, 잡음 0
+    y: list[float | None] = [None] * (N.N_BENCH + 1)  # 지연 2틱 위치만, 잡음 0
     for t in range(N.DELAY_TRUE, N.N_BENCH + 1):
         y[t] = x[t - N.DELAY_TRUE]
-    th, cost = N.fit_output_error(lambda uu, t: N.simulate_nl(uu, t)["x"], N.THETA_NL_NOMINAL, u, y,
-                                  N.DELAY_TRUE, (N.NL_BOUNDS_LO, N.NL_BOUNDS_HI), iters=80)
+    th, cost = N.fit_output_error(
+        lambda uu, t: N.simulate_nl(uu, t)["x"],
+        N.THETA_NL_NOMINAL,
+        u,
+        y,
+        N.DELAY_TRUE,
+        (N.NL_BOUNDS_LO, N.NL_BOUNDS_HI),
+        iters=80,
+    )
     for k in range(6):
         assert th[k] == pytest.approx(N.THETA_NL_TRUE[k], rel=1e-2), (k, th[k])
     assert cost < 1e-6
@@ -89,8 +98,13 @@ def test_delay_grid_picks_true_delay_for_nonlinear() -> None:
     u = N.design_bench()
     x = N.simulate_nl(u, N.THETA_NL_TRUE)["x"]
     y = N.observe(x, N.DELAY_TRUE, random.Random(1000))
-    fd = N.fit_with_delay(lambda uu, t: N.simulate_nl(uu, t)["x"], N.THETA_NL_NOMINAL, u, y,
-                          (N.NL_BOUNDS_LO, N.NL_BOUNDS_HI))
+    fd = N.fit_with_delay(
+        lambda uu, t: N.simulate_nl(uu, t)["x"],
+        N.THETA_NL_NOMINAL,
+        u,
+        y,
+        (N.NL_BOUNDS_LO, N.NL_BOUNDS_HI),
+    )
     assert fd["delay"] == N.DELAY_TRUE
     assert len(fd["grid"]) == 5
 
@@ -98,7 +112,10 @@ def test_delay_grid_picks_true_delay_for_nonlinear() -> None:
 def test_linear_model_misreads_delay_and_loses_to_nonlinear(res: dict) -> None:
     lin, nl = res["sysid"]["linear"], res["sysid"]["nonlinear"]
     assert lin["delay_median"] == 4 and lin["delay_median"] != N.DELAY_TRUE
-    assert nl["delay_median"] == N.DELAY_TRUE and nl["delay_picks"]["2"] == res["sysid"]["seeds"]
+    assert (
+        nl["delay_median"] == N.DELAY_TRUE
+        and nl["delay_picks"]["2"] == res["sysid"]["seeds"]
+    )
     assert lin["val_rollout_rms_mm_median"] >= 40.0
     assert nl["val_rollout_rms_mm_median"] <= 5.0
     assert lin["val_rollout_rms_mm_median"] >= 10.0 * nl["val_rollout_rms_mm_median"]
@@ -122,7 +139,9 @@ def test_posterior_of_nonlinear_seed0_fits_truth(res: dict) -> None:
     post = res["sysid"]["posterior_nonlinear"]
     assert post["delay"] == N.DELAY_TRUE
     for k in range(6):
-        assert abs(post["theta_hat"][k] - N.THETA_NL_TRUE[k]) / N.THETA_NL_TRUE[k] < 0.15
+        assert (
+            abs(post["theta_hat"][k] - N.THETA_NL_TRUE[k]) / N.THETA_NL_TRUE[k] < 0.15
+        )
 
 
 # ────────────────────────────── C. 온라인 EKF·UKF ──────────────────────────────
@@ -146,9 +165,18 @@ def test_online_error_is_monotone_and_bounded(res: dict) -> None:
         assert at["60"] > at["120"] > at["180"] > at["300"]
         assert at["300"] <= 15.0
         assert on[name]["pos_rmse_mm"] <= 2.0
-    assert abs(on["ekf"]["rms_rel_err_pct_at"]["300"] - on["ukf"]["rms_rel_err_pct_at"]["300"]) <= 3.0
+    assert (
+        abs(
+            on["ekf"]["rms_rel_err_pct_at"]["300"]
+            - on["ukf"]["rms_rel_err_pct_at"]["300"]
+        )
+        <= 3.0
+    )
     # 배치(전체 궤적)가 온라인보다 정확하다
-    assert res["sysid"]["nonlinear"]["rms_rel_err_pct"] < on["ekf"]["rms_rel_err_pct_at"]["300"]
+    assert (
+        res["sysid"]["nonlinear"]["rms_rel_err_pct"]
+        < on["ekf"]["rms_rel_err_pct_at"]["300"]
+    )
 
 
 # ────────────────────────────── D. 보정 DR ──────────────────────────────
@@ -180,10 +208,17 @@ def test_task_outcome_classification() -> None:
 
 
 def test_training_scenarios_are_stratified_and_in_range() -> None:
-    scs = N._train_scenarios("dr_sysid_nl", {"theta_hat": [1.8, 0.9, 0.26, 0.46, 0.06, 0.008],
-                                             "sd": [0.01, 0.03, 0.015, 0.012, 0.005, 0.0003]},
-                            {"theta_hat": [1.8, 0.9, 0.26, 0.46, 0.06, 0.008],
-                             "sd": [0.01, 0.03, 0.015, 0.012, 0.005, 0.0003]})
+    scs = N._train_scenarios(
+        "dr_sysid_nl",
+        {
+            "theta_hat": [1.8, 0.9, 0.26, 0.46, 0.06, 0.008],
+            "sd": [0.01, 0.03, 0.015, 0.012, 0.005, 0.0003],
+        },
+        {
+            "theta_hat": [1.8, 0.9, 0.26, 0.46, 0.06, 0.008],
+            "sd": [0.01, 0.03, 0.015, 0.012, 0.005, 0.0003],
+        },
+    )
     assert len(scs) == N.DR_SEEDS_TRAIN
     assert all(s["model"] == "nl" for s in scs)
     assert min(s["mass"] for s in scs) < 1.3 and max(s["mass"] for s in scs) > 1.9
@@ -242,14 +277,18 @@ def test_guard_rescues_uncalibrated_controller(res: dict) -> None:
     c = res["closed_loop"]["conditions"]
     assert c["no_dr__raw"]["violation_pct"] >= 90.0
     assert c["no_dr__guard17"]["success_pct"] - c["no_dr__raw"]["success_pct"] >= 50.0
-    assert c["no_dr__raw"]["violation_pct"] - c["no_dr__guard17"]["violation_pct"] >= 50.0
+    assert (
+        c["no_dr__raw"]["violation_pct"] - c["no_dr__guard17"]["violation_pct"] >= 50.0
+    )
     assert c["dr_sysid_lin__guard17"]["success_pct"] >= 60.0
 
 
 # ────────────────────────────── F. 게이트 ──────────────────────────────
 def test_gate_is_all_green(res: dict) -> None:
     g = g19.evaluate(res)
-    assert g["green"], [c for grp in g["gates"].values() for c in grp["checks"] if not c["ok"]]
+    assert g["green"], [
+        c for grp in g["gates"].values() for c in grp["checks"] if not c["ok"]
+    ]
     assert g["total"] == 36 and g["passed"] == 36
 
 

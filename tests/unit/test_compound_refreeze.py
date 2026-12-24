@@ -53,7 +53,7 @@ def test_constants_and_class_names() -> None:
     # 직교화 — 각 열이 1 과 x 에 직교하고 노름 1
     assert np.allclose(C._HM.sum(axis=1), 0.0, atol=1e-10)
     assert np.allclose(C._HM @ C.X_BLK, 0.0, atol=1e-10)
-    assert np.allclose((C._HM ** 2).sum(axis=1), 1.0, atol=1e-10)
+    assert np.allclose((C._HM**2).sum(axis=1), 1.0, atol=1e-10)
 
 
 def _gls_sse(U: np.ndarray, Z: np.ndarray) -> float:
@@ -85,16 +85,35 @@ def test_kink_matches_bruteforce_gls_and_slope_is_nested() -> None:
     x = (b - b.mean()) / np.sqrt(((b - b.mean()) ** 2).mean())
     ones = np.ones(C.BLK_B)
     for i in range(n):
-        U = np.stack([z[i, t - (C.BLK_B - 1 - k) * C.BLK_L - C.BLK_L:t - (C.BLK_B - 1 - k) * C.BLK_L].mean(axis=0) * g
-                      for k in range(C.BLK_B)]) * 1.0
+        U = (
+            np.stack(
+                [
+                    z[
+                        i,
+                        t - (C.BLK_B - 1 - k) * C.BLK_L - C.BLK_L : t
+                        - (C.BLK_B - 1 - k) * C.BLK_L,
+                    ].mean(axis=0)
+                    * g
+                    for k in range(C.BLK_B)
+                ]
+            )
+            * 1.0
+        )
         sse_l = _gls_sse(U, np.stack([ones, x], 1))
-        tk_brute = max(sse_l - _gls_sse(U, np.stack([ones, x, (b >= c).astype(float)], 1))
-                       for c in range(1, C.BLK_B))
-        sse_step = min(_gls_sse(U, np.stack([ones, (b >= c).astype(float)], 1)) for c in range(1, C.BLK_B))
+        tk_brute = max(
+            sse_l - _gls_sse(U, np.stack([ones, x, (b >= c).astype(float)], 1))
+            for c in range(1, C.BLK_B)
+        )
+        sse_step = min(
+            _gls_sse(U, np.stack([ones, (b >= c).astype(float)], 1))
+            for c in range(1, C.BLK_B)
+        )
         assert d["tkink"][i] == pytest.approx(tk_brute, rel=1e-6)
         assert d["tstep"][i] == pytest.approx(sse_l - sse_step, rel=1e-6)
         assert d["tslope"][i] >= -1e-9
-        assert d["tslope"][i] == pytest.approx(max(d["tkink"][i] - d["tstep"][i], 0.0), abs=1e-9)
+        assert d["tslope"][i] == pytest.approx(
+            max(d["tkink"][i] - d["tstep"][i], 0.0), abs=1e-9
+        )
 
 
 def test_kink_is_invariant_to_linear_drift() -> None:
@@ -110,7 +129,7 @@ def test_kink_is_invariant_to_linear_drift() -> None:
     k1, _ = C.kink_batch(cs1[0], t)
     assert np.allclose(k0, k1, rtol=1e-6, atol=1e-8)
     tl1 = C.C27.diag_batch(*cs1, t, np.stack([np.eye(6)] * 4))[0]
-    assert np.all(tl1 > 20.0)          # T_lin 은 드리프트를 본다
+    assert np.all(tl1 > 20.0)  # T_lin 은 드리프트를 본다
 
 
 def test_var_segment_cleans_step_contamination_but_keeps_variance_drift() -> None:
@@ -121,8 +140,14 @@ def test_var_segment_cleans_step_contamination_but_keeps_variance_drift() -> Non
     z = D25.gen_ar1(rng, n, T, C.PHI)
     z[:, 825:, 0] += 4.0
     cs1, cs2 = D25.rolling_sums(z)
-    S0 = np.einsum("nwi,nwj->nij", z[:, :200] - z[:, :200].mean(1, keepdims=True),
-                   z[:, :200] - z[:, :200].mean(1, keepdims=True)) / 199
+    S0 = (
+        np.einsum(
+            "nwi,nwj->nij",
+            z[:, :200] - z[:, :200].mean(1, keepdims=True),
+            z[:, :200] - z[:, :200].mean(1, keepdims=True),
+        )
+        / 199
+    )
     d = C.diag28(cs1, cs2, 850, S0)
     assert float(np.mean(d["var_raw"] >= 1.30)) >= 0.8
     assert float(np.mean(d["var"] >= 1.30)) <= 0.1
@@ -132,8 +157,14 @@ def test_var_segment_cleans_step_contamination_but_keeps_variance_drift() -> Non
     z2 = D25.gen_ar1(rng2, n, T, C.PHI)
     z2 = z2 * (1.0 + 0.0008 * np.clip(np.arange(T) - 200, 0, None))[None, :, None]
     cs12, cs22 = D25.rolling_sums(z2)
-    S2 = np.einsum("nwi,nwj->nij", z2[:, :200] - z2[:, :200].mean(1, keepdims=True),
-                   z2[:, :200] - z2[:, :200].mean(1, keepdims=True)) / 199
+    S2 = (
+        np.einsum(
+            "nwi,nwj->nij",
+            z2[:, :200] - z2[:, :200].mean(1, keepdims=True),
+            z2[:, :200] - z2[:, :200].mean(1, keepdims=True),
+        )
+        / 199
+    )
     d2 = C.diag28(cs12, cs22, 850, S2)
     assert float(np.mean(d2["var"] >= 1.30)) >= 0.9
 
@@ -153,13 +184,29 @@ def test_classify5_priority_and_fresh_gate() -> None:
     tk = np.array([0.0, 10.0, 10.0, 10.0, 10.0, 40.0, 40.0, 40.0])
     cs = np.array([70, 70, 70, 70, 70, 70, 10, 70])
     pr = C.classify5(tl, ts, va, tk, cs)
-    assert pr.tolist() == [C.PRED_NONE, C.PRED_STEP, C.PRED_DRIFT, C.PRED_VAR, C.PRED_VAR,
-                           C.PRED_CSTEP, C.PRED_DRIFT, C.PRED_STEP]
+    assert pr.tolist() == [
+        C.PRED_NONE,
+        C.PRED_STEP,
+        C.PRED_DRIFT,
+        C.PRED_VAR,
+        C.PRED_VAR,
+        C.PRED_CSTEP,
+        C.PRED_DRIFT,
+        C.PRED_STEP,
+    ]
     # cstar 없이 부르면 최근성 조건 없음 → 6번도 DRIFT_STEP
     assert C.classify5(tl, ts, va, tk)[6] == C.PRED_CSTEP
     # 분산비로 나눠 보정: T_kink 45 라도 var 2.0 이면 22.5 < 30 → VARIANCE
-    assert C.classify5(np.array([60.0]), np.array([0.0]), np.array([2.0]), np.array([45.0]),
-                       np.array([70]))[0] == C.PRED_VAR
+    assert (
+        C.classify5(
+            np.array([60.0]),
+            np.array([0.0]),
+            np.array([2.0]),
+            np.array([45.0]),
+            np.array([70]),
+        )[0]
+        == C.PRED_VAR
+    )
 
 
 # ────────────────────────────── B. 폐루프 정책 ──────────────────────────────
@@ -219,13 +266,35 @@ def test_run_json_records_contract_fields() -> None:
     assert res["samples"]["diagnose"] == 12300 and res["samples"]["refusal"] == 1800
     assert res["samples"]["loop_ticks"] == 17664000
     assert len(res["diagnose"]["scenarios"]) == 18
-    assert set(res["refusal"]["rows"]) == {"null", "step_only", "drift_002_only",
-                                           "drift_001_step", "drift_002_step", "drift_004_step"}
+    assert set(res["refusal"]["rows"]) == {
+        "null",
+        "step_only",
+        "drift_002_only",
+        "drift_001_step",
+        "drift_002_step",
+        "drift_004_step",
+    }
     assert len(res["loop"]["rows"]) == 8 * 8
-    assert set(res["loop"]["scenarios"]) == {"null", "drift_002", "drift_004", "var_drift", "step",
-                                             "step_clear", "drift_step", "step_two"}
-    assert res["loop"]["policies"] == ["NEVER", "ADAPT_PROACTIVE", "CAUSE", "CAUSE_K",
-                                       "CAUSE_K_F2400", "CAUSE_K_F1200", "CAUSE_K_F600", "CAUSE_K_F300"]
+    assert set(res["loop"]["scenarios"]) == {
+        "null",
+        "drift_002",
+        "drift_004",
+        "var_drift",
+        "step",
+        "step_clear",
+        "drift_step",
+        "step_two",
+    }
+    assert res["loop"]["policies"] == [
+        "NEVER",
+        "ADAPT_PROACTIVE",
+        "CAUSE",
+        "CAUSE_K",
+        "CAUSE_K_F2400",
+        "CAUSE_K_F1200",
+        "CAUSE_K_F600",
+        "CAUSE_K_F300",
+    ]
 
 
 def test_diagnose_recorded() -> None:
@@ -239,14 +308,22 @@ def test_diagnose_recorded() -> None:
     # 드리프트 위 계단 — 27편은 DRIFT, 28편은 DRIFT_STEP
     assert sc["d002_s2_25"]["pred"]["DRIFT_STEP"] == pytest.approx(99.3, abs=0.2)
     assert sc["d002_s2_25"]["acc27"] == pytest.approx(94.0, abs=0.5)
-    assert sc["d002_s2_100"]["pred"]["DRIFT_STEP"] >= 99.5 and sc["d002_s2_100"]["acc27"] <= 6.0
+    assert (
+        sc["d002_s2_100"]["pred"]["DRIFT_STEP"] >= 99.5
+        and sc["d002_s2_100"]["acc27"] <= 6.0
+    )
     assert sc["d004_s2_50"]["pred"]["DRIFT_STEP"] == 100.0
     # +3σ 계단 — 27편은 VARIANCE, 28편은 STEP
     assert sc["step3_25"]["accuracy"] == pytest.approx(99.5, abs=0.1)
     assert sc["step3_25"]["acc27"] == pytest.approx(56.7, abs=1.0)
-    assert sc["step3_25"]["var_raw_median"] > 1.25 and sc["step3_25"]["var_median"] < 1.1
+    assert (
+        sc["step3_25"]["var_raw_median"] > 1.25 and sc["step3_25"]["var_median"] < 1.1
+    )
     # T_slope 분리
-    assert sc["step_25"]["tslope_median"] < 10.0 and sc["d002_s2_25"]["tslope_median"] > 100.0
+    assert (
+        sc["step_25"]["tslope_median"] < 10.0
+        and sc["d002_s2_25"]["tslope_median"] > 100.0
+    )
 
 
 def test_refusal_recorded() -> None:
@@ -255,7 +332,9 @@ def test_refusal_recorded() -> None:
     assert r["drift_004_step"]["refused_pct"] == 100.0
     assert r["drift_004_step"]["action27_on_refusal"]["PROMOTE"] == 100.0
     assert r["drift_004_step"]["action28_on_refusal"]["FREEZE"] == 100.0
-    assert r["drift_002_step"]["action27_on_refusal"]["PROMOTE"] == pytest.approx(3.8, abs=0.5)
+    assert r["drift_002_step"]["action27_on_refusal"]["PROMOTE"] == pytest.approx(
+        3.8, abs=0.5
+    )
     assert r["drift_002_step"]["action28_on_refusal"]["PROMOTE"] == 0.0
     assert r["step_only"]["action28_on_refusal"]["FREEZE"] >= 99.5
     assert r["null"]["action28_on_refusal"]["RESTART"] == 100.0
@@ -265,20 +344,34 @@ def test_loop_recorded_lifetime_claims() -> None:
     res = _run_json()
     rows = {(x["scenario"], x["policy"]): x for x in res["loop"]["rows"]}
     # 계단 — 수명이 길수록 알람이 많고, F300 은 가시성을 잃는다
-    st = [rows[("step", p)]["alarm_pct"] for p in
-          ("CAUSE_K_F300", "CAUSE_K_F600", "CAUSE_K_F1200", "CAUSE_K_F2400", "CAUSE_K")]
+    st = [
+        rows[("step", p)]["alarm_pct"]
+        for p in (
+            "CAUSE_K_F300",
+            "CAUSE_K_F600",
+            "CAUSE_K_F1200",
+            "CAUSE_K_F2400",
+            "CAUSE_K",
+        )
+    ]
     assert st == sorted(st)
     assert rows[("step", "CAUSE_K_F300")]["late_alarm_pct"] <= 1.0
-    assert rows[("step", "CAUSE_K_F600")]["late_alarm_pct"] == pytest.approx(4.5278, abs=1e-3)
+    assert rows[("step", "CAUSE_K_F600")]["late_alarm_pct"] == pytest.approx(
+        4.5278, abs=1e-3
+    )
     assert rows[("step", "CAUSE_K_F1200")]["post_refreeze_alarm_pct"] <= 0.2
     # 드리프트 위 계단 — 영구 동결(32~35 %) → 수명 1200 은 절반 이하, 재동결 뒤 0.17 %
     assert rows[("drift_step", "CAUSE")]["alarm_pct"] >= 30.0
     assert rows[("drift_step", "CAUSE_K_F1200")]["alarm_pct"] <= 15.0
     assert rows[("drift_step", "CAUSE_K_F1200")]["post_refreeze_alarm_pct"] <= 0.25
-    assert rows[("drift_step", "CAUSE_K_F1200")]["late_alarm_pct"] == pytest.approx(39.1611, abs=1e-3)
+    assert rows[("drift_step", "CAUSE_K_F1200")]["late_alarm_pct"] == pytest.approx(
+        39.1611, abs=1e-3
+    )
     assert rows[("drift_step", "CAUSE_K_F300")]["late_alarm_pct"] <= 5.0
     # 수명 < 회복(800) 이면 재동결이 꼬여 복귀가 늦어진다
-    assert rows[("step_clear", "CAUSE_K_F1200")]["rearm_ticks_median"] == pytest.approx(380.0, abs=1.0)
+    assert rows[("step_clear", "CAUSE_K_F1200")]["rearm_ticks_median"] == pytest.approx(
+        380.0, abs=1.0
+    )
     assert rows[("step_clear", "CAUSE_K_F600")]["rearm_ticks_median"] >= 1500.0
     assert rows[("step_clear", "CAUSE_K_F600")]["refreezes_per_episode"] == 2.0
     # 두 번째 계단 — F1200 은 검출하고, 영구 동결은 두 번째까지 맞는다
@@ -293,8 +386,11 @@ def test_loop_recorded_lifetime_claims() -> None:
 def test_gate28_is_green_on_recorded_run() -> None:
     res = _run_json()
     rep = g28.evaluate(res)
-    assert rep["green"], [(k, [c["label"] for c in s["checks"] if not c["ok"]])
-                          for k, s in rep["sections"].items() if not s["green"]]
+    assert rep["green"], [
+        (k, [c["label"] for c in s["checks"] if not c["ok"]])
+        for k, s in rep["sections"].items()
+        if not s["green"]
+    ]
     assert rep["passed"] == rep["total"] == 38
 
 

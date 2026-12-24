@@ -121,7 +121,9 @@ def test_wilson_vector_matches_the_scalar_formula() -> None:
 
 
 # ────────────────────────────── 표본 수 ──────────────────────────────
-@pytest.mark.parametrize("theta,n", [(0.2, 1917), (0.5, 765), (1.0, 381), (2.0, 189), (5.0, 73)])
+@pytest.mark.parametrize(
+    "theta,n", [(0.2, 1917), (0.5, 765), (1.0, 381), (2.0, 189), (5.0, 73)]
+)
 def test_min_n_zero_hits_the_named_sample_size(theta: float, n: int) -> None:
     assert W.min_n_zero(theta) == n
 
@@ -140,7 +142,9 @@ def test_a_tighter_confidence_needs_more_runs() -> None:
     assert W.min_n_zero(2.0, W.Z99) == 326
 
 
-@pytest.mark.parametrize("det,n", [(50.0, 4), (80.0, 16), (90.0, 35), (95.0, 73), (99.0, 381)])
+@pytest.mark.parametrize(
+    "det,n", [(50.0, 4), (80.0, 16), (90.0, 35), (95.0, 73), (99.0, 381)]
+)
 def test_min_n_deterministic_hits_the_named_sample_size(det: float, n: int) -> None:
     assert W.min_n_deterministic(det) == n
 
@@ -160,8 +164,8 @@ def test_release_verdict_three_values() -> None:
 
 
 def test_release_verdict_at_five_runs() -> None:
-    assert W.release_verdict(0, 5) == W.UNDECIDED        # 상한 43.4 % — 증명 아님
-    assert W.release_verdict(1, 5) == W.REFUTED          # 하한 3.62 % > 2 %
+    assert W.release_verdict(0, 5) == W.UNDECIDED  # 상한 43.4 % — 증명 아님
+    assert W.release_verdict(1, 5) == W.REFUTED  # 하한 3.62 % > 2 %
     assert W.release_verdict(5, 5) == W.REFUTED
 
 
@@ -219,7 +223,9 @@ def test_release_path_stops_at_20_when_it_is_already_refuted() -> None:
 
 def test_release_path_keeps_going_while_kind_is_pending() -> None:
     path = W.release_path({20: 20, 73: 73, 189: 189, 765: 765, 1917: 1917})
-    assert path["verdict"] == W.REFUTED and path["kind"] == W.RED and path["station"] == 73
+    assert (
+        path["verdict"] == W.REFUTED and path["kind"] == W.RED and path["station"] == 73
+    )
 
 
 def test_release_path_returns_undecided_at_the_cap() -> None:
@@ -241,19 +247,24 @@ def test_simulate_outcomes_add_up_to_the_trials() -> None:
     r = W.simulate(0.10, seed=14, trials=1000)
     assert r["legacy_green"] + r["legacy_flaky"] + r["legacy_red"] == 1000
     assert r["pr_blocked"] + r["pr_provisional"] == 1000
-    assert (r["proven"] + r["refuted_flaky"] + r["refuted_red"] + r["unproven"]
-            + r["refuted_pending"]) == 1000
+    assert (
+        r["proven"]
+        + r["refuted_flaky"]
+        + r["refuted_red"]
+        + r["unproven"]
+        + r["refuted_pending"]
+    ) == 1000
     assert sum(r["station_counts"].values()) == 1000
 
 
 def test_simulate_legacy_matches_the_binomial_for_70pct() -> None:
     r = W.simulate(0.70, seed=14, trials=6000)
-    assert r["legacy_red"] / 6000 * 100.0 == pytest.approx(0.70 ** 5 * 100.0, abs=1.5)
+    assert r["legacy_red"] / 6000 * 100.0 == pytest.approx(0.70**5 * 100.0, abs=1.5)
 
 
 def test_simulate_legacy_misses_a_10pct_bug_about_59pct_of_the_time() -> None:
     r = W.simulate(0.10, seed=14, trials=6000)
-    assert r["legacy_green"] / 6000 * 100.0 == pytest.approx(0.90 ** 5 * 100.0, abs=1.2)
+    assert r["legacy_green"] / 6000 * 100.0 == pytest.approx(0.90**5 * 100.0, abs=1.2)
 
 
 def test_simulate_wilson_never_calls_70pct_deterministic() -> None:
@@ -278,13 +289,28 @@ def test_simulate_wilson_proves_a_point_one_pct_build() -> None:
 # ────────────────────────────── 시나리오 ──────────────────────────────
 def test_scenarios_cover_two_healthy_one_boundary_two_flaky_one_red() -> None:
     assert W.SCENARIO_ORDER == ["S0", "S1", "S2", "S3", "S4", "S5"]
-    assert [W.SCENARIOS[s]["expected"] for s in W.SCENARIO_ORDER] == \
-        ["healthy", "healthy", "healthy", "flaky", "flaky", "red"]
-    assert [W.SCENARIOS[s]["p"] for s in W.SCENARIO_ORDER] == [0.001, 0.005, 0.010, 0.10, 0.70, 1.0]
+    assert [W.SCENARIOS[s]["expected"] for s in W.SCENARIO_ORDER] == [
+        "healthy",
+        "healthy",
+        "healthy",
+        "flaky",
+        "flaky",
+        "red",
+    ]
+    assert [W.SCENARIOS[s]["p"] for s in W.SCENARIO_ORDER] == [
+        0.001,
+        0.005,
+        0.010,
+        0.10,
+        0.70,
+        1.0,
+    ]
 
 
 def test_truth_of_each_scenario() -> None:
-    assert W.truth_of("S2") == dict(healthy=True, want=W.PROVEN, kind=None, expected="healthy")
+    assert W.truth_of("S2") == dict(
+        healthy=True, want=W.PROVEN, kind=None, expected="healthy"
+    )
     assert W.truth_of("S3")["kind"] == W.FLAKY
     assert W.truth_of("S5")["kind"] == W.RED
 
@@ -299,7 +325,7 @@ def test_report_s0_is_proven_and_never_refuted(per: dict) -> None:
 
 def test_report_s1_wilson_saves_the_false_alarm(per: dict) -> None:
     m = per["S1"]
-    assert m["legacy"]["flaky"] > 2.0          # 5회 오탐 2.5 %
+    assert m["legacy"]["flaky"] > 2.0  # 5회 오탐 2.5 %
     assert m["wilson"]["proven"] > 98.0
     assert m["wilson"]["refuted_flaky"] < 1.0
     assert m["gate_wilson"]["passed"] == 6
@@ -315,7 +341,9 @@ def test_report_s2_boundary_build_is_the_only_wilson_red(per: dict) -> None:
     assert m["gate_wilson"]["passed"] == 3
 
 
-def test_report_s3_ten_pct_bug_is_missed_by_legacy_and_blocked_by_wilson(per: dict) -> None:
+def test_report_s3_ten_pct_bug_is_missed_by_legacy_and_blocked_by_wilson(
+    per: dict,
+) -> None:
     m = per["S3"]
     assert 55.0 < m["legacy"]["green"] < 61.0
     assert m["gate_legacy"]["red"] == ["decision", "false_pass"]
@@ -343,13 +371,20 @@ def test_report_s5_deterministic_regression_needs_73_runs(per: dict) -> None:
 def test_wilson_outcomes_sum_to_100(per: dict) -> None:
     for m in per.values():
         w = m["wilson"]
-        total = (w["proven"] + w["refuted_flaky"] + w["refuted_red"] + w["unproven"]
-                 + w["refuted_pending"])
+        total = (
+            w["proven"]
+            + w["refuted_flaky"]
+            + w["refuted_red"]
+            + w["unproven"]
+            + w["refuted_pending"]
+        )
         assert total == pytest.approx(100.0, abs=1e-6)
         assert sum(w["stations"].values()) == pytest.approx(100.0, abs=1e-6)
 
 
-def test_legacy_gate_score_beats_the_wilson_gate_by_the_numbers_in_the_article(per: dict) -> None:
+def test_legacy_gate_score_beats_the_wilson_gate_by_the_numbers_in_the_article(
+    per: dict,
+) -> None:
     legacy = sum(per[s]["gate_legacy"]["passed"] for s in W.SCENARIO_ORDER)
     wilson = sum(per[s]["gate_wilson"]["passed"] for s in W.SCENARIO_ORDER)
     assert legacy == 30
@@ -358,48 +393,86 @@ def test_legacy_gate_score_beats_the_wilson_gate_by_the_numbers_in_the_article(p
 
 # ────────────────────────────── 게이트 판정 함수 ──────────────────────────────
 def test_gate_helpers_expose_the_six_checks() -> None:
-    assert list(W.GATE_LABELS) == ["decision", "false_block", "false_pass", "kind",
-                                   "no_false_red", "budget"]
+    assert list(W.GATE_LABELS) == [
+        "decision",
+        "false_block",
+        "false_pass",
+        "kind",
+        "no_false_red",
+        "budget",
+    ]
     assert W.GATE_LIMITS["decision"] == 95.0
     assert W.GATE_LIMITS["budget"] == 120.0
 
 
 def test_gate_accepts_a_healthy_build_at_the_limits() -> None:
-    m = dict(truth=dict(healthy=True, kind=None),
-             legacy=dict(green=95.0, flaky=1.0, red=0.0),
-             wilson=dict(proven=95.0, refuted_flaky=0.0, refuted_red=0.0,
-                         refuted_pending=0.0, unproven=5.0, mean_runs=100.0,
-                         mean_min=120.0))
+    m = dict(
+        truth=dict(healthy=True, kind=None),
+        legacy=dict(green=95.0, flaky=1.0, red=0.0),
+        wilson=dict(
+            proven=95.0,
+            refuted_flaky=0.0,
+            refuted_red=0.0,
+            refuted_pending=0.0,
+            unproven=5.0,
+            mean_runs=100.0,
+            mean_min=120.0,
+        ),
+    )
     g = W.evaluate(m, policy="wilson")
     assert g["passed"] == 6 and g["red"] == []
 
 
 def test_gate_rejects_a_healthy_build_blocked_two_pct() -> None:
-    m = dict(truth=dict(healthy=True, kind=None),
-             legacy=dict(green=98.0, flaky=2.0, red=0.0),
-             wilson=dict(proven=98.0, refuted_flaky=2.0, refuted_red=0.0,
-                         refuted_pending=0.0, unproven=0.0, mean_runs=100.0,
-                         mean_min=10.0))
+    m = dict(
+        truth=dict(healthy=True, kind=None),
+        legacy=dict(green=98.0, flaky=2.0, red=0.0),
+        wilson=dict(
+            proven=98.0,
+            refuted_flaky=2.0,
+            refuted_red=0.0,
+            refuted_pending=0.0,
+            unproven=0.0,
+            mean_runs=100.0,
+            mean_min=10.0,
+        ),
+    )
     assert W.evaluate(m, policy="legacy")["red"] == ["false_block"]
     assert W.evaluate(m, policy="wilson")["red"] == ["false_block"]
 
 
 def test_gate_red_cells_for_a_flaky_build_called_red() -> None:
-    m = dict(truth=dict(healthy=False, kind=W.FLAKY),
-             legacy=dict(green=0.0, flaky=83.0, red=17.0),
-             wilson=dict(proven=0.0, refuted_flaky=100.0, refuted_red=0.0,
-                         refuted_pending=0.0, unproven=0.0, mean_runs=22.0,
-                         mean_min=2.4))
+    m = dict(
+        truth=dict(healthy=False, kind=W.FLAKY),
+        legacy=dict(green=0.0, flaky=83.0, red=17.0),
+        wilson=dict(
+            proven=0.0,
+            refuted_flaky=100.0,
+            refuted_red=0.0,
+            refuted_pending=0.0,
+            unproven=0.0,
+            mean_runs=22.0,
+            mean_min=2.4,
+        ),
+    )
     assert set(W.evaluate(m, policy="legacy")["red"]) == {"kind", "no_false_red"}
     assert W.evaluate(m, policy="wilson")["passed"] == 6
 
 
 def test_gate_red_claim_for_a_deterministic_build() -> None:
-    m = dict(truth=dict(healthy=False, kind=W.RED),
-             legacy=dict(green=0.0, flaky=0.0, red=100.0),
-             wilson=dict(proven=0.0, refuted_flaky=0.0, refuted_red=100.0,
-                         refuted_pending=0.0, unproven=0.0, mean_runs=73.0,
-                         mean_min=7.8))
+    m = dict(
+        truth=dict(healthy=False, kind=W.RED),
+        legacy=dict(green=0.0, flaky=0.0, red=100.0),
+        wilson=dict(
+            proven=0.0,
+            refuted_flaky=0.0,
+            refuted_red=100.0,
+            refuted_pending=0.0,
+            unproven=0.0,
+            mean_runs=73.0,
+            mean_min=7.8,
+        ),
+    )
     assert W.evaluate(m, policy="wilson")["passed"] == 6
     m["wilson"]["refuted_red"] = 50.0
     m["wilson"]["refuted_flaky"] = 50.0
@@ -413,16 +486,20 @@ def test_p_sweep_legacy_green_falls_and_red_starts_only_high(report: dict) -> No
     assert rows[0]["p_pct"] == 0.05 and rows[-1]["p_pct"] == 100.0
     assert rows[0]["legacy_green"] == pytest.approx(100.0, abs=0.5)
     assert rows[-1]["legacy_red"] == pytest.approx(100.0, abs=0.01)
-    assert [r["legacy_green"] for r in rows] == sorted([r["legacy_green"] for r in rows], reverse=True)
+    assert [r["legacy_green"] for r in rows] == sorted(
+        [r["legacy_green"] for r in rows], reverse=True
+    )
     i10 = [r["p_pct"] for r in rows].index(10.0)
     assert rows[i10]["proven"] == 0.0 and rows[i10]["flaky"] > 99.0
 
 
-def test_p_sweep_at_the_threshold_shows_the_multi_look_false_alarm(report: dict) -> None:
+def test_p_sweep_at_the_threshold_shows_the_multi_look_false_alarm(
+    report: dict,
+) -> None:
     rows = report["sweeps"]["p"]
     i2 = [r["p_pct"] for r in rows].index(2.0)
     r2 = rows[i2]
-    assert r2["flaky"] + r2["red"] > 10.0      # 임계값에 딱 걸린 빌드
+    assert r2["flaky"] + r2["red"] > 10.0  # 임계값에 딱 걸린 빌드
     assert r2["unproven"] + r2["proven"] > 70.0
     i1 = [r["p_pct"] for r in rows].index(1.0)
     assert rows[i1]["flaky"] + rows[i1]["red"] < 5.0
@@ -431,7 +508,9 @@ def test_p_sweep_at_the_threshold_shows_the_multi_look_false_alarm(report: dict)
 def test_n_sweep_rows_sum_to_100_and_proven_rises_with_n(report: dict) -> None:
     for ser in report["sweeps"]["n"]:
         for r in ser["rows"]:
-            assert r["proven"] + r["flaky"] + r["red"] + r["undecided"] == pytest.approx(100.0, abs=0.05)
+            assert r["proven"] + r["flaky"] + r["red"] + r[
+                "undecided"
+            ] == pytest.approx(100.0, abs=0.05)
     one = [s for s in report["sweeps"]["n"] if s["p_pct"] == 1.0][0]["rows"]
     assert one[0]["proven"] < 1.0
     assert one[-1]["proven"] > 90.0
@@ -452,10 +531,12 @@ def test_kind_sweep_legacy_red_is_p_pow_5(report: dict) -> None:
     rows = {r["p_pct"]: r for r in report["sweeps"]["kind"]["rows"]}
     assert rows[70.0]["legacy_red5"] == pytest.approx(16.81, abs=0.05)
     assert rows[100.0]["legacy_red5"] == pytest.approx(100.0)
-    assert rows[70.0]["red_by_n"][73] < 0.01       # 0.7^73 ≈ 0
-    assert rows[100.0]["red_by_n"][20] == 0.0      # 20런으로는 RED 증명 불가
+    assert rows[70.0]["red_by_n"][73] < 0.01  # 0.7^73 ≈ 0
+    assert rows[100.0]["red_by_n"][20] == 0.0  # 20런으로는 RED 증명 불가
     assert rows[100.0]["red_by_n"][73] == pytest.approx(100.0)
-    det = {d["theta_det_pct"]: d["n"] for d in report["sweeps"]["kind"]["deterministic"]}
+    det = {
+        d["theta_det_pct"]: d["n"] for d in report["sweeps"]["kind"]["deterministic"]
+    }
     assert det[95.0] == 73 and det[90.0] == 35
 
 
@@ -475,21 +556,64 @@ def test_gate_module_exposes_the_same_scenarios() -> None:
 
 
 def test_gate_cli_exit_codes_match_the_scenario() -> None:
-    ok = subprocess.run([sys.executable, "-m", "experiments.wireless.day14.gate",
-                         "--scn", "S0", "--policy", "wilson", "--seeds", "1", "--trials", "300"],
-                        cwd=REPO, capture_output=True, text=True)
-    bad = subprocess.run([sys.executable, "-m", "experiments.wireless.day14.gate",
-                          "--scn", "S2", "--policy", "wilson", "--seeds", "1", "--trials", "300"],
-                         cwd=REPO, capture_output=True, text=True)
+    ok = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "experiments.wireless.day14.gate",
+            "--scn",
+            "S0",
+            "--policy",
+            "wilson",
+            "--seeds",
+            "1",
+            "--trials",
+            "300",
+        ],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    )
+    bad = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "experiments.wireless.day14.gate",
+            "--scn",
+            "S2",
+            "--policy",
+            "wilson",
+            "--seeds",
+            "1",
+            "--trials",
+            "300",
+        ],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    )
     assert ok.returncode == 0 and "S0 wilson: 6/6" in ok.stdout
     assert bad.returncode == 1 and "RED" in bad.stdout
 
 
 def test_wilson_gate_cli_writes_the_report(tmp_path: Path) -> None:
     out = tmp_path / "gate.json"
-    r = subprocess.run([sys.executable, "-m", "experiments.wireless.day14.wilson_gate",
-                        "--seeds", "1", "--trials", "200", "--json", str(out)],
-                       cwd=REPO, capture_output=True, text=True)
+    r = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "experiments.wireless.day14.wilson_gate",
+            "--seeds",
+            "1",
+            "--trials",
+            "200",
+            "--json",
+            str(out),
+        ],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    )
     assert r.returncode == 0
     rep = json.loads(out.read_text())
     assert "scenarios" in rep and "S5" in rep["scenarios"]

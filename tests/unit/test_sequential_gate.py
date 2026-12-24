@@ -49,7 +49,7 @@ def test_binomial_pmf_sums_to_one_and_handles_edges() -> None:
     pmf = SG.binom_pmf(189, 0.02)
     assert len(pmf) == 190
     assert pmf.sum() == pytest.approx(1.0, abs=1e-12)
-    assert pmf[0] == pytest.approx(0.98 ** 189, rel=1e-9)
+    assert pmf[0] == pytest.approx(0.98**189, rel=1e-9)
     zero = SG.binom_pmf(5, 0.0)
     assert zero[0] == 1.0 and zero.sum() == 1.0
     one = SG.binom_pmf(5, 1.0)
@@ -75,8 +75,12 @@ def test_lan_demets_spending_hits_alpha_and_is_monotone() -> None:
     assert SG.spending_cum("pocock", 1.0) == pytest.approx(0.025, abs=1e-12)
     assert SG.spending_cum("obf", 0.0) == 0.0
     assert SG.spending_cum("obf", -0.5) == 0.0
-    assert SG.spending_cum("obf", 0.25) == pytest.approx(1.0 - NormalDist().cdf(z / 0.5), abs=1e-12)
-    assert SG.spending_cum("pocock", 0.5) == pytest.approx(0.025 * math.log(1.0 + (math.e - 1.0) * 0.5))
+    assert SG.spending_cum("obf", 0.25) == pytest.approx(
+        1.0 - NormalDist().cdf(z / 0.5), abs=1e-12
+    )
+    assert SG.spending_cum("pocock", 0.5) == pytest.approx(
+        0.025 * math.log(1.0 + (math.e - 1.0) * 0.5)
+    )
     for spend in ("obf", "pocock"):
         vals = [SG.spending_cum(spend, t) for t in (0.1, 0.25, 0.5, 0.75, 1.0)]
         assert all(b >= a for a, b in zip(vals, vals[1:]))
@@ -93,7 +97,7 @@ def test_group_sequential_boundaries_are_exact_and_within_alpha() -> None:
     assert plos == [-1, -1, -1, -1, -1, -1, 1, 7]
     assert phis == [4, 4, 5, 7, 8, 10, 16, 25]
     for spend, sp in (("obf", spent), ("pocock", pspent)):
-        for (n, (lo_s, hi_s, target)) in zip(SG.LOOKS, sp):
+        for n, (lo_s, hi_s, target) in zip(SG.LOOKS, sp):
             t = n / SG.LOOKS[-1]
             assert target == pytest.approx(100.0 * SG.spending_cum(spend, t), abs=1e-9)
             assert lo_s <= target + 1e-9
@@ -113,7 +117,7 @@ def test_sprt_log_thresholds_and_decision_surface() -> None:
     n = 380
     ks = np.arange(n + 1)
     pv, rf = decide(6, n, ks)
-    assert pv.sum() == 1 and bool(pv[0])                     # 0/380 → PROVEN
+    assert pv.sum() == 1 and bool(pv[0])  # 0/380 → PROVEN
     assert rf.sum() == n + 1 - 8 and bool(rf[8]) and not rf[7]  # k ≥ 8 → REFUTED
     assert not (pv & rf).any()
     # 경계 p=2.0 %(H1)의 빌드는 결국 대부분 REFUTED 로 불린다
@@ -128,7 +132,9 @@ def test_dp_sums_to_100_and_one_look_equals_fixed() -> None:
     naive1 = SG.run_dp((SG.FIXED_N,), SG.decide_naive(), 0.02)
     for key in ("proven", "refuted", "undecided", "mean_runs"):
         assert naive1[key] == pytest.approx(fixed[key], abs=1e-12)
-    assert fixed["proven"] + fixed["refuted"] + fixed["undecided"] == pytest.approx(100.0, abs=1e-9)
+    assert fixed["proven"] + fixed["refuted"] + fixed["undecided"] == pytest.approx(
+        100.0, abs=1e-9
+    )
     assert fixed["mean_runs"] == pytest.approx(189.0)
     assert fixed["refuted"] == pytest.approx(3.749, abs=0.01)
     assert fixed["undecided"] == pytest.approx(94.055, abs=0.02)
@@ -156,7 +162,9 @@ def test_obf_and_pocock_keep_alpha_and_reach_the_decisions(report: dict) -> None
         s2 = sc["S2"]["methods"][m]
         assert s2["refuted"] <= 2.5 + 1e-9
         assert s2["proven"] <= 2.5 + 1e-9
-        assert s2["proven"] + s2["refuted"] + s2["undecided"] == pytest.approx(100.0, abs=1e-9)
+        assert s2["proven"] + s2["refuted"] + s2["undecided"] == pytest.approx(
+            100.0, abs=1e-9
+        )
         assert sc["S1"]["methods"][m]["proven"] >= 95.0
         assert sc["S0"]["methods"][m]["proven"] >= 99.9
         assert sc["S3"]["methods"][m]["refuted"] >= 99.0
@@ -165,7 +173,9 @@ def test_obf_and_pocock_keep_alpha_and_reach_the_decisions(report: dict) -> None
     assert sc["S2"]["methods"]["OBF"]["mean_runs"] == pytest.approx(764.04, abs=0.05)
     assert sc["S2"]["methods"]["POCOCK"]["mean_runs"] == pytest.approx(757.10, abs=0.05)
     # 평균 런 수 절감: OBF 50.3 %, Pocock 59.1 %
-    obf_mean = sum(sc[s]["methods"]["OBF"]["mean_runs"] for s in SG.SCENARIO_ORDER) / len(SG.SCENARIO_ORDER)
+    obf_mean = sum(
+        sc[s]["methods"]["OBF"]["mean_runs"] for s in SG.SCENARIO_ORDER
+    ) / len(SG.SCENARIO_ORDER)
     assert 100.0 * (1.0 - obf_mean / SG.N_MAX) == pytest.approx(50.3, abs=0.1)
     # 189런 창(6배치)에서 경계 오탐: OBF 1.5 %, Pocock 2.2 %, 무보정 11.8 %
     w = report["sweeps"]["window189"]
@@ -190,11 +200,11 @@ def test_always_valid_e_value_holds_the_ville_bound(report: dict) -> None:
     thr = math.log(SG.AV_THRESHOLD)
     good = SG.beta_mixture_log_e(SG.LOOKS, SG.THETA_OK, "good")[-1]
     bad = SG.beta_mixture_log_e(SG.LOOKS, SG.THETA_OK, "bad")[-1]
-    assert good[0] > good[1] > thr > good[5]   # n=765: k ≤ 4 만 문턱을 넘는다
+    assert good[0] > good[1] > thr > good[5]  # n=765: k ≤ 4 만 문턱을 넘는다
     assert good[4] >= thr and good[5] < thr
     assert bad[0] < thr < bad[765]
-    assert int(np.sum(good >= thr)) == 5          # n=765: k ≤ 4 → PROVEN
-    assert int(np.sum(bad >= thr)) == 765 - 33 + 1   # n=765: k ≥ 33 → REFUTED
+    assert int(np.sum(good >= thr)) == 5  # n=765: k ≤ 4 → PROVEN
+    assert int(np.sum(bad >= thr)) == 765 - 33 + 1  # n=765: k ≥ 33 → REFUTED
     assert thr == pytest.approx(math.log(1.0 / SG.ALPHA_SIDE))
 
 
@@ -208,7 +218,14 @@ def test_gate_scores_38_of_48_with_obf_and_pocock_green(report: dict) -> None:
     assert len(wgate.CRITERIA) == 8
     assert len(SG.METHODS) == 6
     passed = {m: rows[m]["passed"] for m in SG.METHODS}
-    assert passed == {"FIXED": 5, "NAIVE": 6, "OBF": 8, "POCOCK": 8, "SPRT": 5, "ALWAYS": 6}
+    assert passed == {
+        "FIXED": 5,
+        "NAIVE": 6,
+        "OBF": 8,
+        "POCOCK": 8,
+        "SPRT": 5,
+        "ALWAYS": 6,
+    }
     assert rows["FIXED"]["red"] == ["alpha_block", "decision", "undecided"]
     assert rows["NAIVE"]["red"] == ["alpha_block", "alpha_prove"]
     assert rows["SPRT"]["red"] == ["alpha_block", "decision", "undecided"]

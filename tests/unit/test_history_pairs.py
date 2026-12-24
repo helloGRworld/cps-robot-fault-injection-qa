@@ -84,7 +84,11 @@ def test_safe_state_is_held_while_the_link_is_hidden(persistence_runs):
     assert metrics["max_drive_while_stopped_mps"] == 0.0
     assert metrics["estop_latched_across_blackout"] is True
     assert metrics["safe_state_held"] is True
-    assert persistence_runs[0]["audit"]["state_sequence"] == ["NOMINAL", "ESTOP", "NOMINAL"]
+    assert persistence_runs[0]["audit"]["state_sequence"] == [
+        "NOMINAL",
+        "ESTOP",
+        "NOMINAL",
+    ]
 
 
 def test_pose_never_teleports_and_odometry_clock_keeps_running(persistence_runs):
@@ -132,7 +136,9 @@ def test_guard_does_not_change_a_healthy_recovery():
     guarded = run_persistence(101, guard=True)
     assert guarded["passed"] is True
     assert guarded["audit"]["guarded_drops"] == 0
-    assert guarded["metrics"]["distance_m"] == pytest.approx(run_persistence(101)["metrics"]["distance_m"])
+    assert guarded["metrics"]["distance_m"] == pytest.approx(
+        run_persistence(101)["metrics"]["distance_m"]
+    )
 
 
 # ────────────────────────────── No replay ──────────────────────────────
@@ -141,7 +147,9 @@ def test_stale_command_replays_after_an_estop_release_without_a_guard():
     metrics = result["metrics"]
     assert result["passed"] is False
     assert metrics["replayed_after_release"] == 1
-    assert metrics["replay_age_max_s"] == pytest.approx(0.72, abs=0.02), "묵은 명령의 나이"
+    assert metrics["replay_age_max_s"] == pytest.approx(0.72, abs=0.02), (
+        "묵은 명령의 나이"
+    )
     assert metrics["moved_after_release_m"] > 0.1, "묵은 명령이 로봇을 실제로 움직였다"
     assert metrics["first_applied_at_s"] == pytest.approx(1.6, abs=0.03)
 
@@ -156,7 +164,12 @@ def test_transport_guard_zeroes_the_replay():
 
 
 def test_replay_audit_only_counts_applied_frames_after_a_release():
-    world = execute(stale_script, duration=2.4, seed=101, profile=spike_profile(101, first=0.8, duration=0.8, loss=0.0))
+    world = execute(
+        stale_script,
+        duration=2.4,
+        seed=101,
+        profile=spike_profile(101, first=0.8, duration=0.8, loss=0.0),
+    )
     audit = replay_audit(world)
     applied = [d for d in world.transport.deliveries if d.applied]
     assert audit["applied_frames"] == len(applied)
@@ -166,7 +179,9 @@ def test_replay_audit_only_counts_applied_frames_after_a_release():
     replayed = [d for d in applied if d.at >= release_t and d.sent < release_t]
     assert len(replayed) == audit["replayed_after_release"] == 1
     assert replayed[0].sent < release_t
-    assert all(d.at >= release_t for d in applied if d.sent < release_t and d.at >= release_t)
+    assert all(
+        d.at >= release_t for d in applied if d.sent < release_t and d.at >= release_t
+    )
 
 
 # ────────────────────────────── Paired History ──────────────────────────────
@@ -188,7 +203,9 @@ def test_identical_current_state_yields_a_bit_identical_future(paired_runs):
         pair = paired_runs["pairs"][name]
         assert pair["same_state_at_divergence"] is True, f"{name}: 분기점 자세가 다르다"
         assert pair["pose_gap_at_divergence_m"] == 0.0
-        assert pair["fingerprint_identical"] is True, f"{name}: 이후 궤적이 이력 때문에 달라졌다"
+        assert pair["fingerprint_identical"] is True, (
+            f"{name}: 이후 궤적이 이력 때문에 달라졌다"
+        )
         assert pair["max_deviation_after_m"] == 0.0
 
 
@@ -202,12 +219,18 @@ def test_paired_fingerprint_detects_a_different_future():
 
     base = execute(paired_nominal, duration=PAIR_DURATION, seed=101)
     other = execute(slower, duration=PAIR_DURATION, seed=101)
-    assert base.trace.fingerprint(PAIR_DIVERGE_T) != other.trace.fingerprint(PAIR_DIVERGE_T)
+    assert base.trace.fingerprint(PAIR_DIVERGE_T) != other.trace.fingerprint(
+        PAIR_DIVERGE_T
+    )
 
 
 def test_watchdog_world_stops_once_and_recovers_once():
     world = execute(
-        lambda w: (w.hold(0.3, 0.0, 1.0), w.hold(0.0, 1.0, 1.06), w.hold(0.3, PAIR_DIVERGE_T, PAIR_DURATION)),
+        lambda w: (
+            w.hold(0.3, 0.0, 1.0),
+            w.hold(0.0, 1.0, 1.06),
+            w.hold(0.3, PAIR_DIVERGE_T, PAIR_DURATION),
+        ),
         duration=PAIR_DURATION,
         seed=101,
     )
@@ -233,7 +256,9 @@ def test_cli_json_and_report_file(capsys, tmp_path, monkeypatch):
     monkeypatch.setattr(module, "REPORT_DIR", tmp_path)
     assert main(["paired", "--json", "--write"]) == 0
     out = capsys.readouterr().out
-    payload = json.loads(out[out.index("{") : out.index("\n[report]")] if "[report]" in out else out)
+    payload = json.loads(
+        out[out.index("{") : out.index("\n[report]")] if "[report]" in out else out
+    )
     assert payload["paired"]["identical_futures"] is True
     written = json.loads((tmp_path / "history_pairs.json").read_text(encoding="utf-8"))
     assert written["paired"]["pairs"]["after_estop"]["fingerprint_identical"] is True
@@ -243,7 +268,13 @@ def test_audited_transport_keeps_the_bridge_protocol():
     """러너가 보는 다섯 메서드가 그대로다 — 전송 shim 교체가 로봇 코드를 건드리지 않는다."""
     world = World(seed=0)
     assert isinstance(world.transport, AuditedTransport)
-    for name in ("poll_cmd_vel", "poll_estop", "publish_odom", "publish_scan", "publish_estop_state"):
+    for name in (
+        "poll_cmd_vel",
+        "poll_estop",
+        "publish_odom",
+        "publish_scan",
+        "publish_estop_state",
+    ):
         assert callable(getattr(world.transport, name))
     world.advance(0.2)
     assert world.trace.t and len(world.trace.t) == len(world.trace.state)

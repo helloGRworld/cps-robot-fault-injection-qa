@@ -92,7 +92,9 @@ def test_same_seed_is_the_same_run() -> None:
 
 
 def test_another_seed_is_another_run() -> None:
-    assert rf.features("S1", 11)["jitter_p99_ms"] != rf.features("S1", 33)["jitter_p99_ms"]
+    assert (
+        rf.features("S1", 11)["jitter_p99_ms"] != rf.features("S1", 33)["jitter_p99_ms"]
+    )
 
 
 def test_the_trace_is_300_seconds_of_a_100_hz_loop() -> None:
@@ -186,19 +188,27 @@ def test_single_ended_rule_refuses_to_guess_the_hidden_node(per: dict) -> None:
 
 
 def test_the_ap_view_settles_the_hidden_node(per: dict) -> None:
-    v = rf.classify_with_ap(per["S4"], dict(scan=per["S4"]["ap_scan"],
-                                           ap_dl_retry_pct=per["S4"]["ap_dl_retry_pct"]))
+    v = rf.classify_with_ap(
+        per["S4"],
+        dict(scan=per["S4"]["ap_scan"], ap_dl_retry_pct=per["S4"]["ap_dl_retry_pct"]),
+    )
     assert v["cause"] == "hidden"
 
 
 def test_ap_view_does_not_rewrite_a_cause_it_did_not_need(per: dict) -> None:
-    v = rf.classify_with_ap(per["S2"], dict(scan=per["S2"]["ap_scan"], ap_dl_retry_pct=0.0))
+    v = rf.classify_with_ap(
+        per["S2"], dict(scan=per["S2"]["ap_scan"], ap_dl_retry_pct=0.0)
+    )
     assert v["cause"] == "aci"
 
 
 def test_every_judge_answers_the_same_four_neighbours(report: dict) -> None:
-    assert [j["judge"] for j in report["judges"]] == ["retry_only", "occupancy_only",
-                                                      "single_ended", "with_ap"]
+    assert [j["judge"] for j in report["judges"]] == [
+        "retry_only",
+        "occupancy_only",
+        "single_ended",
+        "with_ap",
+    ]
     assert all(j["of"] == 4 for j in report["judges"])
 
 
@@ -249,9 +259,18 @@ def test_a_criterion_is_either_green_or_red(per: dict) -> None:
 
 
 def test_an_unattributed_cause_is_red_not_green() -> None:
-    f = dict(label="S4", attr_occ_pct=12.0, unattr_occ_pct=0.0, aci_index=0.0,
-             ul_retry_pct=0.4, dl_per_pct=5.8, jitter_p99_ms=2.7, ap_scan=[],
-             ap_dl_retry_pct=0.0, runs=[])
+    f = dict(
+        label="S4",
+        attr_occ_pct=12.0,
+        unattr_occ_pct=0.0,
+        aci_index=0.0,
+        ul_retry_pct=0.4,
+        dl_per_pct=5.8,
+        jitter_p99_ms=2.7,
+        ap_scan=[],
+        ap_dl_retry_pct=0.0,
+        runs=[],
+    )
     g = rf.gate(f)
     assert "cause" in g["red"]
 
@@ -291,5 +310,6 @@ def test_a_short_scan_dwell_misses_a_bursty_leak(report: dict) -> None:
     sw = {e["dwell_ms"]: e for e in report["sweeps"]["dwell"]}
     assert sw[100]["single_pct"] < 50.0
     assert sw[400]["single_pct"] == pytest.approx(100.0)
-    assert [sw[d]["single_pct"] for d in (25, 50, 100, 200, 400)] == \
-        sorted(sw[d]["single_pct"] for d in (25, 50, 100, 200, 400))
+    assert [sw[d]["single_pct"] for d in (25, 50, 100, 200, 400)] == sorted(
+        sw[d]["single_pct"] for d in (25, 50, 100, 200, 400)
+    )

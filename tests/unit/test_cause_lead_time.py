@@ -64,7 +64,9 @@ def test_constants_blocks_thresholds_and_clearance() -> None:
     assert C.CLEAR_THR == pytest.approx(D25.chi2_even_quantile(0.95, 6), abs=0.01)
     assert C.A_MIN == 500 and C.A_MAX == 1500
     assert C.RINV00 == pytest.approx(1.3836, abs=1e-3)
-    assert C.V_BLK == pytest.approx(1.7347, abs=1e-3) and C.V_W == pytest.approx(1.851, abs=1e-3)
+    assert C.V_BLK == pytest.approx(1.7347, abs=1e-3) and C.V_W == pytest.approx(
+        1.851, abs=1e-3
+    )
 
 
 # ────────────────────────────── B. 진단 통계 ──────────────────────────────
@@ -79,8 +81,17 @@ def test_diag_batch_matches_bruteforce_sse() -> None:
     # 직접 계산 — 블록 평균 80개, R⁻¹ 계량
     g = math.sqrt(C.BLK_L / C.V_BLK)
     for i in range(3):
-        U = np.stack([z[i, t - (C.BLK_B - 1 - b) * C.BLK_L - C.BLK_L:t - (C.BLK_B - 1 - b) * C.BLK_L].mean(axis=0) * g
-                      for b in range(C.BLK_B)])
+        U = np.stack(
+            [
+                z[
+                    i,
+                    t - (C.BLK_B - 1 - b) * C.BLK_L - C.BLK_L : t
+                    - (C.BLK_B - 1 - b) * C.BLK_L,
+                ].mean(axis=0)
+                * g
+                for b in range(C.BLK_B)
+            ]
+        )
         mu = U.mean(axis=0)
         sse_c = float(np.einsum("bi,ij,bj->", U - mu, D25.R_INV, U - mu))
         x = np.arange(C.BLK_B, dtype=float)
@@ -91,12 +102,14 @@ def test_diag_batch_matches_bruteforce_sse() -> None:
         best = np.inf
         for c in range(1, C.BLK_B):
             m1, m2 = U[:c].mean(0), U[c:].mean(0)
-            sse = float(np.einsum("bi,ij,bj->", U[:c] - m1, D25.R_INV, U[:c] - m1)
-                        + np.einsum("bi,ij,bj->", U[c:] - m2, D25.R_INV, U[c:] - m2))
+            sse = float(
+                np.einsum("bi,ij,bj->", U[:c] - m1, D25.R_INV, U[:c] - m1)
+                + np.einsum("bi,ij,bj->", U[c:] - m2, D25.R_INV, U[c:] - m2)
+            )
             best = min(best, sse)
         assert tl[i] == pytest.approx(tlin, rel=1e-9)
         assert ts[i] == pytest.approx(sse_l - best, rel=1e-9)
-        recent = z[i, t - 100:t]
+        recent = z[i, t - 100 : t]
         tr = float(np.trace(np.cov(recent.T, ddof=1)))
         assert va[i] == pytest.approx(tr / float(np.trace(S[i])), rel=1e-9)
 
@@ -106,9 +119,18 @@ def test_classify_priority_and_scale_normalisation() -> None:
     ts = np.array([0.0, 30.0, 0.0, 60.0, 0.0, 10.0])
     va = np.array([1.0, 1.0, 1.0, 3.0, 1.4, 1.2])
     pr = C.classify(tl, ts, va)
-    assert pr.tolist() == [C.PRED_NONE, C.PRED_STEP, C.PRED_DRIFT, C.PRED_VAR, C.PRED_VAR, C.PRED_NONE]
+    assert pr.tolist() == [
+        C.PRED_NONE,
+        C.PRED_STEP,
+        C.PRED_DRIFT,
+        C.PRED_VAR,
+        C.PRED_VAR,
+        C.PRED_NONE,
+    ]
     # 분산비로 나눠 보정: T_step 60 이라도 var 3.0 이면 STEP 이 아니다(바로 위 4번)
-    assert C.classify(np.array([0.0]), np.array([60.0]), np.array([3.0]))[0] == C.PRED_VAR
+    assert (
+        C.classify(np.array([0.0]), np.array([60.0]), np.array([3.0]))[0] == C.PRED_VAR
+    )
 
 
 def test_diag_batch_rejects_mismatched_window() -> None:
@@ -161,24 +183,53 @@ def test_run_json_records_contract_fields() -> None:
     res = _run_json()
     c = res["constants"]
     assert c["W"] == 200 and c["V"] == 100 and c["L"] == 300 and c["blk_b"] == 80
-    assert res["samples"]["diagnose"] == 7500 and res["samples"]["loop_ticks"] == 9936000
+    assert (
+        res["samples"]["diagnose"] == 7500 and res["samples"]["loop_ticks"] == 9936000
+    )
     assert set(res["diagnose"]["scenarios"]) == {
-        "null", "drift_0.001", "drift_0.002", "drift_0.004",
-        "var_0.0002", "var_0.0004", "var_0.0008", "step_10", "step_25", "step_50"}
+        "null",
+        "drift_0.001",
+        "drift_0.002",
+        "drift_0.004",
+        "var_0.0002",
+        "var_0.0004",
+        "var_0.0008",
+        "step_10",
+        "step_25",
+        "step_50",
+    }
     assert set(res["allocation"]["rows"]) == {"null", "drift", "var", "step"}
-    assert set(res["retry"]["rows"]) == {"null", "step_verify", "step_window", "drift_008", "drift_012"}
+    assert set(res["retry"]["rows"]) == {
+        "null",
+        "step_verify",
+        "step_window",
+        "drift_008",
+        "drift_012",
+    }
     assert len(res["loop"]["rows"]) == 6 * 6
-    assert set(res["loop"]["policies"]) == {"NEVER", "FIXED_PROACTIVE", "ADAPT_PROACTIVE",
-                                             "CAUSE_NO_FREEZE", "CAUSE_NO_PLAN", "CAUSE"}
+    assert set(res["loop"]["policies"]) == {
+        "NEVER",
+        "FIXED_PROACTIVE",
+        "ADAPT_PROACTIVE",
+        "CAUSE_NO_FREEZE",
+        "CAUSE_NO_PLAN",
+        "CAUSE",
+    }
 
 
 def test_diagnose_recorded() -> None:
     res = _run_json()
     cal = res["diagnose"]["calibration"]
-    assert cal["tstep"]["q99"] < 20.0 and cal["tlin"]["q99"] < 20.0 and cal["var"]["q99"] < 1.30
+    assert (
+        cal["tstep"]["q99"] < 20.0
+        and cal["tlin"]["q99"] < 20.0
+        and cal["var"]["q99"] < 1.30
+    )
     sc = res["diagnose"]["scenarios"]
     assert sc["null"]["accuracy"] == pytest.approx(99.2, abs=0.5)
-    assert sc["drift_0.002"]["accuracy"] >= 99.0 and sc["drift_0.004"]["accuracy"] >= 99.0
+    assert (
+        sc["drift_0.002"]["accuracy"] >= 99.0 and sc["drift_0.004"]["accuracy"] >= 99.0
+    )
     assert sc["var_0.0004"]["accuracy"] >= 99.0
     assert sc["step_25"]["accuracy"] >= 92.0
     assert sc["step_25"]["tstep_median"] >= 50.0
@@ -192,7 +243,9 @@ def test_allocation_recorded() -> None:
     assert rows["drift"]["cause"]["lead_ticks"] == 200
     assert rows["var"]["cause"]["post_alarm_pct"] == pytest.approx(0.7142, abs=0.01)
     assert rows["step"]["std"]["post_alarm_pct"] == pytest.approx(0.0742, abs=0.005)
-    assert rows["step"]["cause"]["after_step_alarm_pct"] == pytest.approx(4.755, abs=0.01)
+    assert rows["step"]["cause"]["after_step_alarm_pct"] == pytest.approx(
+        4.755, abs=0.01
+    )
 
 
 def test_retry_recorded() -> None:
@@ -200,19 +253,27 @@ def test_retry_recorded() -> None:
     r = res["retry"]["rows"]
     assert r["null"]["RESTART"]["promoted_pct"] == 100.0
     sv = r["step_verify"]
-    assert sv["RESTART"]["promoted_pct"] == 100.0 and sv["RESTART"]["median_ticks"] == 600.0
+    assert (
+        sv["RESTART"]["promoted_pct"] == 100.0
+        and sv["RESTART"]["median_ticks"] == 600.0
+    )
     assert sv["SLIDE"]["median_ticks"] == 400.0
     assert 40.0 <= sv["EXTEND"]["promoted_pct"] <= 60.0
     assert sv["CAUSE"]["promoted_pct"] <= 20.0
     assert r["step_window"]["CAUSE"]["promoted_pct"] >= 99.5
-    assert r["drift_012"]["EXTEND"]["promoted_pct"] <= 88.0 and r["drift_012"]["CAUSE"]["promoted_pct"] == 100.0
+    assert (
+        r["drift_012"]["EXTEND"]["promoted_pct"] <= 88.0
+        and r["drift_012"]["CAUSE"]["promoted_pct"] == 100.0
+    )
 
 
 def test_loop_recorded_claims() -> None:
     res = _run_json()
     rows = {(x["scenario"], x["policy"]): x for x in res["loop"]["rows"]}
     assert rows[("null", "CAUSE")]["alarm_pct"] <= 0.13
-    assert rows[("null", "CAUSE")]["promotions_per_episode"] == pytest.approx(3.0, abs=0.1)
+    assert rows[("null", "CAUSE")]["promotions_per_episode"] == pytest.approx(
+        3.0, abs=0.1
+    )
     assert rows[("null", "FIXED_PROACTIVE")]["promotions_per_episode"] >= 12.0
     assert rows[("drift_004", "ADAPT_PROACTIVE")]["alarm_pct"] >= 3.5
     assert rows[("drift_004", "CAUSE")]["alarm_pct"] <= 1.2
@@ -227,8 +288,11 @@ def test_loop_recorded_claims() -> None:
 def test_gate27_is_green_on_recorded_run() -> None:
     res = _run_json()
     rep = g27.evaluate(res)
-    assert rep["green"], [(k, [c["label"] for c in s["checks"] if not c["ok"]])
-                          for k, s in rep["sections"].items() if not s["green"]]
+    assert rep["green"], [
+        (k, [c["label"] for c in s["checks"] if not c["ok"]])
+        for k, s in rep["sections"].items()
+        if not s["green"]
+    ]
     assert rep["passed"] == rep["total"] == 35
 
 

@@ -59,7 +59,7 @@ def test_coarser_sampling_keeps_fewer_rows() -> None:
 
 
 def test_the_ring_only_holds_a_fraction_of_a_72_hour_run() -> None:
-    assert sk.RING_SLOTS * 10 / 3600 < 12        # 10초 샘플이면 11.4시간
+    assert sk.RING_SLOTS * 10 / 3600 < 12  # 10초 샘플이면 11.4시간
     assert sk.RING_SLOTS * 300 / 3600 > sk.HOURS  # 300초면 72시간이 다 들어간다
 
 
@@ -115,8 +115,8 @@ def test_slab_build_holds_the_largest_block() -> None:
 
 def test_free_total_is_not_what_blocks_the_buffer() -> None:
     s = sk.series("A", 11, 60, sk.HOURS)
-    assert s["heap"][-1] > sk.AES_BUF_B / 1024      # 여유는 28 KB 남아 있는데
-    assert s["largest"][-1] < sk.AES_BUF_B / 1024   # 1.6 KB 버퍼가 안 들어간다
+    assert s["heap"][-1] > sk.AES_BUF_B / 1024  # 여유는 28 KB 남아 있는데
+    assert s["largest"][-1] < sk.AES_BUF_B / 1024  # 1.6 KB 버퍼가 안 들어간다
 
 
 def test_a_short_window_fires_on_a_clean_build() -> None:
@@ -190,7 +190,7 @@ def test_zero_resets_still_has_a_bound() -> None:
     m = sk.mtbf_bounds(0, 216.0)
     assert m["point"] == float("inf")
     assert m["lower"] == pytest.approx(2 * 216.0 / sk.chi2_quantile(2, 0.90))
-    assert m["lower"] < 100.0        # 216시간 0건으로 120시간을 증명할 수 없다
+    assert m["lower"] < 100.0  # 216시간 0건으로 120시간을 증명할 수 없다
 
 
 def test_more_time_raises_the_zero_reset_bound() -> None:
@@ -210,7 +210,9 @@ def test_gate_scores_every_build(report: dict) -> None:
     assert [matrix[n]["passed"] for n in sk.BUILD_ORDER] == [2, 3, 5, 5, 5]
 
 
-def test_the_baseline_build_fails_the_heap_and_fragmentation_checks(report: dict) -> None:
+def test_the_baseline_build_fails_the_heap_and_fragmentation_checks(
+    report: dict,
+) -> None:
     red = set(sk.gate(report, "A")["red"])
     assert {"heap_budget", "frag_ratio"} <= red
     assert "rssi" not in red

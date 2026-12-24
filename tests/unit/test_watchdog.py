@@ -83,12 +83,12 @@ def test_watchdog_counts_each_gap_once_while_recovery_keeps_the_new_command_cloc
     assert core.tick(0.2).is_zero
     assert core.stats.watchdog_trips == 1
 
-    core.on_cmd_vel(Twist(0.25, 0.0), 0.25)          # 복귀
+    core.on_cmd_vel(Twist(0.25, 0.0), 0.25)  # 복귀
     assert core.state is SafetyState.NOMINAL
-    assert core.tick(0.44) == Twist(0.25, 0.0)       # 0.19 s — 아직 살아 있다
+    assert core.tick(0.44) == Twist(0.25, 0.0)  # 0.19 s — 아직 살아 있다
     assert core.state is SafetyState.NOMINAL
 
-    assert core.tick(0.45).is_zero                   # 0.20 s — 두 번째 구간, 두 번째 트리거
+    assert core.tick(0.45).is_zero  # 0.20 s — 두 번째 구간, 두 번째 트리거
     assert core.stats.watchdog_trips == 2
     assert core.stats.watchdog_recoveries == 1
 
@@ -134,12 +134,12 @@ def test_estop_outranks_a_watchdog_stop():
 
     core.engage_estop(0.3, "operator")
     assert core.state is SafetyState.ESTOP
-    assert core.stats.watchdog_trips == 1              # 정지 사실은 그대로 남는다
+    assert core.stats.watchdog_trips == 1  # 정지 사실은 그대로 남는다
     assert core.on_cmd_vel(Twist(0.3, 0.0), 1.0).is_zero
     assert core.stats.cmd_vel_rejected == 1
 
     core.release_estop(1.1)
     assert core.state is SafetyState.NOMINAL
-    assert core.last_cmd_time is None                  # 해제 뒤 첫 구동은 새 명령부터
+    assert core.last_cmd_time is None  # 해제 뒤 첫 구동은 새 명령부터
     assert core.tick(1.1).is_zero
     assert core.stats.watchdog_trips == 1

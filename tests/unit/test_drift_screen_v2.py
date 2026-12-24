@@ -35,7 +35,11 @@ def test_constants_inherit_the_day23_contract() -> None:
     assert D24.INTERVALS == (10, 10, 20, 40, 40, 69, 191, 385)
     assert D24.THETA_OK == 2.0 and D24.ALPHA_SIDE == 0.025
     assert D24.N_MAX == 765 and D24.M_FULL == 12
-    assert len(D24.SCENARIO_ORDER) == 9 and len(D24.GOOD_SCENARIOS) == 4 and len(D24.BAD_SCENARIOS) == 5
+    assert (
+        len(D24.SCENARIO_ORDER) == 9
+        and len(D24.GOOD_SCENARIOS) == 4
+        and len(D24.BAD_SCENARIOS) == 5
+    )
     assert len(D24.METHODS) == 8 and len(D24.EXTRA_METHODS) == 4
     assert "EB_X_DS_CK" in D24.METHODS and "EB_X_BA_GATE" in D24.METHODS
     assert D24.METHODS[5] == "EB_X_DS" and D24.METHODS[6] == "EB_X_DS_CK"
@@ -68,9 +72,9 @@ def test_look_geometry_weighted_center_and_variance() -> None:
         assert n == D24.LOOKS[i]
         assert d.sum() == n and q.sum() == pytest.approx(1.0)
         assert float((d * c).sum()) == pytest.approx(0.0, abs=1e-9)
-        V = float((q * c ** 2).sum())
+        V = float((q * c**2).sum())
         assert V > 0
-        assert V == pytest.approx(float((d * c ** 2).sum()) / n)
+        assert V == pytest.approx(float((d * c**2).sum()) / n)
 
 
 def test_cond_null_table_sorted_and_shapes(fitted) -> None:
@@ -162,9 +166,16 @@ def test_cond_flags_off_before_min_look_and_more_under_drift(fitted) -> None:
     assert f.shape == (500,) and f.dtype == bool
     assert 0.005 <= f.mean() < 0.20
     reps = 2500
-    h1, _ = OG.simulate_drift([(tuple(range(D24.M_FULL)), D24.THETA)], 0.6, D24.DRIFT_PHI,
-                              reps, np.random.default_rng(51))
-    h0, _ = OG.simulate_iid([(tuple(range(D24.M_FULL)), D24.THETA)], reps, np.random.default_rng(52))
+    h1, _ = OG.simulate_drift(
+        [(tuple(range(D24.M_FULL)), D24.THETA)],
+        0.6,
+        D24.DRIFT_PHI,
+        reps,
+        np.random.default_rng(51),
+    )
+    h0, _ = OG.simulate_iid(
+        [(tuple(range(D24.M_FULL)), D24.THETA)], reps, np.random.default_rng(52)
+    )
     f1 = D24.cond_screen_flags(h1, 6, thr_cond, D24.SCREEN_Q2, tbl)
     f0 = D24.cond_screen_flags(h0, 6, thr_cond, D24.SCREEN_Q2, tbl)
     assert f1.mean() > f0.mean() + 0.03
@@ -173,8 +184,12 @@ def test_cond_flags_off_before_min_look_and_more_under_drift(fitted) -> None:
 def test_conditional_screen_is_less_baseline_dependent_than_old(fitted) -> None:
     _, _, tbl, thr_old, thr_cond = fitted
     reps = 3000
-    lo, _ = OG.simulate_iid([(tuple(range(D24.M_FULL)), 0.005)], reps, np.random.default_rng(71))
-    hi, _ = OG.simulate_iid([(tuple(range(D24.M_FULL)), 0.04)], reps, np.random.default_rng(72))
+    lo, _ = OG.simulate_iid(
+        [(tuple(range(D24.M_FULL)), 0.005)], reps, np.random.default_rng(71)
+    )
+    hi, _ = OG.simulate_iid(
+        [(tuple(range(D24.M_FULL)), 0.04)], reps, np.random.default_rng(72)
+    )
     new_lo = D24.cond_screen_flags(lo, 4, thr_cond, D24.SCREEN_Q2, tbl).mean()
     new_hi = D24.cond_screen_flags(hi, 4, thr_cond, D24.SCREEN_Q2, tbl).mean()
     old_lo = D23.drift_screen_flags(lo, 4, thr_old, "slope").mean()
@@ -190,8 +205,9 @@ def test_eb_x_ds_reproduces_day23_rule(fitted, burst_table) -> None:
     eb20, ebx, _, thr_old, thr_cond = fitted
     h, _ = OG.simulate_scenario("G2", 400, np.random.default_rng(61))
     nm, bm = OG._masks("G2")
-    out = D24.evaluate_method(h, "EB_X_DS", nm, bm, eb20, ebx, burst_table,
-                              thr_old, thr_cond, {})
+    out = D24.evaluate_method(
+        h, "EB_X_DS", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {}
+    )
     ref = D23.evaluate_method(h, "EB_X_DS", nm, bm, eb20, ebx, burst_table, thr_old, {})
     assert out["p_block"] == pytest.approx(ref["p_block"], abs=1e-9)
     assert out["mean_runs"] == pytest.approx(ref["mean_runs"], abs=1e-9)
@@ -203,22 +219,37 @@ def test_cond_guard_and_gate_effect(fitted, burst_table) -> None:
     eb20, ebx, _, thr_old, thr_cond = fitted
     h, _ = OG.simulate_scenario("G2", 500, np.random.default_rng(71))
     nm, bm = OG._masks("G2")
-    ck = D24.evaluate_method(h, "EB_X_DS_CK", nm, bm, eb20, ebx, burst_table,
-                             thr_old, thr_cond, {})
-    for key in ("p_block", "switch_stream_pct", "guard_stream_pct",
-                "drift_guard_stream_pct", "mean_runs", "power_any"):
+    ck = D24.evaluate_method(
+        h, "EB_X_DS_CK", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {}
+    )
+    for key in (
+        "p_block",
+        "switch_stream_pct",
+        "guard_stream_pct",
+        "drift_guard_stream_pct",
+        "mean_runs",
+        "power_any",
+    ):
         assert key in ck
     assert ck["switch_stream_pct"] == 0.0
     assert ck["drift_guard_stream_pct"] > 1.0
 
 
-def test_switch_gate_blocks_switching_and_halves_alpha_leak(fitted, burst_table) -> None:
+def test_switch_gate_blocks_switching_and_halves_alpha_leak(
+    fitted, burst_table
+) -> None:
     eb20, ebx, _, thr_old, thr_cond = fitted
     h, _ = OG.simulate_scenario("G2", 500, np.random.default_rng(72))
     nm, bm = OG._masks("G2")
-    ba = D24.evaluate_method(h, "EB_X_BA", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {})
-    gate = D24.evaluate_method(h, "EB_X_BA_GATE", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {})
-    gate0 = D24.evaluate_method(h, "EB_X_BA_GATE0", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {})
+    ba = D24.evaluate_method(
+        h, "EB_X_BA", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {}
+    )
+    gate = D24.evaluate_method(
+        h, "EB_X_BA_GATE", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {}
+    )
+    gate0 = D24.evaluate_method(
+        h, "EB_X_BA_GATE0", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {}
+    )
     assert gate["switch_stream_pct"] < ba["switch_stream_pct"]
     assert gate["p_block"] <= ba["p_block"] + 1e-9
     assert gate0["switch_stream_pct"] == pytest.approx(gate["switch_stream_pct"])
@@ -230,8 +261,12 @@ def test_q18_guard_engages_at_least_as_often_as_q05(fitted, burst_table) -> None
     eb20, ebx, _, thr_old, thr_cond = fitted
     h, _ = OG.simulate_scenario("G2", 400, np.random.default_rng(73))
     nm, bm = OG._masks("G2")
-    ck = D24.evaluate_method(h, "EB_X_DS_CK", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {})
-    q18 = D24.evaluate_method(h, "EB_X_DS_CK_Q18", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {})
+    ck = D24.evaluate_method(
+        h, "EB_X_DS_CK", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {}
+    )
+    q18 = D24.evaluate_method(
+        h, "EB_X_DS_CK_Q18", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {}
+    )
     assert q18["drift_guard_stream_pct"] >= ck["drift_guard_stream_pct"] - 1e-9
 
 
@@ -239,7 +274,9 @@ def test_eb_2s_extra_rule_delegates_to_day20(fitted, burst_table) -> None:
     eb20, ebx, _, thr_old, thr_cond = fitted
     h, _ = OG.simulate_scenario("B1", 300, np.random.default_rng(91))
     nm, bm = OG._masks("B1")
-    out = D24.evaluate_method(h, "EB_2S", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {})
+    out = D24.evaluate_method(
+        h, "EB_2S", nm, bm, eb20, ebx, burst_table, thr_old, thr_cond, {}
+    )
     ref = SG20.evaluate_method(h, "EB_2S", nm, bm, eb20, eb20, {})
     assert out["p_block"] == pytest.approx(ref["p_block"])
     assert out["mean_runs"] == pytest.approx(ref["mean_runs"])
@@ -251,9 +288,16 @@ def test_pooled_reliability_formulas() -> None:
     grid = {}
     for s in D24.SCENARIO_ORDER:
         good = D24.SCENARIOS[s]["good"]
-        grid[s] = {"methods": {"X": dict(
-            p_block=2.0 if good else 80.0, power_any=None if good else 80.0,
-            wrong_reason=None if good else 4.0, mean_runs=600.0)}}
+        grid[s] = {
+            "methods": {
+                "X": dict(
+                    p_block=2.0 if good else 80.0,
+                    power_any=None if good else 80.0,
+                    wrong_reason=None if good else 4.0,
+                    mean_runs=600.0,
+                )
+            }
+        }
     rel = D24.pooled_reliability(grid, "X")
     assert rel["false_alarm"] == pytest.approx(2.0)
     assert rel["detection"] == pytest.approx(80.0)
@@ -266,8 +310,16 @@ def test_screen_profile_and_baseline_sweep_keys(fitted) -> None:
     h, _ = OG.simulate_scenario("G2", 150, np.random.default_rng(101))
     sp = D24.screen_profile({"G2": h}, thr_old, thr_cond, tbl)["G2"]
     assert set(sp) == {"2", "3", "4", "5", "6"}
-    for k in ("cond_q50", "thr_cond", "thr_old", "cond_flag_pct", "cond_sticky_pct",
-              "old_flag_pct", "old_sticky_pct", "cond_finite_pct"):
+    for k in (
+        "cond_q50",
+        "thr_cond",
+        "thr_old",
+        "cond_flag_pct",
+        "cond_sticky_pct",
+        "old_flag_pct",
+        "old_sticky_pct",
+        "cond_finite_pct",
+    ):
         assert k in sp["5"]
     assert sp["5"]["cond_finite_pct"] > 50.0
     base = D24.baseline_sweep(thr_old, thr_cond, tbl, reps=200, seed=99)
@@ -283,11 +335,20 @@ def test_gate_evaluations_flags_criteria_and_extras() -> None:
         rep["grid"][s] = {"good": D24.SCENARIOS[s]["good"], "methods": {}}
         for m in D24.ALL_METHODS:
             rep["grid"][s]["methods"][m] = dict(
-                p_block=1.0, power_any=50.0, miss_pct=50.0, wrong_reason=1.0, mean_runs=700.0,
-                fdr=1.0, switch_stream_pct=0.0, guard_stream_pct=0.0, drift_guard_stream_pct=0.0)
+                p_block=1.0,
+                power_any=50.0,
+                miss_pct=50.0,
+                wrong_reason=1.0,
+                mean_runs=700.0,
+                fdr=1.0,
+                switch_stream_pct=0.0,
+                guard_stream_pct=0.0,
+                drift_guard_stream_pct=0.0,
+            )
     for m in D24.ALL_METHODS:
-        rep["reliability"][m] = dict(savings=10.0, false_alarm=1.0, detection=50.0,
-                                     accuracy=70.0, ppv=90.0)
+        rep["reliability"][m] = dict(
+            savings=10.0, false_alarm=1.0, detection=50.0, accuracy=70.0, ppv=90.0
+        )
     ev = G24.evaluate(rep)
     assert len(ev["rows"]) == len(D24.METHODS) == 8
     assert len(ev["extra_rows"]) == len(D24.EXTRA_METHODS) == 4
@@ -298,9 +359,21 @@ def test_gate_evaluations_flags_criteria_and_extras() -> None:
     assert G24.RECOMMENDED == ("EB_X_DS",)
     assert ev["rows"]["EB_X_DS_CK"]["passed"] == 5
     assert ev["rows"]["EB_X_BA_GATE"]["passed"] == 5
-    assert G24.CRIT_KEYS == ["alpha_edge", "alpha_norm", "miss_acute", "alpha_drift",
-                             "alpha_burst", "miss_ramp", "misattrib", "savings"]
+    assert G24.CRIT_KEYS == [
+        "alpha_edge",
+        "alpha_norm",
+        "miss_acute",
+        "alpha_drift",
+        "alpha_burst",
+        "miss_ramp",
+        "misattrib",
+        "savings",
+    ]
     met = G24.metrics_for(rep, "OBF")
-    assert met["alpha_edge"] == 1.0 and met["miss_acute"] == 50.0 and met["savings"] == 10.0
+    assert (
+        met["alpha_edge"] == 1.0
+        and met["miss_acute"] == 50.0
+        and met["savings"] == 10.0
+    )
     assert ev["green_cells"] == 8 * 5
     assert ev["green"] == [] and ev["extra_green"] == []

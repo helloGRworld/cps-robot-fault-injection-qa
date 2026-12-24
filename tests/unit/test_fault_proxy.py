@@ -53,8 +53,8 @@ from sim.ros2_bridge import (
     summarize,
 )
 
-DT = 0.02          # 제어 주기 [s]
-CMD_PERIOD = 0.1   # /cmd_vel 하트비트 [s]
+DT = 0.02  # 제어 주기 [s]
+CMD_PERIOD = 0.1  # /cmd_vel 하트비트 [s]
 
 
 # ────────────────────────────── 픽스처 ──────────────────────────────
@@ -91,7 +91,9 @@ class StepDelayProfile(UniformFaultProfile):
 # ────────────────────────────── 전송 shim ──────────────────────────────
 def test_clean_proxy_is_bit_identical_to_direct_transport(sim_factory):
     """지연 0·유실 0 이면 프록시는 투명해야 한다 — 넣는 순간 물리가 바뀌면 안 된다."""
-    script = P.build_demo_script("hold", duration=1.0, linear=0.3, cmd_period=CMD_PERIOD)
+    script = P.build_demo_script(
+        "hold", duration=1.0, linear=0.3, cmd_period=CMD_PERIOD
+    )
 
     sim = sim_factory()
     direct = InMemoryTransport()
@@ -99,7 +101,9 @@ def test_clean_proxy_is_bit_identical_to_direct_transport(sim_factory):
 
     sim2 = sim_factory()
     inner = InMemoryTransport()
-    proxy = FaultInjectingTransport(inner, FaultInjector(FaultConfig(seed=0)), clock=lambda: sim2.time)
+    proxy = FaultInjectingTransport(
+        inner, FaultInjector(FaultConfig(seed=0)), clock=lambda: sim2.time
+    )
     proxy_results = SimBridgeRunner(sim2, proxy, BridgeConfig()).run(1.0, script)
 
     assert [round(r.sample.x, 12) for r in direct_results] == [
@@ -116,13 +120,17 @@ def test_constant_latency_delays_motion_but_never_trips_watchdog():
     """일정 지연은 Watchdog 간격을 벌리지 않는다 — 대신 반응이 그만큼 늦어진다."""
     common = dict(script="cut", duration=4.0, cmd_period=CMD_PERIOD)
     baseline = P.run_case("baseline", FaultConfig(seed=0), **common)
-    faulty = P.run_case("latency", FaultConfig(seed=0, cmd=LinkFault(latency_s=0.4)), **common)
+    faulty = P.run_case(
+        "latency", FaultConfig(seed=0, cmd=LinkFault(latency_s=0.4)), **common
+    )
     m0, m1 = baseline["metrics"], faulty["metrics"]
 
     # (1) 명령은 정확히 0.4 s 늦게 적용된다
     assert m1["first_command_t"] - m0["first_command_t"] == pytest.approx(0.4, abs=DT)
     # (2) 끊은 뒤 정지 반응도 0.4 s 늦다 = 링크 지연 + Watchdog 타임아웃
-    assert m1["stop_reaction_s"] - m0["stop_reaction_s"] == pytest.approx(0.4, abs=2 * DT)
+    assert m1["stop_reaction_s"] - m0["stop_reaction_s"] == pytest.approx(
+        0.4, abs=2 * DT
+    )
     # (3) 그래서 제어기가 멈춘 뒤 더 멀리 간다(위험의 정체)
     assert m1["cut_travel_m"] - m0["cut_travel_m"] > 0.08
     # (4) 하지만 Watchdog 은 두 경우 모두 정확히 1회(끊은 뒤)만 울린다
@@ -145,17 +153,25 @@ def _inner_of(case):
 # ────────────────────────────── 통합: 유실 ──────────────────────────────
 def test_loss_below_heartbeat_tolerance_is_masked():
     case = P.run_case(
-        "drop40", FaultConfig(seed=0, cmd=LinkFault(drop_rate=0.4)), script="hold", duration=4.0
+        "drop40",
+        FaultConfig(seed=0, cmd=LinkFault(drop_rate=0.4)),
+        script="hold",
+        duration=4.0,
     )
     ch = _ch(case["proxy"], "cmd_vel")
     assert ch["loss_pct"] > 25.0, "유실이 실제로 주입되지 않았다"
-    assert case["metrics"]["watchdog_trips"] == 0, "40 % 유실은 하트비트로 흡수돼야 한다"
+    assert case["metrics"]["watchdog_trips"] == 0, (
+        "40 % 유실은 하트비트로 흡수돼야 한다"
+    )
     assert ch["arrival_gap_ms"]["max"] < 500.0
 
 
 def test_heavy_loss_trips_watchdog_while_sender_keeps_sending():
     case = P.run_case(
-        "drop80", FaultConfig(seed=0, cmd=LinkFault(drop_rate=0.8)), script="hold", duration=4.0
+        "drop80",
+        FaultConfig(seed=0, cmd=LinkFault(drop_rate=0.8)),
+        script="hold",
+        duration=4.0,
     )
     assert case["metrics"]["watchdog_trips"] >= 1, "80 % 유실인데 안전정지가 없었다"
     blocked = [r for r in case["results"] if r.state is SafetyState.WATCHDOG_STOP]
@@ -165,7 +181,10 @@ def test_heavy_loss_trips_watchdog_while_sender_keeps_sending():
 def test_total_loss_from_the_first_command_moves_nothing_and_trips_nothing():
     """첫 명령부터 100 % 유실 — Watchdog 은 앵커가 없어 침묵한다(블라인드 스팟)."""
     case = P.run_case(
-        "drop100", FaultConfig(seed=0, cmd=LinkFault(drop_rate=1.0)), script="hold", duration=4.0
+        "drop100",
+        FaultConfig(seed=0, cmd=LinkFault(drop_rate=1.0)),
+        script="hold",
+        duration=4.0,
     )
     ch = _ch(case["proxy"], "cmd_vel")
     assert ch["delivered"] == 0 and ch["dropped"] == ch["sent"] == 40
@@ -183,7 +202,9 @@ def test_step_delay_causes_false_positive_stop_on_a_live_link():
     inner = InMemoryTransport()
     transport = FaultInjectingTransport(inner, injector, clock=lambda: sim.time)
     runner = SimBridgeRunner(sim, transport, BridgeConfig(watchdog_timeout_s=0.5))
-    script = P.build_demo_script("hold", duration=4.0, linear=0.3, cmd_period=CMD_PERIOD)
+    script = P.build_demo_script(
+        "hold", duration=4.0, linear=0.3, cmd_period=CMD_PERIOD
+    )
     results = runner.run(4.0, script)
     summary = summarize(runner, results, "step")
 
@@ -214,12 +235,17 @@ def test_command_noise_shifts_applied_velocity_deterministically():
 def test_odom_noise_grows_position_error_without_changing_physics():
     clean = P.run_case("clean", FaultConfig(seed=2), script="hold", duration=2.0)
     noisy = P.run_case(
-        "odom-noise", FaultConfig(seed=2, noise=NoiseConfig(odom_xy_m=0.03)), script="hold", duration=2.0
+        "odom-noise",
+        FaultConfig(seed=2, noise=NoiseConfig(odom_xy_m=0.03)),
+        script="hold",
+        duration=2.0,
     )
     noise = noisy["metrics"]["odom_noise"]
 
     assert noise["samples"] == _ch(noisy["proxy"], "odom")["delivered"]
-    assert noise["rms_m"] == pytest.approx(0.03 * math.sqrt(2.0), rel=0.2)  # 2축 가우시안
+    assert noise["rms_m"] == pytest.approx(
+        0.03 * math.sqrt(2.0), rel=0.2
+    )  # 2축 가우시안
     assert noise["max_m"] < 0.03 * 6.0
     # 잡음은 관측만 흐린다: 물리 궤적은 기준선과 비트 단위로 같다
     assert noisy["metrics"]["final_x_m"] == clean["metrics"]["final_x_m"]
@@ -246,7 +272,10 @@ def test_scan_noise_perturbs_ranges_within_sensor_limits():
 # ────────────────────────────── 통합: 계측 ──────────────────────────────
 def test_proxy_delivery_counts_line_up_with_bridge_publishes():
     case = P.run_case(
-        "odom-loss", FaultConfig(seed=3, odom=LinkFault(drop_rate=0.3)), script="hold", duration=2.0
+        "odom-loss",
+        FaultConfig(seed=3, odom=LinkFault(drop_rate=0.3)),
+        script="hold",
+        duration=2.0,
     )
     ch = _ch(case["proxy"], "odom")
     published = case["summary"]["stats"]["odom_published"]
@@ -272,7 +301,11 @@ def _fake_odom(t: float, x: float, y: float, yaw: float):
                 orientation=SimpleNamespace(z=math.sin(yaw / 2), w=math.cos(yaw / 2)),
             )
         ),
-        twist=SimpleNamespace(twist=SimpleNamespace(linear=SimpleNamespace(x=0.2), angular=SimpleNamespace(z=-0.1))),
+        twist=SimpleNamespace(
+            twist=SimpleNamespace(
+                linear=SimpleNamespace(x=0.2), angular=SimpleNamespace(z=-0.1)
+            )
+        ),
     )
 
 
@@ -305,7 +338,9 @@ def test_reverse_message_conversion_matches_frame_fields():
 
 
 # ────────────────────────────── ROS2 경로 ──────────────────────────────
-@pytest.mark.skipif(ROS2_AVAILABLE, reason="ROS2 가 설치된 환경에서는 미설치 경로를 검증하지 않는다")
+@pytest.mark.skipif(
+    ROS2_AVAILABLE, reason="ROS2 가 설치된 환경에서는 미설치 경로를 검증하지 않는다"
+)
 def test_fault_proxy_node_requires_rclpy():
     with pytest.raises(ROS2UnavailableError) as excinfo:
         FaultProxyNode(FaultConfig())
@@ -322,14 +357,21 @@ def test_cli_ros2_mode_explains_missing_rclpy(capsys):
 
 # ────────────────────────────── CLI ──────────────────────────────
 def test_cli_latency_demo_reports_baseline_and_faulty(capsys):
-    assert P.main(["--demo", "latency", "--duration", "2", "--latency-ms", "200", "--json"]) == 0
+    assert (
+        P.main(
+            ["--demo", "latency", "--duration", "2", "--latency-ms", "200", "--json"]
+        )
+        == 0
+    )
     out = capsys.readouterr().out
-    payload = json.loads(out[out.index("{"):])
+    payload = json.loads(out[out.index("{") :])
     assert payload["demo"] == "latency"
     assert payload["cmd_vel_latency_ms"] == 200.0
     baseline, faulty = payload["cases"]["baseline"], payload["cases"]["faulty"]
     assert baseline["metrics"]["first_command_t"] < faulty["metrics"]["first_command_t"]
-    assert _ch(faulty["proxy"], "cmd_vel")["delay_ms"]["mean"] == pytest.approx(200.0, abs=1.0)
+    assert _ch(faulty["proxy"], "cmd_vel")["delay_ms"]["mean"] == pytest.approx(
+        200.0, abs=1.0
+    )
 
 
 def test_cli_sweep_prints_transition_table(capsys):
@@ -338,5 +380,7 @@ def test_cli_sweep_prints_transition_table(capsys):
     assert "[sweep]" in out
     assert "100%" in out
     # 0 % 행은 기준선, 100 % 행은 전달 0건이어야 표가 의미를 갖는다
-    rows = [line for line in out.splitlines() if line.strip().startswith(("0%", "100%"))]
+    rows = [
+        line for line in out.splitlines() if line.strip().startswith(("0%", "100%"))
+    ]
     assert len(rows) == 2

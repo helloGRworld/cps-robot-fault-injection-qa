@@ -57,8 +57,14 @@ def test_declared_digest_changes_when_a_persistent_field_moves() -> None:
 
 
 def test_inject_copies_only_the_declared_fields() -> None:
-    src = wp.State(tx_pn=9, gtk_epoch=4, applied_hw=12, rekey_pending=True,
-                   roam_in_progress=True, dedupe_window=[7, 8])
+    src = wp.State(
+        tx_pn=9,
+        gtk_epoch=4,
+        applied_hw=12,
+        rekey_pending=True,
+        roam_in_progress=True,
+        dedupe_window=[7, 8],
+    )
     dst = wp.State(tx_pn=3, gtk_epoch=1, applied_hw=2, rssi_dbm=-60.0)
     out = wp.inject(dst, src)
     for f in wp.PERSIST_FIELDS:
@@ -76,7 +82,7 @@ def test_classified_resume_keeps_pn_and_epoch() -> None:
     sim = _sim("D")
     sim.st.tx_pn, sim.st.gtk_epoch = 400, 6
     sim.suspend(1024)
-    sim.st = wp.State()                     # the suspend wipes volatile RAM
+    sim.st = wp.State()  # the suspend wipes volatile RAM
     sim.resume(2048)
     assert (sim.st.tx_pn, sim.st.gtk_epoch) == (400, 6)
 
@@ -88,12 +94,12 @@ def test_defaults_resume_restarts_pn_at_zero_and_resyncs_epoch() -> None:
     sim.suspend(1024)
     sim.resume(2048)
     assert sim.st.tx_pn == 0
-    assert sim.st.gtk_epoch == 5            # read back out of the beacon
+    assert sim.st.gtk_epoch == 5  # read back out of the beacon
 
 
 def test_flat_resume_brings_a_pending_rekey_flag_back() -> None:
     sim = _sim("B")
-    sim.st.rekey_pending = True             # the completion died while suspended
+    sim.st.rekey_pending = True  # the completion died while suspended
     sim.suspend(1024)
     sim.resume(2048)
     assert sim.st.rekey_pending is True
@@ -187,9 +193,9 @@ def test_mic_failure_is_counted_while_epochs_disagree() -> None:
 
 def test_rekey_completion_that_lands_while_asleep_is_dropped() -> None:
     sim = _sim("D")
-    sim.on_rekey_req(0)                     # accepted inside the SP
+    sim.on_rekey_req(0)  # accepted inside the SP
     done = sim._heap[0][0]
-    assert not sim.awake(done) or True      # the callback time is crypto latency after t
+    assert not sim.awake(done) or True  # the callback time is crypto latency after t
     sim.now = done
     sim.on_rekey_done(done, 1)
     if not sim.awake(done):
@@ -236,7 +242,7 @@ def test_two_catches_in_a_row_still_never_reuse_a_pn() -> None:
     sim.st.tx_pn = 300
     for t in (1024, 2048, 3072):
         sim.st.tx_pn += 10
-        sim._send_data(t)                   # walk the PN up
+        sim._send_data(t)  # walk the PN up
         sim.suspend(t + 10)
         sim._corrupt, sim._corrupt_field = True, "tx_pn"
         sim.resume(t + 1024)
@@ -262,14 +268,14 @@ def test_paired_history_catches_a_lost_duplicate_window() -> None:
 
 def test_paired_history_for_a_stale_flag_depends_on_the_seed() -> None:
     seen = [wp.paired_history(wp.POLICIES["B"], s, wp.TWT_MS) for s in (101, 303)]
-    assert seen[0]["diverged"] is False     # the boundary did not land on the bad window
+    assert seen[0]["diverged"] is False  # the boundary did not land on the bad window
     assert seen[1]["diverged"] is True
     assert seen[1]["leaked_residue"] == ["rekey_pending"]
 
 
 def test_paired_history_cannot_see_a_leak_that_is_erased_at_every_resume() -> None:
     pair = wp.paired_history(wp.POLICIES["A"], 101, wp.TWT_MS)
-    assert pair["diverged"] is False        # A is still broken, just not this way
+    assert pair["diverged"] is False  # A is still broken, just not this way
 
 
 def test_negative_control_detects_a_real_difference() -> None:

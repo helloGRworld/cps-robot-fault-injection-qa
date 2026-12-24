@@ -36,12 +36,14 @@ def test_nominal_matches_the_day7_baseline(records: list[gr.RunRecord]) -> None:
     assert row["state_sequence"] == "NOMINAL"
 
 
-def test_handover_trips_the_watchdog_while_delivering_every_frame(records: list[gr.RunRecord]) -> None:
+def test_handover_trips_the_watchdog_while_delivering_every_frame(
+    records: list[gr.RunRecord],
+) -> None:
     row = _row(records, "handover")
     assert row["trips"] == 1
     assert row["gap_max_ms"] == pytest.approx(900.0, abs=1.0)
     assert row["batch"] == 8
-    assert row["loss_pct"] == 0.0            # 유실이 아니라 지연이다
+    assert row["loss_pct"] == 0.0  # 유실이 아니라 지연이다
     assert row["distance_m"] == pytest.approx(1.0626, abs=1e-3)
 
 
@@ -53,29 +55,35 @@ def test_jitter_spreads_delay_without_a_stop(records: list[gr.RunRecord]) -> Non
     assert row["delay_mean_ms"] > 50.0
 
 
-def test_burst_is_judged_by_streak_not_by_loss_rate(records: list[gr.RunRecord]) -> None:
+def test_burst_is_judged_by_streak_not_by_loss_rate(
+    records: list[gr.RunRecord],
+) -> None:
     row = _row(records, "burst")
     assert row["streak"] == 6
     assert row["loss_pct"] == pytest.approx(42.5, abs=0.5)
     assert row["trips"] == 3
 
 
-def test_drift_moves_the_estimate_and_not_the_robot(records: list[gr.RunRecord]) -> None:
+def test_drift_moves_the_estimate_and_not_the_robot(
+    records: list[gr.RunRecord],
+) -> None:
     row = _row(records, "drift")
     assert row["trips"] == 0
     assert row["odom_rms_mm"] == pytest.approx(46.4, abs=0.5)
     assert row["odom_max_mm"] == pytest.approx(80.0, abs=0.5)
-    assert row["distance_m"] == pytest.approx(1.1686, abs=1e-3)   # 물리는 기준선 그대로
+    assert row["distance_m"] == pytest.approx(1.1686, abs=1e-3)  # 물리는 기준선 그대로
 
 
-def test_series_are_per_tick_and_pair_published_with_injected_odom(records: list[gr.RunRecord]) -> None:
+def test_series_are_per_tick_and_pair_published_with_injected_odom(
+    records: list[gr.RunRecord],
+) -> None:
     nominal = next(r for r in records if r.key == "nominal")
     drift = next(r for r in records if r.key == "drift")
     assert len(nominal.samples) == 200 and len(nominal.delays_ms) == 40
     assert all(s["injected_mm"] == 0.0 for s in nominal.samples)
     bias = [s["injected_mm"] for s in drift.samples]
     rms = math.sqrt(sum(v * v for v in bias) / len(bias))
-    assert rms == pytest.approx(46.4, abs=0.5)                    # 지표 odom_noise.rms 와 같은 정의
+    assert rms == pytest.approx(46.4, abs=0.5)  # 지표 odom_noise.rms 와 같은 정의
     assert max(bias) == pytest.approx(80.0, abs=0.5)
 
 
@@ -95,28 +103,35 @@ def test_build_report_writes_two_figures_markdown_html_and_metrics(
     assert "![주행 궤적 비교](trajectory_comparison.png)" in markdown
 
     html = paths["html"].read_text(encoding="utf-8")
-    assert html.count('<img src="data:image/png;base64,') == 2   # 한 파일로 공유 가능
-    assert html.count("<table>") == 6                            # 개요 + 시나리오 5
+    assert html.count('<img src="data:image/png;base64,') == 2  # 한 파일로 공유 가능
+    assert html.count("<table>") == 6  # 개요 + 시나리오 5
     assert "<script" not in html.lower()
 
 
 def test_metrics_json_renders_again_without_the_simulator(
     records: list[gr.RunRecord], tmp_path: Path
 ) -> None:
-    first = gr.build_report(records, tmp_path / "first", generated_at="2026-12-07 21:00")
+    first = gr.build_report(
+        records, tmp_path / "first", generated_at="2026-12-07 21:00"
+    )
     again = tmp_path / "again"
-    assert gr.main(
-        ["--metrics-in", str(first["metrics"]), "--out", str(again), "--no-metrics"]
-    ) == 0
+    assert (
+        gr.main(
+            ["--metrics-in", str(first["metrics"]), "--out", str(again), "--no-metrics"]
+        )
+        == 0
+    )
 
     assert (again / "report.html").exists()
-    assert not (again / "metrics.json").exists()                 # --no-metrics
+    assert not (again / "metrics.json").exists()  # --no-metrics
     loaded, meta = gr.load_metrics(first["metrics"])
     assert meta["seed"] == 0 and len(loaded) == 5
     assert [gr.summary_row(r) for r in loaded] == [gr.summary_row(r) for r in records]
 
 
-def test_report_still_renders_when_only_metrics_are_available(records: list[gr.RunRecord]) -> None:
+def test_report_still_renders_when_only_metrics_are_available(
+    records: list[gr.RunRecord],
+) -> None:
     metrics_only = [
         gr.RunRecord(
             key=r.key,
@@ -150,9 +165,15 @@ def test_percentile_matches_the_order_statistic_definition() -> None:
 
 
 def test_summary_row_tolerates_missing_metrics() -> None:
-    record = gr.RunRecord(key="empty", title="빈 실행", suite="x", documented="", metrics={})
+    record = gr.RunRecord(
+        key="empty", title="빈 실행", suite="x", documented="", metrics={}
+    )
     row = gr.summary_row(record)
-    assert row["trips"] is None and row["gap_max_ms"] is None and row["state_sequence"] == ""
+    assert (
+        row["trips"] is None
+        and row["gap_max_ms"] is None
+        and row["state_sequence"] == ""
+    )
 
 
 def test_markdown_to_html_keeps_tables_lists_and_quotes_apart() -> None:
@@ -177,4 +198,4 @@ def test_markdown_to_html_keeps_tables_lists_and_quotes_apart() -> None:
     assert "</ul>\n<blockquote>" in html
     assert "<table><thead><tr><th>a</th><th>b</th></tr></thead>" in html
     assert "<pre><code>echo hi</code></pre>" in html
-    assert "*x*" in html and "<em>" not in html        # 별표는 강조가 아니라 문자 그대로
+    assert "*x*" in html and "<em>" not in html  # 별표는 강조가 아니라 문자 그대로

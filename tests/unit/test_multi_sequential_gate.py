@@ -42,14 +42,16 @@ def test_constants_are_the_ones_the_article_names() -> None:
     assert SG.BAD_INDEX == {0: (), 1: (3,), 3: (1, 2, 3)}
     assert SG.N_MAX * SG.RUN_S / 60.0 == pytest.approx(82.17, abs=0.02)
     assert SG.METHOD_ERROR["BH_POCOCK"] == "FDR"
-    assert SG.METHOD_ERROR["BONF_OBF"] == "FWER" and SG.METHOD_ERROR["HOLM_OBF"] == "FWER"
+    assert (
+        SG.METHOD_ERROR["BONF_OBF"] == "FWER" and SG.METHOD_ERROR["HOLM_OBF"] == "FWER"
+    )
 
 
 def test_binomial_pmf_and_uncorrected_k_boundaries() -> None:
     pmf = SG.binom_pmf(189, 0.02)
     assert len(pmf) == 190
     assert pmf.sum() == pytest.approx(1.0, abs=1e-12)
-    assert pmf[0] == pytest.approx(0.98 ** 189, rel=1e-9)
+    assert pmf[0] == pytest.approx(0.98**189, rel=1e-9)
     zero = SG.binom_pmf(5, 0.0)
     assert zero[0] == 1.0 and zero.sum() == 1.0
     one = SG.binom_pmf(5, 1.0)
@@ -70,8 +72,12 @@ def test_spending_cum_hits_level_and_is_monotone() -> None:
     assert SG.spending_cum("obf", 1.0) == pytest.approx(0.025, abs=1e-12)
     assert SG.spending_cum("pocock", 1.0) == pytest.approx(0.025, abs=1e-12)
     assert SG.spending_cum("obf", 0.0) == 0.0 and SG.spending_cum("obf", -0.5) == 0.0
-    assert SG.spending_cum("obf", 0.25) == pytest.approx(1.0 - NormalDist().cdf(z / 0.5), abs=1e-12)
-    assert SG.spending_cum("pocock", 0.5) == pytest.approx(0.025 * np.log(1.0 + (np.e - 1.0) * 0.5))
+    assert SG.spending_cum("obf", 0.25) == pytest.approx(
+        1.0 - NormalDist().cdf(z / 0.5), abs=1e-12
+    )
+    assert SG.spending_cum("pocock", 0.5) == pytest.approx(
+        0.025 * np.log(1.0 + (np.e - 1.0) * 0.5)
+    )
     for spend in ("obf", "pocock"):
         vals = [SG.spending_cum(spend, t) for t in (0.1, 0.25, 0.5, 0.75, 1.0)]
         assert all(b >= a for a, b in zip(vals, vals[1:]))
@@ -88,10 +94,32 @@ def test_boundary_table_is_exact_and_within_level() -> None:
     assert bonf_obf["exact_cross"] == pytest.approx(0.2029, abs=0.002)
     assert bonf_poc["exact_cross"] == pytest.approx(0.2023, abs=0.002)
     # L=α (M=1) 은 #16 의 OBF·Pocock 경계와 같은 값이어야 한다
-    assert SG.boundary_table("obf", SG.ALPHA_SIDE)["hi"] == [10, 12, 16, 15, 14, 14, 17, 24]
-    assert SG.boundary_table("pocock", SG.ALPHA_SIDE)["hi"] == [4, 4, 5, 7, 8, 10, 16, 25]
-    assert SG.boundary_table("obf", SG.ALPHA_SIDE)["exact_cross"] == pytest.approx(2.3145, abs=0.002)
-    assert SG.boundary_table("pocock", SG.ALPHA_SIDE)["exact_cross"] == pytest.approx(2.1468, abs=0.002)
+    assert SG.boundary_table("obf", SG.ALPHA_SIDE)["hi"] == [
+        10,
+        12,
+        16,
+        15,
+        14,
+        14,
+        17,
+        24,
+    ]
+    assert SG.boundary_table("pocock", SG.ALPHA_SIDE)["hi"] == [
+        4,
+        4,
+        5,
+        7,
+        8,
+        10,
+        16,
+        25,
+    ]
+    assert SG.boundary_table("obf", SG.ALPHA_SIDE)["exact_cross"] == pytest.approx(
+        2.3145, abs=0.002
+    )
+    assert SG.boundary_table("pocock", SG.ALPHA_SIDE)["exact_cross"] == pytest.approx(
+        2.1468, abs=0.002
+    )
     # 어떤 레벨이든 실제 누적 기각 확률과 단계별 소비가 명목 예산 안에 있어야 한다
     for kind in ("obf", "pocock"):
         for level in (SG.ALPHA_SIDE / 12, SG.ALPHA_SIDE / 4, SG.ALPHA_SIDE):
@@ -113,10 +141,14 @@ def test_shock_params_make_pairwise_correlation_exact() -> None:
     assert e == pytest.approx(0.01, abs=1e-12)
     # Q + (1−Q)·e = p, 그리고 쌍 상관 Q(1−Q)(1−e)²/(p(1−p)) = ρ
     assert Q + (1.0 - Q) * e == pytest.approx(0.02, abs=1e-12)
-    assert Q * (1.0 - Q) * (1.0 - e) ** 2 / (0.02 * 0.98) == pytest.approx(0.5, abs=1e-12)
+    assert Q * (1.0 - Q) * (1.0 - e) ** 2 / (0.02 * 0.98) == pytest.approx(
+        0.5, abs=1e-12
+    )
     for rho in (0.25, 0.5, 0.75):
         Q, e = SG.shock_params(rho, 0.02)
-        assert Q * (1.0 - Q) * (1.0 - e) ** 2 / (0.02 * 0.98) == pytest.approx(rho, abs=1e-12)
+        assert Q * (1.0 - Q) * (1.0 - e) ** 2 / (0.02 * 0.98) == pytest.approx(
+            rho, abs=1e-12
+        )
 
 
 def test_simulate_counts_correlation_and_cumulative_counts() -> None:
@@ -128,7 +160,7 @@ def test_simulate_counts_correlation_and_cumulative_counts() -> None:
         # 누적 실패 수는 열람마다 늘어난다
         for prev, cur in zip(hist, hist[1:]):
             assert bool((cur >= prev).all())
-        corr = SG.empirical_corr(hist[-1], (1, 2, 3))     # S4 불량 3개(지터·드롭·재전송)
+        corr = SG.empirical_corr(hist[-1], (1, 2, 3))  # S4 불량 3개(지터·드롭·재전송)
         assert lo <= corr <= hi
         # 마지막 열람의 평균 실패율은 심은 값(정상 0.5 %, 불량 5 %) 근처다
         K = hist[-1].astype(float) / SG.N_MAX
@@ -153,9 +185,9 @@ def test_reject_mask_rules_and_correction_ordering() -> None:
 
     # 보정: 마지막 열람 BONF×OBF 경계 k≥28, BONF×Pocock k≥29
     K = np.zeros((3, M), dtype=np.int32)
-    K[0] = 27          # BONF 아무것도 아님 (27 < 28)
-    K[1] = 28          # BONF×OBF 는 기각, BONF×Pocock 은 못 넘음 (28 < 29)
-    K[2] = 29          # 둘 다 기각
+    K[0] = 27  # BONF 아무것도 아님 (27 < 28)
+    K[1] = 28  # BONF×OBF 는 기각, BONF×Pocock 은 못 넘음 (28 < 29)
+    K[2] = 29  # 둘 다 기각
     i_last = len(SG.LOOKS) - 1
     assert not SG.reject_mask("BONF_OBF", M, i_last, n_last, K[:1]).any()
     assert SG.reject_mask("BONF_OBF", M, i_last, n_last, K[1:2]).all()
@@ -164,7 +196,7 @@ def test_reject_mask_rules_and_correction_ordering() -> None:
 
     # Holm step-down: 1순위(α/12)를 넘은 지표만큼 다음 순위(α/11 …) 경계를 차례로 본다
     K = np.zeros((1, M), dtype=np.int32)
-    K[0, :3] = 30      # 3개가 30
+    K[0, :3] = 30  # 3개가 30
     holm = SG.reject_mask("HOLM_OBF", M, i_last, n_last, K)
     assert int(holm.sum()) == 3
     # BH: j번째 순위를 j·α/M 경계와 비교 — [28, 27, 0…] 이면 j=1(29)·j=2(28) 모두 못 넘어 0개.
@@ -211,7 +243,9 @@ def test_exact_dp_and_analytic_fwer_match_the_simulation() -> None:
     assert single["mean_runs"] == pytest.approx(765.0, abs=1e-9)
     assert naive["p_any"] == pytest.approx(7.6536, abs=0.001)
     assert naive["mean_runs"] == pytest.approx(724.73, abs=0.05)
-    assert bonf["p_any"] == pytest.approx(SG.boundary_table("obf", SG.ALPHA_SIDE)["exact_cross"], abs=1e-9)
+    assert bonf["p_any"] == pytest.approx(
+        SG.boundary_table("obf", SG.ALPHA_SIDE)["exact_cross"], abs=1e-9
+    )
     assert bonf["mean_runs"] == pytest.approx(764.22, abs=0.05)
     # p=0 이면 아무도 기각하지 못하고 765런을 꽉 채운다
     zero = SG.exact_dp_single("NAIVE", 0.0)
@@ -227,12 +261,16 @@ def test_evaluate_method_stops_at_first_rejection() -> None:
     single = SG.evaluate_method(hist, 12, "SINGLE", null_mask, bad_mask)
     naive = SG.evaluate_method(hist, 12, "NAIVE", null_mask, bad_mask)
     bonf = SG.evaluate_method(hist, 12, "BONF_OBF", null_mask, bad_mask)
-    assert single["mean_runs"] == 765.0 and single["fwer"] == pytest.approx(single["p_any"], abs=1e-9)
+    assert single["mean_runs"] == 765.0 and single["fwer"] == pytest.approx(
+        single["p_any"], abs=1e-9
+    )
     assert single["fwer"] == pytest.approx(23.8, abs=3.0)
     assert naive["fwer"] == pytest.approx(61.5, abs=3.5)
     assert naive["mean_runs"] < 450.0
     assert bonf["fwer"] <= 4.0
-    assert single["power_any"] is None and single["fdr"] == pytest.approx(single["fwer"], abs=1e-6)
+    assert single["power_any"] is None and single["fdr"] == pytest.approx(
+        single["fwer"], abs=1e-6
+    )
     # S2: 1개 지표(재전송률) 5 % 불량 — 검출력 96.9 %, FWER·FDR 0
     hist2 = SG.simulate_counts(SG.scenario_groups("S2"), 0.0, reps, SG._rng(56))
     bm = np.zeros(SG.M_FULL, dtype=bool)
@@ -260,13 +298,19 @@ def _fake_report() -> dict:
                         mean_runs=mean_runs,
                         mean_min=mean_runs * SG.RUN_S / 60.0,
                     )
-                grid[f"M{M}_rho{rho}"][scn] = dict(M=M, rho=float(rho), scn=scn,
-                                                    methods=methods)
-    return dict(grid=grid, reps=1234, seed_base=1,
-                env=dict(system="Linux", machine="x86_64", cpu=4, python="3.12", numpy="2.5.4"),
-                scenarios={k: dict(v) for k, v in SG.SCENARIOS.items()},
-                analytic=SG.analytic_checks(),
-                rhos=list(SG.RHOS), methods=list(SG.ALL_METHODS))
+                grid[f"M{M}_rho{rho}"][scn] = dict(
+                    M=M, rho=float(rho), scn=scn, methods=methods
+                )
+    return dict(
+        grid=grid,
+        reps=1234,
+        seed_base=1,
+        env=dict(system="Linux", machine="x86_64", cpu=4, python="3.12", numpy="2.5.4"),
+        scenarios={k: dict(v) for k, v in SG.SCENARIOS.items()},
+        analytic=SG.analytic_checks(),
+        rhos=list(SG.RHOS),
+        methods=list(SG.ALL_METHODS),
+    )
 
 
 def test_gate_criteria_directions_and_recommended_rules() -> None:
@@ -277,7 +321,10 @@ def test_gate_criteria_directions_and_recommended_rules() -> None:
     assert ev["green"] == list(SG.METHODS) and ev["ref_green"] == list(SG.EXTRA_METHODS)
     rows = ev["rows"]
     assert all(rows[m]["passed"] == 8 for m in SG.ALL_METHODS)
-    assert rows["BONF_POCOCK"]["reference"] is True and rows["BONF_OBF"]["reference"] is False
+    assert (
+        rows["BONF_POCOCK"]["reference"] is True
+        and rows["BONF_OBF"]["reference"] is False
+    )
     # SINGLE: 경계 23.8 % · 82.2분 · 절감 0 % → 5/8, 빨간 칸 셋
     rep = _fake_report()
     for M in SG.M_SWEEP:
@@ -296,7 +343,9 @@ def test_gate_criteria_directions_and_recommended_rules() -> None:
     assert ev2["green"] == ["NAIVE", "BONF_OBF", "HOLM_OBF", "BH_POCOCK"]
     assert ev2["green_cells"] == 37
     met = single["metrics"]
-    assert met["alpha_edge"] == pytest.approx(23.8) and met["savings"] == pytest.approx(0.0)
+    assert met["alpha_edge"] == pytest.approx(23.8) and met["savings"] == pytest.approx(
+        0.0
+    )
     # 판정은 표시값(소수 첫째 자리)으로: 94.96 % → 95.0 통과, 94.94 % → 94.9 빨강
     rep3 = _fake_report()
     rep3["grid"]["M12_rho0"]["S2"]["methods"]["BH_POCOCK"]["power_any"] = 94.96
@@ -309,7 +358,10 @@ def test_gate_criteria_directions_and_recommended_rules() -> None:
     text = mgate.render_text(ev, _fake_report())
     assert "무선 FW QA #17" in text and "실행 환경: Linux" in text
     assert "GREEN: SINGLE, NAIVE, BONF_OBF, HOLM_OBF, BH_POCOCK" in text
-    assert "5규칙 40/40칸 통과" in text and "참고 3규칙 GREEN: BONF_POCOCK, HOLM_POCOCK, BH_OBF" in text
+    assert (
+        "5규칙 40/40칸 통과" in text
+        and "참고 3규칙 GREEN: BONF_POCOCK, HOLM_POCOCK, BH_OBF" in text
+    )
     text2 = mgate.render_text(ev2, rep)
     assert "GREEN: NAIVE, BONF_OBF, HOLM_OBF, BH_POCOCK" in text2
     assert "5규칙 37/40칸 통과" in text2 and "SINGLE: 5/8" in text2

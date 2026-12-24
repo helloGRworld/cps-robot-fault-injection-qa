@@ -73,11 +73,17 @@ def test_a_optimal_design_is_deterministic_and_well_conditioned() -> None:
     F_a = S.scaled_fisher(S.THETA_TRUE, u)
     F_s = S.scaled_fisher(S.THETA_TRUE, S.design_step())
     import numpy as np
+
     assert np.linalg.cond(F_a) < np.linalg.cond(F_s) / 50.0
 
 
 def test_prbs_and_designs_have_bench_length() -> None:
-    for u in (S.design_const(), S.design_slow(), S.design_step(), S.design_prbs(seed=3)):
+    for u in (
+        S.design_const(),
+        S.design_slow(),
+        S.design_step(),
+        S.design_prbs(seed=3),
+    ):
         assert len(u) == S.N_BENCH
         assert max(abs(x) for x in u) <= 1.0
 
@@ -86,7 +92,11 @@ def test_prbs_and_designs_have_bench_length() -> None:
 def test_sysid_error_ordering(res: dict) -> None:
     d = res["sysid"]["designs"]
     assert d["none"]["rms_rel_err_pct"] >= 20.0
-    assert d["aopt"]["rms_rel_err_pct"] < d["step"]["rms_rel_err_pct"] < d["prbs"]["rms_rel_err_pct"]
+    assert (
+        d["aopt"]["rms_rel_err_pct"]
+        < d["step"]["rms_rel_err_pct"]
+        < d["prbs"]["rms_rel_err_pct"]
+    )
     assert d["aopt"]["rms_rel_err_pct"] <= 0.2
     assert d["const"]["cond_median"] > 1e6  # 정상상태 한 점은 파라미터가 강하게 얽힌다
 
@@ -139,12 +149,20 @@ def test_dr_ordering_and_tradeoff(res: dict) -> None:
     assert c["dr_sysid_prbs"]["success_pct"] >= 90.0
     assert c["dr_sysid_aopt"]["success_pct"] >= c["no_dr"]["success_pct"] + 60.0
     assert c["dr_sysid_aopt"]["p90_time_s"] <= c["dr_sim_15"]["p90_time_s"]
-    assert c["dr_sim_50"]["success_pct"] <= 50.0  # 과넓은 DR 은 느려서 데드라인에 걸린다
-    assert c["no_dr"]["outcomes"]["overshoot"] >= 100  # 지연을 모르는 DR 없음은 오버슈트로 죽는다
+    assert (
+        c["dr_sim_50"]["success_pct"] <= 50.0
+    )  # 과넓은 DR 은 느려서 데드라인에 걸린다
+    assert (
+        c["no_dr"]["outcomes"]["overshoot"] >= 100
+    )  # 지연을 모르는 DR 없음은 오버슈트로 죽는다
     # 시뮬레이터 노미널에서는 모두 성공하지만, DR 없음만 1.5 s 이하로 빠르다(느린 대가로 안전)
     for k, v in c.items():
         assert v["sim_nominal_outcome"] == "success"
-    assert c["no_dr"]["sim_nominal_time_s"] < c["dr_sysid_aopt"]["sim_nominal_time_s"] < c["dr_sim_50"]["sim_nominal_time_s"]
+    assert (
+        c["no_dr"]["sim_nominal_time_s"]
+        < c["dr_sysid_aopt"]["sim_nominal_time_s"]
+        < c["dr_sim_50"]["sim_nominal_time_s"]
+    )
 
 
 # ────────────────────────────── D. 능동 탐색 ──────────────────────────────
@@ -162,15 +180,22 @@ def test_exploration_ordering(res: dict) -> None:
     assert m["sim_calibrated"]["coverage_pct"] >= 85.0
     assert m["uniform"]["coverage_pct"] <= 5.0
     assert m["lhs"]["coverage_pct"] <= 5.0
-    assert m["sim_raw"]["coverage_pct"] <= 5.0  # 보정 안 된 시뮬레이터 경계는 0.1 어긋나 있다
+    assert (
+        m["sim_raw"]["coverage_pct"] <= 5.0
+    )  # 보정 안 된 시뮬레이터 경계는 0.1 어긋나 있다
     assert m["bisect_active"]["coverage_pct"] >= m["uniform"]["coverage_pct"]
-    assert m["sim_calibrated"]["coverage_pct"] >= 4.0 * m["bisect_active"]["coverage_pct"]
+    assert (
+        m["sim_calibrated"]["coverage_pct"] >= 4.0 * m["bisect_active"]["coverage_pct"]
+    )
     assert len(m["sim_calibrated"]["curve"]) == len(res["exploration"]["checkpoints"])
     assert m["sim_calibrated"]["curve"] == sorted(m["sim_calibrated"]["curve"])
 
 
 def test_exploration_residual_cliff(res: dict) -> None:
-    sweep = {round(x["residual"], 3): x["coverage_pct"] for x in res["exploration"]["residual_sweep"]}
+    sweep = {
+        round(x["residual"], 3): x["coverage_pct"]
+        for x in res["exploration"]["residual_sweep"]
+    }
     assert sweep[0.0] >= 85.0
     assert sweep[0.01] >= 85.0 and sweep[-0.01] >= 85.0
     assert sweep[0.02] <= 20.0 and sweep[-0.02] <= 20.0
@@ -186,12 +211,15 @@ def test_every_method_uses_the_full_budget(res: dict) -> None:
 # ────────────────────────────── E. 게이트 ──────────────────────────────
 def test_gate_is_all_green(res: dict) -> None:
     g = g18.evaluate(res)
-    assert g["green"], [c for grp in g["gates"].values() for c in grp["checks"] if not c["ok"]]
+    assert g["green"], [
+        c for grp in g["gates"].values() for c in grp["checks"] if not c["ok"]
+    ]
     assert g["total"] == 21 and g["passed"] == 21
 
 
 def test_gate_turns_red_when_calibration_is_removed(res: dict) -> None:
     import copy
+
     broken = copy.deepcopy(res)
     broken["exploration"]["methods"]["sim_calibrated"]["coverage_pct"] = 12.0
     broken["dr"]["conditions"]["dr_sysid_aopt"]["success_pct"] = 23.0

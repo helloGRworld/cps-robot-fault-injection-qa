@@ -40,8 +40,13 @@ wgate = _mod("gate")
 
 
 def _mean_of(runs: list[dict]) -> dict:
-    return {"metrics": {k: {"mean": float(np.mean([r[k] for r in runs]))}
-                        for k, v in runs[0].items() if isinstance(v, (int, float))}}
+    return {
+        "metrics": {
+            k: {"mean": float(np.mean([r[k] for r in runs]))}
+            for k, v in runs[0].items()
+            if isinstance(v, (int, float))
+        }
+    }
 
 
 # ───────────────────────────── 공통 픽스처 ─────────────────────────────
@@ -57,14 +62,14 @@ def day2_report() -> dict:
 
 @pytest.fixture(scope="module")
 def day3_report() -> dict:
-    return {v.key: _mean_of([d3.aggregate(v, s) for s in d3.SEEDS])
-            for v in d3.VARIANTS}
+    return {
+        v.key: _mean_of([d3.aggregate(v, s) for s in d3.SEEDS]) for v in d3.VARIANTS
+    }
 
 
 @pytest.fixture(scope="module")
 def day4_report() -> dict:
-    return {v.key: _mean_of([d4.simulate(v, s) for s in d4.SEEDS])
-            for v in d4.VARIANTS}
+    return {v.key: _mean_of([d4.simulate(v, s) for s in d4.SEEDS]) for v in d4.VARIANTS}
 
 
 @pytest.fixture(scope="module")
@@ -74,7 +79,13 @@ def day5_report() -> dict:
 
 # ══════════════════════════ #1 4계층 장애 주입 ══════════════════════════
 def test_day1_has_one_scenario_per_layer() -> None:
-    assert [sc.name for sc in d1.SCENARIOS] == ["baseline", "phy", "mac", "driver", "sdk"]
+    assert [sc.name for sc in d1.SCENARIOS] == [
+        "baseline",
+        "phy",
+        "mac",
+        "driver",
+        "sdk",
+    ]
 
 
 def test_day1_same_seed_is_the_same_run() -> None:
@@ -138,8 +149,8 @@ def test_day1_sdk_stall_shows_as_deadline_misses(day1_report: dict) -> None:
 def test_day1_naive_checks_stay_green_where_the_layer_moved() -> None:
     naive = {sc.name: d1.naive_checks(sc) for sc in d1.SCENARIOS}
     assert naive["baseline"]["passes"] == 3
-    assert naive["phy"]["passes"] == 3          # PHY CRC 가 100배 늘어도 세 검사는 통과
-    assert naive["mac"]["passes"] == 3          # MAC p95 4배 늘어도 세 검사는 통과
+    assert naive["phy"]["passes"] == 3  # PHY CRC 가 100배 늘어도 세 검사는 통과
+    assert naive["mac"]["passes"] == 3  # MAC p95 4배 늘어도 세 검사는 통과
     assert naive["driver"]["telemetry"]["pass"] is False
     assert naive["sdk"]["telemetry"]["pass"] is False
 
@@ -153,8 +164,10 @@ def test_day1_layer_gate_names_the_layer(day1_report: dict) -> None:
     assert gates["mac"]["red"] == ["mac_access_p95_le_10ms"]
     assert gates["driver"]["passed"] == 3
     assert gates["sdk"]["passed"] == 4
-    assert gates["sdk"]["red"] == ["driver_max_burst_le_2",
-                                    "sdk_deadline_miss_le_0_5pct"]
+    assert gates["sdk"]["red"] == [
+        "driver_max_burst_le_2",
+        "sdk_deadline_miss_le_0_5pct",
+    ]
 
 
 def test_day1_every_scenario_answers_the_same_six_criteria(day1_report: dict) -> None:
@@ -182,7 +195,7 @@ def test_day2_zeroized_before_flush_leaks_queued_frames() -> None:
     starts, sent, leak = d2.event_frames(a, 3, 0.0)
     assert len(starts) == 3
     assert len(sent) == 3
-    assert len(leak) == 2          # 제로화(0.05 ms) 뒤에 시작하는 2개는 0 키로 나간다
+    assert len(leak) == 2  # 제로화(0.05 ms) 뒤에 시작하는 2개는 0 키로 나간다
 
 
 def test_day2_gate_then_dma_then_flush_then_zero_leaks_nothing() -> None:
@@ -196,9 +209,9 @@ def test_day2_leak_numbers_follow_the_order(day2_report: dict) -> None:
     assert m["A"]["leak_frames"]["mean"] > 9000.0
     assert m["A"]["leak_event_pct"]["mean"] == pytest.approx(67.5, abs=0.2)
     assert m["B"]["leak_frames"]["mean"] == 0.0
-    assert m["C"]["leak_frames"]["mean"] > 100.0        # early ACK 를 DMA 완료로 착각
-    assert m["D"]["leak_frames"]["mean"] > 9000.0       # flush 를 워크큐로 미룸
-    assert m["E"]["leak_frames"]["mean"] == 0.0         # 잔여 큐 0 참조
+    assert m["C"]["leak_frames"]["mean"] > 100.0  # early ACK 를 DMA 완료로 착각
+    assert m["D"]["leak_frames"]["mean"] > 9000.0  # flush 를 워크큐로 미룸
+    assert m["E"]["leak_frames"]["mean"] == 0.0  # 잔여 큐 0 참조
 
 
 def test_day2_workqueue_defer_breaks_reconnect_budget(day2_report: dict) -> None:
@@ -235,7 +248,9 @@ def test_day2_depth_curve_grows_with_the_queue() -> None:
     assert rows["A"][0] == 0.0
     assert all(b >= a for a, b in zip(rows["A"], rows["A"][1:]))
     assert rows["B"] == [0.0] * len(rows["B"])
-    assert rows["D"][-1] > rows["A"][-1] or rows["D"][-1] == pytest.approx(rows["A"][-1], abs=1.1)
+    assert rows["D"][-1] > rows["A"][-1] or rows["D"][-1] == pytest.approx(
+        rows["A"][-1], abs=1.1
+    )
 
 
 # ══════════════════════ #3 재키잉 PN·Replay ══════════════════════
@@ -266,7 +281,7 @@ def test_day3_tx_pn_reset_only_is_a_silent_blackout(day3_report: dict) -> None:
     assert c["reuse"]["mean"] > 15000.0
     assert c["delivery_pct"]["mean"] == pytest.approx(74.0, abs=0.2)
     assert c["blackout_max_s"]["mean"] == pytest.approx(15.0, abs=0.1)
-    assert c["recoveries"]["mean"] > 0.0          # 워치독이 겨우 되살린다
+    assert c["recoveries"]["mean"] > 0.0  # 워치독이 겨우 되살린다
     assert c["replay_accepted"]["mean"] == 0.0
 
 
@@ -282,8 +297,12 @@ def test_day3_duplicate_msg3_guard_is_clean(day3_report: dict) -> None:
 def test_day3_gate_matrix(day3_report: dict) -> None:
     gates = wgate.summarize(wgate.day3_gates(day3_report))
     assert gates["A"]["passed"] == 2
-    assert gates["A"]["red"] == ["g1_duplicate_msg3_ignored", "g2_nonce_reuse_zero",
-                                 "g3_pn_monotonic_after_reinstall", "g4_replay_accepted_zero"]
+    assert gates["A"]["red"] == [
+        "g1_duplicate_msg3_ignored",
+        "g2_nonce_reuse_zero",
+        "g3_pn_monotonic_after_reinstall",
+        "g4_replay_accepted_zero",
+    ]
     assert gates["B"]["passed"] == 4
     assert gates["B"]["red"] == ["g1_duplicate_msg3_ignored", "g4_replay_accepted_zero"]
     assert gates["C"]["passed"] == 1
@@ -303,7 +322,9 @@ def test_day4_window_test() -> None:
     assert d4.in_window(512.0, 512.0, 8.0) is True
 
 
-def test_day4_zombie_state_keeps_ping_but_loses_group_traffic(day4_report: dict) -> None:
+def test_day4_zombie_state_keeps_ping_but_loses_group_traffic(
+    day4_report: dict,
+) -> None:
     a = day4_report["A"]["metrics"]
     assert a["ping_success_pct"]["mean"] == pytest.approx(100.0)
     assert a["arp_success_pct"]["mean"] < 2.0
@@ -312,7 +333,9 @@ def test_day4_zombie_state_keeps_ping_but_loses_group_traffic(day4_report: dict)
 
 
 def test_day4_all_fixed_variants_see_the_same_gtk_misses(day4_report: dict) -> None:
-    awake = {k: day4_report[k]["metrics"]["awake_misses"]["mean"] for k in ("A", "B", "C")}
+    awake = {
+        k: day4_report[k]["metrics"]["awake_misses"]["mean"] for k in ("A", "B", "C")
+    }
     assert awake["A"] == awake["B"] == awake["C"]
     assert day4_report["D"]["metrics"]["misses"]["mean"] == 0.0
 
@@ -414,9 +437,13 @@ def test_day5_prescan_and_ft_meet_every_budget(day5_report: dict) -> None:
 def test_day5_gate_matrix(day5_report: dict) -> None:
     gates = wgate.summarize(wgate.day5_gates(day5_report))
     assert gates["A"]["passed"] == 1
-    assert gates["A"]["red"] == ["g1_single_blackout_le_150ms", "g2_total_blackout_le_200ms",
-                                 "g3_beacon_loss_le_2pct", "g4_reconnect_burst_le_3",
-                                 "g6_worst_second_ge_70pct"]
+    assert gates["A"]["red"] == [
+        "g1_single_blackout_le_150ms",
+        "g2_total_blackout_le_200ms",
+        "g3_beacon_loss_le_2pct",
+        "g4_reconnect_burst_le_3",
+        "g6_worst_second_ge_70pct",
+    ]
     assert gates["B"]["passed"] == 0
     assert gates["C"]["passed"] == 0
     assert gates["D"]["passed"] == 6 and gates["D"]["red"] == []

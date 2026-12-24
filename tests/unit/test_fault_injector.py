@@ -42,7 +42,7 @@ def test_delay_queue_delivers_on_due_time_in_send_order():
     injector.transmit("cmd_vel", Twist(0.1, 0.0), 0.0)
     injector.transmit("cmd_vel", Twist(0.2, 0.0), 0.02)
 
-    assert injector.receive("cmd_vel", 0.099) == []          # 아직 도착 전
+    assert injector.receive("cmd_vel", 0.099) == []  # 아직 도착 전
     assert [c.linear_x for c in injector.receive("cmd_vel", 0.1)] == [0.1]
     assert injector.pending("cmd_vel") == 1
     assert [c.linear_x for c in injector.receive("cmd_vel", 0.12)] == [0.2]
@@ -60,7 +60,7 @@ def test_delay_statistics_are_measured_from_actual_residence():
     stats = _ch(injector.report(), "cmd_vel")
     measured = stats["delay_ms"]
     assert stats["delivered"] == 200
-    assert 45.0 <= measured["mean"] <= 155.0        # 0.1 ± 0.05 범위 안
+    assert 45.0 <= measured["mean"] <= 155.0  # 0.1 ± 0.05 범위 안
     assert measured["max"] <= 150.0 + 1e-6
     assert measured["p95"] <= measured["max"]
     # 도착 간격은 지연 자체보다 훨씬 고르다(재정렬 버퍼가 간격을 평탄화한다)
@@ -90,7 +90,10 @@ def _run_stream(seed: int, *, latency_s: float = 0.05) -> list:
     for i in range(200):
         injector.transmit("cmd_vel", Twist(0.3, float(i)), round(i * 0.01, 4))
     delivered = injector.receive("cmd_vel", 10.0)
-    return [(int(c.angular_z), round(c.linear_x, 12)) for c in sorted(delivered, key=lambda c: c.angular_z)]
+    return [
+        (int(c.angular_z), round(c.linear_x, 12))
+        for c in sorted(delivered, key=lambda c: c.angular_z)
+    ]
 
 
 def test_same_seed_reproduces_and_other_seed_differs():
@@ -170,7 +173,9 @@ def test_config_validation_rejects_nonsense():
 def test_a_dead_command_link_still_delivers_odometry():
     """상향이 전멸해도 하향 텔레메트리는 살아 있어야 한다 — 장애를 채널 단위로 격리한다."""
     injector = FaultInjector(
-        FaultConfig(seed=4, cmd=LinkFault(drop_rate=1.0), odom=LinkFault(latency_s=0.05))
+        FaultConfig(
+            seed=4, cmd=LinkFault(drop_rate=1.0), odom=LinkFault(latency_s=0.05)
+        )
     )
     for i in range(5):
         injector.transmit("cmd_vel", Twist(0.3, 0.0), i * 0.1)
@@ -191,13 +196,15 @@ def test_every_transmitted_frame_is_delivered_dropped_or_still_pending():
     for i in range(100):
         injector.transmit("cmd_vel", Twist(0.3, 0.0), i * 0.01)
         injector.transmit("odom", {"i": i}, i * 0.01)
-    injector.receive("cmd_vel", 0.5)   # 일부러 중간까지만 꺼낸다 — 남은 것은 '대기 중'
+    injector.receive("cmd_vel", 0.5)  # 일부러 중간까지만 꺼낸다 — 남은 것은 '대기 중'
     injector.receive("odom", 0.5)
     injector.receive("estop", 0.5)
 
     report = injector.report()
     for channel, stats in report["channels"].items():
-        assert stats["sent"] == stats["delivered"] + stats["dropped"] + stats["pending"], channel
+        assert (
+            stats["sent"] == stats["delivered"] + stats["dropped"] + stats["pending"]
+        ), channel
         assert stats["pending"] == injector.pending(channel)
     totals = report["totals"]
     assert totals["sent"] == sum(s["sent"] for s in report["channels"].values())
@@ -212,5 +219,7 @@ def test_every_transmitted_frame_is_delivered_dropped_or_still_pending():
 def test_unknown_channel_is_rejected_before_it_is_counted():
     injector = FaultInjector(FaultConfig(seed=0))
     with pytest.raises(KeyError):
-        injector.transmit("cmd_val", Twist(0.3, 0.0), 0.0)   # 오타는 조용히 사라지면 안 된다
+        injector.transmit(
+            "cmd_val", Twist(0.3, 0.0), 0.0
+        )  # 오타는 조용히 사라지면 안 된다
     assert all(stats.sent == 0 for stats in injector.stats.values())

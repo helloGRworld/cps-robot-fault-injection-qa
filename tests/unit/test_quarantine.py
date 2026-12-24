@@ -20,9 +20,17 @@ from experiments import quarantine as q
 REPEATS = 5
 
 
-def _night(no: int, failing: dict[str, int] | None = None, checks: tuple[str, ...] | None = None) -> dict:
+def _night(
+    no: int,
+    failing: dict[str, int] | None = None,
+    checks: tuple[str, ...] | None = None,
+) -> dict:
     failing = failing or {}
-    names = set(checks or ()) | set(failing) | {"nominal::command_applied", "timing::wake_p99_50hz"}
+    names = (
+        set(checks or ())
+        | set(failing)
+        | {"nominal::command_applied", "timing::wake_p99_50hz"}
+    )
     return {
         "night": no,
         "repeats": REPEATS,
@@ -54,7 +62,9 @@ def test_failures_outside_the_window_do_not_quarantine() -> None:
     for no in range(2, 8):  # 창(5밤)이 지나도록 통과
         board.run(no, _night(no))
     later = board.run(8, _night(8, {"timing::wake_p99_50hz": 1}))
-    assert later["verdict"] == "FLAKY", "6밤 전 실패는 창 밖이다 — 아직 격리할 근거가 없다"
+    assert later["verdict"] == "FLAKY", (
+        "6밤 전 실패는 창 밖이다 — 아직 격리할 근거가 없다"
+    )
 
 
 # ────────────────────────────── 회귀를 숨기지 않는다 ──────────────────────────────
@@ -101,7 +111,9 @@ def test_an_overdue_entry_turns_the_night_red_until_it_is_renewed() -> None:
 
 
 def test_consecutive_passes_promote_the_check_back_into_the_gate() -> None:
-    entry = q.Entry(check="timing::wake_p99_50hz", created="2026-12-01", review_by="2026-12-20")
+    entry = q.Entry(
+        check="timing::wake_p99_50hz", created="2026-12-01", review_by="2026-12-20"
+    )
     board = _board(entries=[entry])
     for no in range(1, 6):
         board.run(no, _night(no))
@@ -169,15 +181,23 @@ def test_one_repeat_produces_every_check_name() -> None:
 
 def test_seed_manifest_describes_two_different_kinds_of_debt() -> None:
     seed = q.seed_manifest([])
-    assert {e.check for e in seed} == {"timing::wake_p99_100hz", "legacy::scan_frame_timing"}
+    assert {e.check for e in seed} == {
+        "timing::wake_p99_100hz",
+        "legacy::scan_frame_timing",
+    }
     legacy = next(e for e in seed if e.check.startswith("legacy::"))
     assert legacy.review_by < "2026-12-16", "스위트에 없는 검사는 만료된 채로 남아 있다"
 
 
 def test_replay_runs_both_worlds_on_the_same_record() -> None:
-    nights = [_night(1, {"timing::wake_p99_50hz": 1}), _night(2, {"timing::wake_p99_50hz": 1})]
+    nights = [
+        _night(1, {"timing::wake_p99_50hz": 1}),
+        _night(2, {"timing::wake_p99_50hz": 1}),
+    ]
     payload = q.replay(nights, seed=[], renewals={})
     assert payload["summary"]["baseline_red"] == 2
-    assert payload["summary"]["policy_red"] == 1, "첫 실패만 빨간불, 두 번째는 격리와 함께 흡수"
+    assert payload["summary"]["policy_red"] == 1, (
+        "첫 실패만 빨간불, 두 번째는 격리와 함께 흡수"
+    )
     assert payload["summary"]["absorbed_failures"] == 1
     assert payload["nights"][1]["policy"]["verdict"] == "PASS_ABSORBED"

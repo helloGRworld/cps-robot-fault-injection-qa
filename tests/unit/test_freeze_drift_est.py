@@ -35,10 +35,23 @@ except ImportError:  # 저장소 루트가 sys.path 에 없을 때
 
 ROOT = Path(__file__).resolve().parents[2]
 
-_METRIC_KEYS = ("alarm_pct", "promotions_per_episode", "refusals_per_episode", "refreezes_per_episode",
-                "unfreezes_per_episode", "freeze_pct", "duty_pct", "mean_age", "mean_freeze_len",
-                "detect_200_pct", "median_delay", "late_alarm_pct", "frozen_pct",
-                "freeze_delay_median", "post_refreeze_alarm_pct")
+_METRIC_KEYS = (
+    "alarm_pct",
+    "promotions_per_episode",
+    "refusals_per_episode",
+    "refreezes_per_episode",
+    "unfreezes_per_episode",
+    "freeze_pct",
+    "duty_pct",
+    "mean_age",
+    "mean_freeze_len",
+    "detect_200_pct",
+    "median_delay",
+    "late_alarm_pct",
+    "frozen_pct",
+    "freeze_delay_median",
+    "post_refreeze_alarm_pct",
+)
 
 
 def _run_json() -> dict:
@@ -61,7 +74,7 @@ def test_constants_and_orthogonal_basis() -> None:
     assert np.allclose(F._S0.mean(axis=1), 0.0, atol=1e-10)
     assert np.allclose(F._XC.mean(axis=1), 0.0, atol=1e-10)
     assert np.allclose((F._XC * F._S0).sum(axis=1), 0.0, atol=1e-9)
-    assert np.allclose((F._XC ** 2).sum(axis=1), F._NXC, atol=1e-9)
+    assert np.allclose((F._XC**2).sum(axis=1), F._NXC, atol=1e-9)
 
 
 def test_seg_slope_matches_explicit_ols() -> None:
@@ -81,7 +94,7 @@ def test_seg_slope_matches_explicit_ols() -> None:
         Z = np.stack([np.ones(F.BLK_B), F.X_BLK, (b >= c).astype(float)], axis=1)
         B, *_ = np.linalg.lstsq(Z, U[0], rcond=None)
         e = U[0] - Z @ B
-        s = float((e ** 2).sum())
+        s = float((e**2).sum())
         if sse_best is None or s < sse_best:
             sse_best, best = s, (c, B)
     c_ols, B_ols = best
@@ -92,7 +105,8 @@ def test_seg_slope_matches_explicit_ols() -> None:
     assert r["jump"][0, 0] == pytest.approx(B_ols[2, 0] / F.G_BLK, rel=1e-6)
     assert r["alpha_pre"][0, 0] == pytest.approx(B_ols[0, 0] / F.G_BLK, rel=1e-6)
     assert r["line_t"][0, 0] == pytest.approx(
-        (r["alpha_pre"][0, 0] + r["beta"][0, 0] * F.T_CENTER_FROM_END), rel=1e-9)
+        (r["alpha_pre"][0, 0] + r["beta"][0, 0] * F.T_CENTER_FROM_END), rel=1e-9
+    )
     assert r["jump_ev"].shape == (n,) and r["tstat"].shape == (n,)
 
 
@@ -131,7 +145,9 @@ def test_seg_slope_recovers_drift_and_ignores_multivariate_drift_sign() -> None:
     # 드리프트는 계단 증거(jump_ev)를 만들지 않는다
     assert float(np.median(r1["jump_ev"])) < 1.5
     # 변화점 앞 직선은 창 끝 − 400.5틱(블록 39.5 중심)이 x=0 이다
-    assert F.T_CENTER_FROM_END + (F.BLK_B - 1) / 2.0 * F.BLK_L + F.BLK_L / 2.0 - 0.5 == pytest.approx(F.BLK_SPAN)
+    assert F.T_CENTER_FROM_END + (
+        F.BLK_B - 1
+    ) / 2.0 * F.BLK_L + F.BLK_L / 2.0 - 0.5 == pytest.approx(F.BLK_SPAN)
 
 
 def test_beta_plain_matches_plain_regression() -> None:
@@ -153,7 +169,7 @@ def test_split_stat_detects_step_position_and_ignores_drift() -> None:
     t = 1250
     z = D25.gen_ar1(rng, n, T, F.PHI)
     for i in range(n):
-        z[i, (t - F.W0) + 10 * F.BLK_L:, 0] += 2.5       # 창 시작 뒤 10블록
+        z[i, (t - F.W0) + 10 * F.BLK_L :, 0] += 2.5  # 창 시작 뒤 10블록
     cs1, _ = D25.rolling_sums(z)
     Tm, cb = F.split_stat(cs1, np.full(n, t))
     assert float(np.mean(Tm >= F.TH_SPLIT)) >= 0.95
@@ -239,13 +255,25 @@ def test_run_json_records_contract_fields() -> None:
     res = _run_json()
     c = res["constants"]
     assert c["th_track"] == 32.0 and c["th_jump"] == 1.5 and c["th_split"] == 31.0
-    assert c["c_grid"] == [4, 76] and c["split_grid"] == [4, 16] and c["lifetime_f"] == 1200
+    assert (
+        c["c_grid"] == [4, 76]
+        and c["split_grid"] == [4, 16]
+        and c["lifetime_f"] == 1200
+    )
     assert res["samples"]["slope"] == 6800 and res["samples"]["split"] == 8500
-    assert res["samples"]["loop_ticks"] == 11040000 and res["samples"]["boundary_ticks"] == 4968000
+    assert (
+        res["samples"]["loop_ticks"] == 11040000
+        and res["samples"]["boundary_ticks"] == 4968000
+    )
     assert len(res["slope"]["scenarios"]) == 8
     assert len(res["loop"]["rows"]) == 5 * 8
-    assert res["loop"]["policies"] == ["CAUSE_K_F1200", "TRACK_F1200", "TRACK_SPLIT_F1200",
-                                       "TRACK_NG_F1200", "NAIVE_F1200"]
+    assert res["loop"]["policies"] == [
+        "CAUSE_K_F1200",
+        "TRACK_F1200",
+        "TRACK_SPLIT_F1200",
+        "TRACK_NG_F1200",
+        "NAIVE_F1200",
+    ]
     assert len(res["boundary"]["rows"]) == 3 * 6
     assert res["boundary"]["gaps"] == [1000, 1100, 1200, 1300, 1400, 1500]
 
@@ -263,7 +291,7 @@ def test_recorded_slope_claims() -> None:
     assert sc["drift_002"]["gate_on_pct"] >= 90.0
     assert sc["d002_step2"]["beta0_median"] == pytest.approx(0.00205, abs=0.0001)
     assert sc["d002_step2"]["gate_on_pct"] == 100.0
-    assert sc["d004_step2"]["naive0_median"] > 0.0058      # 3W 차분은 계단만큼 부푼다
+    assert sc["d004_step2"]["naive0_median"] > 0.0058  # 3W 차분은 계단만큼 부푼다
 
 
 def test_recorded_split_claims() -> None:
@@ -281,20 +309,36 @@ def test_recorded_loop_claims() -> None:
     res = _run_json()
     rows = {(x["scenario"], x["policy"]): x for x in res["loop"]["rows"]}
     # 드리프트 위 계단 — 추적이 알람 부풂을 끈다
-    assert rows[("drift_step", "CAUSE_K_F1200")]["alarm_pct"] == pytest.approx(13.7565, abs=0.05)
-    assert rows[("drift_step", "TRACK_F1200")]["alarm_pct"] == pytest.approx(1.2457, abs=0.01)
-    assert rows[("drift_step", "TRACK_F1200")]["late_alarm_pct"] == pytest.approx(4.5, abs=0.05)
-    assert rows[("drift_step", "TRACK_F1200")]["post_refreeze_alarm_pct"] == pytest.approx(0.1671, abs=0.01)
+    assert rows[("drift_step", "CAUSE_K_F1200")]["alarm_pct"] == pytest.approx(
+        13.7565, abs=0.05
+    )
+    assert rows[("drift_step", "TRACK_F1200")]["alarm_pct"] == pytest.approx(
+        1.2457, abs=0.01
+    )
+    assert rows[("drift_step", "TRACK_F1200")]["late_alarm_pct"] == pytest.approx(
+        4.5, abs=0.05
+    )
+    assert rows[("drift_step", "TRACK_F1200")][
+        "post_refreeze_alarm_pct"
+    ] == pytest.approx(0.1671, abs=0.01)
     # 순수 계단 — 게이트가 꺼져 28편 그대로, 3W 차분은 계단을 흡수
     assert rows[("step", "TRACK_F1200")]["gate_on_checks_pct"] <= 1.0
-    assert rows[("step", "TRACK_F1200")]["late_alarm_pct"] == pytest.approx(4.5333, abs=0.05)
+    assert rows[("step", "TRACK_F1200")]["late_alarm_pct"] == pytest.approx(
+        4.5333, abs=0.05
+    )
     assert rows[("step", "NAIVE_F1200")]["late_alarm_pct"] <= 1.0
     assert rows[("step", "NAIVE_F1200")]["detect_200_pct"] <= 92.0
     # 정상 — 추적이 꺼져 있다
-    assert rows[("null", "TRACK_F1200")]["alarm_pct"] == rows[("null", "CAUSE_K_F1200")]["alarm_pct"]
+    assert (
+        rows[("null", "TRACK_F1200")]["alarm_pct"]
+        == rows[("null", "CAUSE_K_F1200")]["alarm_pct"]
+    )
     # 분할 가드는 드리프트 동결에서 오작동하지 않는다
     for scen in res["loop"]["scenarios"]:
-        assert rows[(scen, "TRACK_F1200")]["alarm_pct"] == rows[(scen, "TRACK_SPLIT_F1200")]["alarm_pct"]
+        assert (
+            rows[(scen, "TRACK_F1200")]["alarm_pct"]
+            == rows[(scen, "TRACK_SPLIT_F1200")]["alarm_pct"]
+        )
 
 
 def test_recorded_boundary_claims() -> None:
@@ -313,8 +357,11 @@ def test_recorded_boundary_claims() -> None:
 def test_gate29_is_green_on_recorded_run() -> None:
     res = _run_json()
     rep = g29.evaluate(res)
-    assert rep["green"], [(k, [c["label"] for c in s["checks"] if not c["ok"]])
-                          for k, s in rep["sections"].items() if not s["green"]]
+    assert rep["green"], [
+        (k, [c["label"] for c in s["checks"] if not c["ok"]])
+        for k, s in rep["sections"].items()
+        if not s["green"]
+    ]
     assert rep["passed"] == rep["total"] == 31
 
 

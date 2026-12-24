@@ -53,9 +53,11 @@ def test_reference_path_endpoints_and_monotone() -> None:
 
 
 def test_nominal_plant_never_slips_and_tracks_within_2mm() -> None:
-    ep = W.simulate_actual(64, np.random.default_rng(5), W.FAULTS["F0_nominal"], collect_trace=True)
+    ep = W.simulate_actual(
+        64, np.random.default_rng(5), W.FAULTS["F0_nominal"], collect_trace=True
+    )
     assert float(ep["slip_ticks"].sum()) == 0.0
-    assert float(ep["trace_c"][:, W.CARRY_START:W.CARRY_END].min()) == 1.0
+    assert float(ep["trace_c"][:, W.CARRY_START : W.CARRY_END].min()) == 1.0
     err_x = np.abs(ep["trace_p"][:, W.CARRY_END - 1, 0] - W.X_AMP).mean()
     err_y = np.abs(ep["trace_p"][:, W.CARRY_END - 1, 1] - W.Y_AMP).mean()
     assert err_x < 0.002 and err_y < 0.002
@@ -71,8 +73,12 @@ def test_noise_free_nominal_residual_is_zero_for_one_step(monkeypatch) -> None:
     assert np.abs(res).max() < 1e-12
 
 
-def test_slip_fault_starts_when_grip_limit_binds_and_mask_skips_two_ticks(monkeypatch) -> None:
-    monkeypatch.setattr(W, "P_GLITCH", 0.0)          # 구조 확인용 — 글리치가 3틱 연속을 끊지 않게
+def test_slip_fault_starts_when_grip_limit_binds_and_mask_skips_two_ticks(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(
+        W, "P_GLITCH", 0.0
+    )  # 구조 확인용 — 글리치가 3틱 연속을 끊지 않게
     ep = W.simulate_actual(8, np.random.default_rng(232101), W.FAULTS["F4_slip"])
     first = ep["slip_first"]
     assert np.all(first >= W.T_ON) and np.all(first < W.TICKS)
@@ -83,7 +89,11 @@ def test_slip_fault_starts_when_grip_limit_binds_and_mask_skips_two_ticks(monkey
     raw = ep["c_obs"][:, 1:] - cpred
     expected = np.zeros_like(raw)
     for t in range(2, raw.shape[1]):
-        hit = (raw[:, t] != 0.0) & (raw[:, t] == raw[:, t - 1]) & (raw[:, t] == raw[:, t - 2])
+        hit = (
+            (raw[:, t] != 0.0)
+            & (raw[:, t] == raw[:, t - 1])
+            & (raw[:, t] == raw[:, t - 2])
+        )
         expected[:, t] = np.where(hit, raw[:, t], 0.0)
     assert np.array_equal(res[:, :, 4], expected)
     assert (res[:, :, 4] <= 0.0).all()
@@ -109,7 +119,7 @@ def test_occlusion_freezes_observation_for_window(monkeypatch) -> None:
     ep = W.simulate_actual(2, np.random.default_rng(3), W.FAULTS["F3_occlusion"])
     lo, hi = W.T_ON, W.T_ON + W.OCC_LEN
     frozen = ep["p_obs"][:, lo:hi]
-    assert np.allclose(frozen, ep["p_obs"][:, lo - 1:lo])
+    assert np.allclose(frozen, ep["p_obs"][:, lo - 1 : lo])
     # 창이 끝나면 관측이 다시 움직인다
     assert not np.allclose(ep["p_obs"][:, hi], ep["p_obs"][:, lo - 1])
     # 가림 시나리오에서도 접촉 플래그 불일치는 생기지 않는다(관측 지연일 뿐 접촉은 유지)
@@ -131,7 +141,7 @@ def test_whitener_gives_expected_chi2_dof_on_calibration() -> None:
         assert z[:, :, k].mean() == pytest.approx(0.0, abs=0.01)
         assert z[:, :, k].std() == pytest.approx(1.0, abs=0.02)
     assert z[:, :, 4].std() == pytest.approx(0.0, abs=1e-9)
-    assert wh["sd"][4] == pytest.approx(W.CONTACT_VAR_FLOOR ** 0.5)
+    assert wh["sd"][4] == pytest.approx(W.CONTACT_VAR_FLOOR**0.5)
     assert np.allclose(wh["mu"], 0.0, atol=1e-3)
 
 
@@ -173,7 +183,7 @@ def test_horizon_amplifies_parametric_residual() -> None:
         res_cal = W.rollout_residuals(cal, H)
         wh = W.fit_whitener(res_cal)
         st = W.residual_stats(W.rollout_residuals(ep, H), wh)
-        means.append(float(st["d2"][:, W.T_ON:].mean()))
+        means.append(float(st["d2"][:, W.T_ON :].mean()))
     assert means == sorted(means) and means[3] > 2.0 * means[0]
 
 
@@ -197,8 +207,11 @@ def test_residual_signature_friction_velocity_and_slip_contact() -> None:
 def test_gate23_is_green_on_recorded_run() -> None:
     res = _run_json()
     rep = g23.evaluate(res)
-    assert rep["green"], [(n, [c["label"] for c in g["checks"] if not c["ok"]])
-                          for n, g in rep["gates"].items() if not g["green"]]
+    assert rep["green"], [
+        (n, [c["label"] for c in g["checks"] if not c["ok"]])
+        for n, g in rep["gates"].items()
+        if not g["green"]
+    ]
     assert rep["passed"] == rep["total"] == 44
 
 
@@ -219,7 +232,9 @@ def test_gate23_turns_red_when_one_step_blindness_claim_breaks() -> None:
 
 def test_gate23_turns_red_when_union_fpr_claim_breaks() -> None:
     res = copy.deepcopy(_run_json())
-    res["union"]["BONF_UNION"]["nominal_union_fpr_pct"] = res["union"]["NAIVE_UNION"]["nominal_union_fpr_pct"] + 1.0
+    res["union"]["BONF_UNION"]["nominal_union_fpr_pct"] = (
+        res["union"]["NAIVE_UNION"]["nominal_union_fpr_pct"] + 1.0
+    )
     rep = g23.evaluate(res)
     assert not rep["gates"]["tradeoff"]["green"]
 
@@ -235,6 +250,12 @@ def test_run_json_records_contract_fields() -> None:
     res = _run_json()
     assert res["constants"]["horizons"] == [1, 2, 4, 8]
     assert res["constants"]["detectors"] == ["CHI2", "EWMA", "CUSUM", "DIAG"]
-    assert set(res["detection"]) == {"F1_friction", "F2_load", "F3_occlusion", "F4_slip", "F5_wear"}
+    assert set(res["detection"]) == {
+        "F1_friction",
+        "F2_load",
+        "F3_occlusion",
+        "F4_slip",
+        "F5_wear",
+    }
     assert res["samples"]["episodes_total"] == 12500
     assert res["onset_ref_mean"]["F4_slip"] == pytest.approx(80.57, abs=0.01)

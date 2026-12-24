@@ -29,8 +29,16 @@ def burst_table():
 def test_constants_inherit_the_day21_contract() -> None:
     assert E.LOOKS == OG.LOOKS == (10, 20, 40, 80, 120, 189, 380, 765)
     assert E.THETA_OK == 2.0 and E.ALPHA_SIDE == 0.025
-    assert E.N_MAX == 765 and E.M_FULL == 12 and E.LEVEL == pytest.approx(E.ALPHA_SIDE / E.M_FULL)
-    assert len(E.SCENARIO_ORDER) == 9 and len(E.GOOD_SCENARIOS) == 4 and len(E.BAD_SCENARIOS) == 5
+    assert (
+        E.N_MAX == 765
+        and E.M_FULL == 12
+        and E.LEVEL == pytest.approx(E.ALPHA_SIDE / E.M_FULL)
+    )
+    assert (
+        len(E.SCENARIO_ORDER) == 9
+        and len(E.GOOD_SCENARIOS) == 4
+        and len(E.BAD_SCENARIOS) == 5
+    )
     assert len(E.METHODS) == 8 and E.EXTRA_METHODS == ("EB_X_BA_NF", "EB_2S")
     assert set(E.ALL_METHODS) == set(E.METHODS) | set(E.EXTRA_METHODS)
     for m in E.ALL_METHODS:
@@ -48,7 +56,9 @@ def test_per_metric_x2_sums_to_day19_dispersion_phi() -> None:
     for i in (2, 4, 6):
         X2 = E.per_metric_x2(h, i)
         assert X2.shape == (300, E.M_FULL)
-        assert np.allclose(X2.sum(axis=1) / (E.M_FULL * i), OG.dispersion_phi(h, i), rtol=1e-9)
+        assert np.allclose(
+            X2.sum(axis=1) / (E.M_FULL * i), OG.dispersion_phi(h, i), rtol=1e-9
+        )
 
 
 def test_phi_time_excl_mean_over_candidates_equals_pooled_dispersion() -> None:
@@ -118,7 +128,7 @@ def test_eb_x_boundary_for_bad_metric_is_narrower_than_stream_eb(priors) -> None
     h, _ = OG.simulate_scenario("B1", 500, np.random.default_rng(31))
     post_x = E.eb_posterior_x(h, 5, ebx)
     rho20 = SG20.eb_posterior(h, 5, eb20)["rho"]
-    bad = 3   # SG.BAD_INDEX[1]
+    bad = 3  # SG.BAD_INDEX[1]
     hi_x_bad = E._HI_OBF[E.snap_rho(post_x["rho"][:, bad]), 5]
     hi_eb = E._HI_OBF[E.snap_rho(rho20), 5]
     assert np.median(hi_x_bad) <= np.median(hi_eb)
@@ -146,7 +156,7 @@ def test_t1_stat_matches_definition_on_one_spike() -> None:
         k = int(round(d[j] * 0.02))
         acc = acc + (k if j < i else max(k, 0))
         hist.append(acc.copy())
-    hist[i] = hist[i] + 3   # 마지막 구간에만 +3 (T1 이 커진다)
+    hist[i] = hist[i] + 3  # 마지막 구간에만 +3 (T1 이 커진다)
     T1, X2, K = E.t1_stat(hist, i)
     assert T1.shape == (reps, E.M_FULL) and X2.shape == T1.shape and K.shape == T1.shape
     assert np.all(T1 <= X2 + 1e-9)
@@ -162,12 +172,20 @@ def test_burst_pvalue_k0_is_one_and_null_rate_is_controlled(burst_table) -> None
     p0, f0 = E.burst_pvalue(zero, i, burst_table)
     assert np.all(p0 == 1.0) and not f0.any()
     # 귀무(i.i.d. θ) 스트림에서 지표당 의심률은 명목 1 % 근처(표본 잡음 포함 3 % 이하)
-    h, _ = OG.simulate_iid([(tuple(range(E.M_FULL)), E.THETA)], reps, np.random.default_rng(41))
+    h, _ = OG.simulate_iid(
+        [(tuple(range(E.M_FULL)), E.THETA)], reps, np.random.default_rng(41)
+    )
     _, flag = E.burst_pvalue(h, i, burst_table)
     assert flag.mean() < 0.03
     # 버스트 스트림(λ=0.30)에서는 의심률이 훨씬 높다
-    hb, _ = OG.simulate_burst([(tuple(range(E.M_FULL)), 0.015)], 0.30, 12, 0.35, reps,
-                              np.random.default_rng(42))
+    hb, _ = OG.simulate_burst(
+        [(tuple(range(E.M_FULL)), 0.015)],
+        0.30,
+        12,
+        0.35,
+        reps,
+        np.random.default_rng(42),
+    )
     f1, p1, T1 = E.burst_flags(hb, i, burst_table)
     assert f1.shape == (reps, E.M_FULL)
     assert f1.mean() > 0.03
@@ -192,7 +210,9 @@ def test_evaluate_fixed_rules_keys_and_values(priors, burst_table) -> None:
     assert g1["p_block"] < 5.0
 
 
-def test_eb_adapt_switches_from_look6_and_eb_x_ba_from_look5(priors, burst_table) -> None:
+def test_eb_adapt_switches_from_look6_and_eb_x_ba_from_look5(
+    priors, burst_table
+) -> None:
     eb20, ebx = priors
     reps = 400
     h, _ = OG.simulate_scenario("B1", reps, np.random.default_rng(61))
@@ -213,7 +233,9 @@ def test_eb_adapt_switches_from_look6_and_eb_x_ba_from_look5(priors, burst_table
     assert ba3["guard_stream_pct"] > 30.0 and nf["guard_stream_pct"] == 0.0
 
 
-def test_eb_x_improves_acute_detection_and_costs_burst_alpha(priors, burst_table) -> None:
+def test_eb_x_improves_acute_detection_and_costs_burst_alpha(
+    priors, burst_table
+) -> None:
     eb20, ebx = priors
     reps = 500
     h, _ = OG.simulate_scenario("B1", reps, np.random.default_rng(71))
@@ -253,9 +275,16 @@ def test_pooled_reliability_formulas() -> None:
     grid = {}
     for s in E.SCENARIO_ORDER:
         good = E.SCENARIOS[s]["good"]
-        grid[s] = {"methods": {"X": dict(
-            p_block=2.0 if good else 80.0, power_any=None if good else 80.0,
-            wrong_reason=None if good else 4.0, mean_runs=600.0)}}
+        grid[s] = {
+            "methods": {
+                "X": dict(
+                    p_block=2.0 if good else 80.0,
+                    power_any=None if good else 80.0,
+                    wrong_reason=None if good else 4.0,
+                    mean_runs=600.0,
+                )
+            }
+        }
     rel = E.pooled_reliability(grid, "X")
     assert rel["false_alarm"] == pytest.approx(2.0)
     assert rel["detection"] == pytest.approx(80.0)
@@ -270,8 +299,15 @@ def test_evidence_and_adaptive_profiles_keys(priors, burst_table) -> None:
     ev = E.evidence_profile(hists, eb20, ebx, burst_table)["G1"]
     assert set(ev) == {"4", "5", "6", "7"}
     v = ev["6"]
-    for k in ("fixed_hi", "hi_eb_med", "hi_x_top_med", "log_yc_full_med",
-              "log_yc_x_top_med", "burst_flag_cell_pct", "burst_flag_stream_pct"):
+    for k in (
+        "fixed_hi",
+        "hi_eb_med",
+        "hi_x_top_med",
+        "log_yc_full_med",
+        "log_yc_x_top_med",
+        "burst_flag_cell_pct",
+        "burst_flag_stream_pct",
+    ):
         assert k in v and np.isfinite(v[k])
     ap = E.adaptive_profile(hists, eb20, ebx, burst_table)["G1"]
     assert set(ap) == {"5", "6", "7"}
@@ -286,7 +322,12 @@ def test_gate_evaluations_flags_criteria_and_extras() -> None:
         rep["grid"][s] = {"good": E.SCENARIOS[s]["good"], "methods": {}}
         for m in E.ALL_METHODS:
             rep["grid"][s]["methods"][m] = dict(
-                p_block=1.0, power_any=50.0, miss_pct=50.0, wrong_reason=1.0, mean_runs=700.0)
+                p_block=1.0,
+                power_any=50.0,
+                miss_pct=50.0,
+                wrong_reason=1.0,
+                mean_runs=700.0,
+            )
     for m in E.ALL_METHODS:
         rep["reliability"][m] = dict(savings=10.0)
     ev = G22.evaluate(rep)
@@ -298,10 +339,22 @@ def test_gate_evaluations_flags_criteria_and_extras() -> None:
     assert row["passed"] == 5
     assert set(row["red"]) == {"miss_acute", "miss_ramp", "savings"}
     assert G22.RECOMMENDED == ("EB_X_BA",)
-    assert G22.CRIT_KEYS == ["alpha_edge", "alpha_norm", "miss_acute", "alpha_drift",
-                             "alpha_burst", "miss_ramp", "misattrib", "savings"]
+    assert G22.CRIT_KEYS == [
+        "alpha_edge",
+        "alpha_norm",
+        "miss_acute",
+        "alpha_drift",
+        "alpha_burst",
+        "miss_ramp",
+        "misattrib",
+        "savings",
+    ]
     met = G22.metrics_for(rep, "OBF")
-    assert met["alpha_edge"] == 1.0 and met["miss_acute"] == 50.0 and met["savings"] == 10.0
+    assert (
+        met["alpha_edge"] == 1.0
+        and met["miss_acute"] == 50.0
+        and met["savings"] == 10.0
+    )
     # 총점 합산 — 8규칙 모두 5/8 이라 GREEN 은 없다
     assert ev["green_cells"] == 8 * 5
     assert ev["green"] == [] and ev["extra_green"] == []

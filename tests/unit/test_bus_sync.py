@@ -75,7 +75,9 @@ def test_periodic_blocks_none_is_empty() -> None:
 def test_bus_occupancy_from_the_spec() -> None:
     assert bs.bus_occupancy_pct(bs.SCENARIOS["S0"]["spi"]) == pytest.approx(4.0)
     assert bs.bus_occupancy_pct(bs.SCENARIOS["S2"]["spi"]) == pytest.approx(72.0)
-    assert bs.bus_occupancy_pct(bs.SCENARIOS["S3"]["sdio"]) == pytest.approx(25 / 45 * 100, abs=0.1)
+    assert bs.bus_occupancy_pct(bs.SCENARIOS["S3"]["sdio"]) == pytest.approx(
+        25 / 45 * 100, abs=0.1
+    )
     assert bs.bus_occupancy_pct(None) == 0.0
 
 
@@ -102,7 +104,7 @@ def test_scenario_blocks_are_merged_and_sorted() -> None:
     blocks = bs.scenario_blocks(bs.SCENARIOS["S2"])
     assert len(blocks) > 0
     assert np.all(np.diff(blocks[:, 0]) > 0)
-    assert np.all(blocks[1:, 0] > blocks[:-1, 1])          # no overlap survives the merge
+    assert np.all(blocks[1:, 0] > blocks[:-1, 1])  # no overlap survives the merge
 
 
 # ────────────────────────────── 로그 사건 스트림 ──────────────────────────────
@@ -153,7 +155,7 @@ def test_uart_occupancy_counts_only_transmitted_lines() -> None:
     r = bs.simulate(bs.SCENARIOS["S1"], 12)
     expect = 100.0 * r["received"] * bs.LINE_TX_MS / bs.RUN_MS
     assert r["uart_occ_pct"] == pytest.approx(expect, rel=1e-9)
-    assert r["uart_occ_pct"] < 60.0                     # loss hides inside the occupancy budget
+    assert r["uart_occ_pct"] < 60.0  # loss hides inside the occupancy budget
 
 
 def test_spi_burst_is_over_the_occupancy_budget_and_delays_the_logger() -> None:
@@ -177,7 +179,7 @@ def test_drift_one_shot_leaves_the_offset_at_150_ppm_times_600_s() -> None:
     assert r["drift_est_ppm"] == 0.0
     assert r["drift_err_ppm"] == pytest.approx(150.0)
     assert r["sync_gap_s"] == pytest.approx(bs.RUN_S)
-    assert 80.0 < r["resid_p99_ms"]["M3"] < 100.0        # 150 ppm × 600 s = 90 ms
+    assert 80.0 < r["resid_p99_ms"]["M3"] < 100.0  # 150 ppm × 600 s = 90 ms
     assert r["resid_p99_ms"]["M1"] == pytest.approx(88.0, abs=3.0)
 
 
@@ -221,7 +223,7 @@ def test_offset_curve_bins_cover_the_run() -> None:
     c = r["offset_curve"]
     assert len(c["t_s"]) == len(c["m1_ms"]) == len(c["m3_ms"]) == 20
     assert c["t_s"][0] == pytest.approx(15.0)
-    assert c["m1_ms"][-1] > c["m1_ms"][0] + 50.0          # the boot-only offset grows
+    assert c["m1_ms"][-1] > c["m1_ms"][0] + 50.0  # the boot-only offset grows
 
 
 def test_ring_size_trades_loss_for_wait() -> None:
@@ -247,10 +249,22 @@ def test_gate_keys_match_the_labels() -> None:
 
 
 def test_gate_accepts_a_value_exactly_at_the_limit() -> None:
-    m = dict(bus_occ_pct=60.0, bus_occ_who="SPI", uart_occ_pct=10.0, spi_occ_pct=60.0,
-             sdio_occ_pct=1.0, loss_pct=0.1, produced=1000, received=999,
-             queue_p99_ms=20.0, resid_p99_ms={"M3": 15.0}, drift_err_ppm=10.0,
-             drift_est_ppm=10.0, drift_true_ppm=0.0, sync_gap_s=2.0)
+    m = dict(
+        bus_occ_pct=60.0,
+        bus_occ_who="SPI",
+        uart_occ_pct=10.0,
+        spi_occ_pct=60.0,
+        sdio_occ_pct=1.0,
+        loss_pct=0.1,
+        produced=1000,
+        received=999,
+        queue_p99_ms=20.0,
+        resid_p99_ms={"M3": 15.0},
+        drift_err_ppm=10.0,
+        drift_est_ppm=10.0,
+        drift_true_ppm=0.0,
+        sync_gap_s=2.0,
+    )
     assert bs.evaluate(m)["passed"] == 6
 
 
@@ -286,12 +300,34 @@ def test_the_red_set_is_different_for_each_failing_scenario(per: dict) -> None:
 
 
 def test_gate_cli_exit_codes_match_the_scenario() -> None:
-    ok = subprocess.run([sys.executable, "-m", "experiments.wireless.day12.gate",
-                         "--scn", "S0", "--seeds", "1"],
-                        cwd=REPO, capture_output=True, text=True)
-    bad = subprocess.run([sys.executable, "-m", "experiments.wireless.day12.gate",
-                          "--scn", "S2", "--seeds", "1"],
-                         cwd=REPO, capture_output=True, text=True)
+    ok = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "experiments.wireless.day12.gate",
+            "--scn",
+            "S0",
+            "--seeds",
+            "1",
+        ],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    )
+    bad = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "experiments.wireless.day12.gate",
+            "--scn",
+            "S2",
+            "--seeds",
+            "1",
+        ],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    )
     assert ok.returncode == 0 and "S0: 6/6" in ok.stdout
     assert bad.returncode == 1 and "RED" in bad.stdout and "S2: 3/6" in bad.stdout
 
@@ -313,8 +349,8 @@ def test_ring_sweep_loss_falls_while_max_wait_rises(report: dict) -> None:
     wait = [e["queue_max_ms"] for e in sw]
     assert all(a >= b for a, b in zip(loss, loss[1:]))
     assert all(a <= b for a, b in zip(wait, wait[1:]))
-    assert sw[-1]["loss_pct"] > 1.0                      # 64 KB still loses lines
-    assert sw[-1]["queue_max_ms"] > 5000.0               # and waits seconds
+    assert sw[-1]["loss_pct"] > 1.0  # 64 KB still loses lines
+    assert sw[-1]["queue_max_ms"] > 5000.0  # and waits seconds
 
 
 def test_burst_sweep_keeps_occupancy_and_grows_wait(report: dict) -> None:

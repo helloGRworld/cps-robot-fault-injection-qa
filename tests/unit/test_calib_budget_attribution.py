@@ -58,7 +58,10 @@ def test_f_quantile_cdf_roundtrip_and_monotone() -> None:
         x = W.f_quantile(0.999, 6, d2)
         assert W.f_cdf(x, 6, d2) == pytest.approx(0.999, abs=1e-6)
     # F 보정 임계값 c(W) = 6(W−1)/(W−6)·F(6,W−6) — W 가 클수록 χ²₆ 22.458 로 수렴하는 단조 감소
-    cs = [6 * (w - 1) / (w - 6) * W.f_quantile(0.999, 6, w - 6) for w in (50, 100, 200, 400, 800, 1600)]
+    cs = [
+        6 * (w - 1) / (w - 6) * W.f_quantile(0.999, 6, w - 6)
+        for w in (50, 100, 200, 400, 800, 1600)
+    ]
     assert all(cs[i] > cs[i + 1] for i in range(5))
     assert cs[0] > 25.0 and cs[-1] < 22.9 and cs[-1] > 22.4577
 
@@ -77,7 +80,14 @@ def test_r_corr_positive_definite_and_groups() -> None:
     assert np.allclose(W.R_CORR, W.R_CORR.T) and np.allclose(np.diag(W.R_CORR), 1.0)
     covered = sorted(i for g in W.GROUP_IDS for i in W.GROUPS[g])
     assert covered == list(range(W.D))
-    assert [W.COMP_GROUP[i] for i in range(W.D)] == ["POS", "POS", "VEL", "VEL", "TOR", "CON"]
+    assert [W.COMP_GROUP[i] for i in range(W.D)] == [
+        "POS",
+        "POS",
+        "VEL",
+        "VEL",
+        "TOR",
+        "CON",
+    ]
     assert W.R_CORR[4, 5] == pytest.approx(-0.60)
 
 
@@ -89,8 +99,12 @@ def test_gen_ar1_marginal_variance_lag_and_cross_correlation() -> None:
     lag1 = float((z[:, 1:] * z[:, :-1]).sum() / (z[:, :-1] ** 2).sum())
     assert lag1 == pytest.approx(0.6, abs=0.02)
     # 성분 상관이 R 을 따른다 (px–vx 0.50, torque–contact −0.60)
-    assert float(np.corrcoef(z[..., 0].ravel(), z[..., 2].ravel())[0, 1]) == pytest.approx(0.50, abs=0.02)
-    assert float(np.corrcoef(z[..., 4].ravel(), z[..., 5].ravel())[0, 1]) == pytest.approx(-0.60, abs=0.02)
+    assert float(
+        np.corrcoef(z[..., 0].ravel(), z[..., 2].ravel())[0, 1]
+    ) == pytest.approx(0.50, abs=0.02)
+    assert float(
+        np.corrcoef(z[..., 4].ravel(), z[..., 5].ravel())[0, 1]
+    ) == pytest.approx(-0.60, abs=0.02)
 
 
 def test_d2_with_true_cov_mean_is_chi2_six() -> None:
@@ -101,11 +115,14 @@ def test_d2_with_true_cov_mean_is_chi2_six() -> None:
 
 
 def test_rolling_sums_and_window_estimate_match_direct() -> None:
-    r = np.random.default_rng(13).standard_normal((4, 80, 6)) @ np.linalg.cholesky(W.R_CORR).T
+    r = (
+        np.random.default_rng(13).standard_normal((4, 80, 6))
+        @ np.linalg.cholesky(W.R_CORR).T
+    )
     cs1, cs2 = W.rolling_sums(r)
     t, Wn = 60, 25
     m, inv = W.window_estimate(cs1, cs2, t, Wn)
-    win = r[:, t - Wn:t, :]
+    win = r[:, t - Wn : t, :]
     m_direct = win.mean(axis=1)
     S_direct = np.stack([np.cov(win[i].T, ddof=1) for i in range(r.shape[0])])
     assert np.allclose(m, m_direct)
@@ -123,7 +140,7 @@ def test_myt_conditional_terms_are_chi2_one_under_null() -> None:
         assert float(cond[:, j].mean()) == pytest.approx(1.0, abs=0.04)  # χ²₁ 평균 1
     # 독립(R=I)이면 조건부 기여는 z_j² 그대로
     zi = rng.standard_normal((10, 6))
-    assert np.allclose(W.myt_conditional_terms(zi, np.eye(6)), zi ** 2)
+    assert np.allclose(W.myt_conditional_terms(zi, np.eye(6)), zi**2)
 
 
 def test_myt_conditional_terms_pick_torque_under_contact_coupling() -> None:
@@ -154,7 +171,9 @@ def test_myt_ordered_terms_sum_to_d2_and_depend_on_order() -> None:
     zt = z.copy()
     zt[:, 4] += 3.0
     ot = W.myt_ordered_terms(zt)
-    assert float(ot[:, 5].mean()) > 5.0  # 뒤따르는 접촉 항이 토크 이동의 예측 불일치를 받는다
+    assert (
+        float(ot[:, 5].mean()) > 5.0
+    )  # 뒤따르는 접촉 항이 토크 이동의 예측 불일치를 받는다
 
 
 def test_group_conditional_scores_add_up_to_d2() -> None:
@@ -205,8 +224,11 @@ def test_run_episodes_guard_delays_refit_one_cycle() -> None:
 def test_gate25_is_green_on_recorded_run() -> None:
     res = _run_json()
     rep = g25.evaluate(res)
-    assert rep["green"], [(k, [c["label"] for c in s["checks"] if not c["ok"]])
-                          for k, s in rep["sections"].items() if not s["green"]]
+    assert rep["green"], [
+        (k, [c["label"] for c in s["checks"] if not c["ok"]])
+        for k, s in rep["sections"].items()
+        if not s["green"]
+    ]
     assert rep["passed"] == rep["total"] == 39
 
 
@@ -229,7 +251,12 @@ def test_gate25_turns_red_when_drift_claim_breaks() -> None:
 def test_gate25_turns_red_when_guard_claim_breaks() -> None:
     res = copy.deepcopy(_run_json())
     for row in res["drift"]["rows"]:
-        if row["scenario"] == "step_fault" and row["W"] == 200 and row["K"] == 100 and not row["guard"]:
+        if (
+            row["scenario"] == "step_fault"
+            and row["W"] == 200
+            and row["K"] == 100
+            and not row["guard"]
+        ):
             row["late_alarm_pct"] = 5.0
     rep = g25.evaluate(res)
     assert not rep["sections"]["step_guard"]["green"] and not rep["green"]
@@ -246,7 +273,14 @@ def test_run_json_records_contract_fields() -> None:
     res = _run_json()
     assert res["constants"]["D"] == 6 and res["constants"]["phi"] == 0.3
     assert res["constants"]["groups"] == ["POS", "VEL", "TOR", "CON"]
-    assert res["constants"]["components"] == ["pos_x", "pos_y", "vel_x", "vel_y", "torque", "contact"]
+    assert res["constants"]["components"] == [
+        "pos_x",
+        "pos_y",
+        "vel_x",
+        "vel_y",
+        "torque",
+        "contact",
+    ]
     assert set(res["window_tail"]) == {"25", "50", "100", "200", "400", "800", "1600"}
     assert res["samples"]["window_tail"] == 352500
     assert res["samples"]["drift_episodes"] == 15000

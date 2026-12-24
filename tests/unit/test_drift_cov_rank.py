@@ -31,8 +31,16 @@ def test_constants_inherit_the_day24_contract() -> None:
     assert D25.M_FULL == 12 and D25.N_MAX == 765 and D25.THETA_OK == 2.0
     assert len(D25.SCENARIO_ORDER) == 9 and len(D25.GOOD_SCENARIOS) == 4
     assert len(D25.METHODS) == 8 and len(D25.EXTRA_METHODS) == 4
-    assert D25.METHODS == ("OBF", "KD15", "EB_OBF", "EB_X", "EB_X_DS",
-                           "EB_X_DS_CK", "EB_X_PF", "EB_X_DC_RR")
+    assert D25.METHODS == (
+        "OBF",
+        "KD15",
+        "EB_OBF",
+        "EB_X",
+        "EB_X_DS",
+        "EB_X_DS_CK",
+        "EB_X_PF",
+        "EB_X_DC_RR",
+    )
     assert set(D25.ALL_METHODS) == set(D25.METHODS) | set(D25.EXTRA_METHODS)
     for m in D25.ALL_METHODS:
         assert m in D25.METHOD_KIND and m in D25.METHOD_LABELS and m in D25.METHOD_ERROR
@@ -54,7 +62,9 @@ def test_residuals_mult_shape_and_zero_sum() -> None:
     q = np.array(D25.INTERVALS[: i + 1], dtype=float) / D25.LOOKS[i]
     # Σ (k_j − K q_j) = 0 이므로 √(K q_j (1−q_j)) r_j 의 합이 0 이다.
     K = h[i].astype(float)
-    lhs = (R * np.sqrt(K[:, :, None] * q[None, None, :] * (1 - q[None, None, :]))).sum(axis=-1)
+    lhs = (R * np.sqrt(K[:, :, None] * q[None, None, :] * (1 - q[None, None, :]))).sum(
+        axis=-1
+    )
     assert np.abs(lhs).max() < 1e-6
     # 영가설 아래 K≥1 지표의 r² 평균은 1 근처
     assert 0.7 < float((R[h[i] > 0] ** 2).mean()) < 1.4
@@ -69,6 +79,7 @@ def test_residuals_mult_zero_when_k_is_zero() -> None:
 # ── 3. Spearman · 런 통계 ────────────────────────────────────────────────────
 def test_spearman_rows_known_values_and_tie_handling() -> None:
     import numpy as _np
+
     # 완전 증가: ρ=1, 완전 감소: ρ=−1, 대칭 ties: 0
     inc = _np.array([[1.0, 2.0, 3.0, 4.0]])
     dec = _np.array([[4.0, 3.0, 2.0, 1.0]])
@@ -82,12 +93,14 @@ def test_spearman_rows_known_values_and_tie_handling() -> None:
 
 
 def test_runs_rows_counts_sign_runs() -> None:
-    R = np.array([
-        [1.0, 2.0, 3.0, 4.0],      # + + + + → 1
-        [1.0, -1.0, 1.0, -1.0],    # + − + − → 4
-        [-1.0, -2.0, 0.0, 1.0],    # − − + + (≥0 은 +) → 2
-        [0.0, 0.0, 0.0, 0.0],      # 전부 + → 1
-    ])
+    R = np.array(
+        [
+            [1.0, 2.0, 3.0, 4.0],  # + + + + → 1
+            [1.0, -1.0, 1.0, -1.0],  # + − + − → 4
+            [-1.0, -2.0, 0.0, 1.0],  # − − + + (≥0 은 +) → 2
+            [0.0, 0.0, 0.0, 0.0],  # 전부 + → 1
+        ]
+    )
     assert D25._runs_rows(R).tolist() == [1, 4, 2, 1]
 
 
@@ -137,12 +150,12 @@ def test_rr_screen_stats_detects_late_trend(fitted) -> None:
     late = [0, 0, 1, 2, 4, 8]
     for j in range(i + 1):
         acc = acc.copy()
-        acc[:, :] += late[j]   # 12지표 모두 늦은 구간으로 갈수록 커지는 실패 수
+        acc[:, :] += late[j]  # 12지표 모두 늦은 구간으로 갈수록 커지는 실패 수
         hist.append(acc.copy())
     sr, su = D25.rr_screen_stats(hist, i, rr)
     assert np.all(np.isfinite(sr)) and np.all(np.isfinite(su))
-    assert np.all(sr > 2.0)          # 조건부 Spearman 상측 mid-p 작음
-    assert np.all(su > 1.5)          # 부호열 런 수 2 — 하측 p 작음
+    assert np.all(sr > 2.0)  # 조건부 Spearman 상측 mid-p 작음
+    assert np.all(su > 1.5)  # 부호열 런 수 2 — 하측 p 작음
 
 
 # ── 4. 문턱 캘리브레이션·플래그 ──────────────────────────────────────────────
@@ -151,7 +164,11 @@ def test_calibrate_rr_has_three_channels_per_look(fitted) -> None:
     assert set(thr) == set(range(2, len(D25.LOOKS)))
     for i, t in thr.items():
         for q in D25.Q_GRID:
-            assert "rank_{}".format(q) in t and "run_{}".format(q) in t and "max_{}".format(q) in t
+            assert (
+                "rank_{}".format(q) in t
+                and "run_{}".format(q) in t
+                and "max_{}".format(q) in t
+            )
             assert np.isfinite(t["rank_{}".format(q)])
         # max 문턱은 각 단일 채널 문턱 중 최솟값 이상이어야 한다
         assert t["max_0.05"] >= min(t["rank_0.05"], t["run_0.05"]) - 1e-9
@@ -160,7 +177,7 @@ def test_calibrate_rr_has_three_channels_per_look(fitted) -> None:
 def test_rr_flags_respect_channel_and_min_look(fitted) -> None:
     _, _, rr, thr = fitted
     h, _ = OG.simulate_scenario("G2", 600, np.random.default_rng(8))
-    assert not D25.rr_flags(h, 1, thr, "max", 0.05, rr).any()   # 열람 1 은 항상 False
+    assert not D25.rr_flags(h, 1, thr, "max", 0.05, rr).any()  # 열람 1 은 항상 False
     f_rk = D25.rr_flags(h, 6, thr, "rank", 0.05, rr)
     f_rn = D25.rr_flags(h, 6, thr, "run", 0.05, rr)
     f_mx = D25.rr_flags(h, 6, thr, "max", 0.05, rr)
@@ -174,7 +191,15 @@ def test_rr_flags_respect_channel_and_min_look(fitted) -> None:
 def test_lag_cov_diag_keys_and_finite(fitted) -> None:
     h, _ = OG.simulate_scenario("G2", 500, np.random.default_rng(12))
     d = D25.lag_cov_diag(h, 7)
-    for k in ("e_mean", "c_mean", "e_med", "c_med", "k_acf_med", "k_acf_q90", "corr_ratio_med"):
+    for k in (
+        "e_mean",
+        "c_mean",
+        "e_med",
+        "c_med",
+        "k_acf_med",
+        "k_acf_q90",
+        "corr_ratio_med",
+    ):
         assert k in d and np.isfinite(d[k])
     assert d["k_acf_med"] >= 0.0
     # 영가설 아래 ê_mean 은 음수 근처 (p̂ 추정 편향)
@@ -210,8 +235,12 @@ def test_evaluate_method_pf_blocks_no_more_than_eb_x_on_drift(fitted) -> None:
     nm = np.ones(12, dtype=bool)
     bm = np.zeros(12, dtype=bool)
     cache: dict = {}
-    r_x = D25.evaluate_method(h, "EB_X", nm, bm, eb20, ebx, tbl, {}, {}, thr_rr, rr, cache)
-    r_pf = D25.evaluate_method(h, "EB_X_PF", nm, bm, eb20, ebx, tbl, {}, {}, thr_rr, rr, cache)
+    r_x = D25.evaluate_method(
+        h, "EB_X", nm, bm, eb20, ebx, tbl, {}, {}, thr_rr, rr, cache
+    )
+    r_pf = D25.evaluate_method(
+        h, "EB_X_PF", nm, bm, eb20, ebx, tbl, {}, {}, thr_rr, rr, cache
+    )
     assert r_pf["p_block"] <= r_x["p_block"] + 5.0
     assert r_pf["p_block"] >= 0.0 and r_x["p_block"] >= 0.0
 
@@ -222,19 +251,52 @@ def test_gate25_scores_are_bounded_and_recommended_rule_scored(fitted) -> None:
     grid = {}
     for s in D25.SCENARIO_ORDER:
         good = D25.SCENARIOS[s]["good"]
-        grid[s] = dict(scn=s, good=good, n_bad=0 if good else 1, methods={
-            m: dict(p_block=1.0, power_any=None if good else 50.0,
-                    miss_pct=None if good else 50.0, wrong_reason=None if good else 1.0,
-                    mean_runs=700.0, fdr=0.0, fwer=0.0, mean_min=1.0, mc_se=0.0,
-                    switch_stream_pct=0.0, guard_stream_pct=0.0, drift_guard_stream_pct=0.0)
-            for m in methods})
-    rel = {m: dict(false_alarm=1.0, detection=50.0, miss=50.0, accuracy=74.5,
-                   ppv=98.0, wrong_reason=1.0, savings=5.0) for m in methods}
-    rep = dict(grid=grid, reliability=rel, scenario_order=D25.SCENARIO_ORDER,
-               methods=list(D25.METHODS), extra_methods=list(D25.EXTRA_METHODS))
+        grid[s] = dict(
+            scn=s,
+            good=good,
+            n_bad=0 if good else 1,
+            methods={
+                m: dict(
+                    p_block=1.0,
+                    power_any=None if good else 50.0,
+                    miss_pct=None if good else 50.0,
+                    wrong_reason=None if good else 1.0,
+                    mean_runs=700.0,
+                    fdr=0.0,
+                    fwer=0.0,
+                    mean_min=1.0,
+                    mc_se=0.0,
+                    switch_stream_pct=0.0,
+                    guard_stream_pct=0.0,
+                    drift_guard_stream_pct=0.0,
+                )
+                for m in methods
+            },
+        )
+    rel = {
+        m: dict(
+            false_alarm=1.0,
+            detection=50.0,
+            miss=50.0,
+            accuracy=74.5,
+            ppv=98.0,
+            wrong_reason=1.0,
+            savings=5.0,
+        )
+        for m in methods
+    }
+    rep = dict(
+        grid=grid,
+        reliability=rel,
+        scenario_order=D25.SCENARIO_ORDER,
+        methods=list(D25.METHODS),
+        extra_methods=list(D25.EXTRA_METHODS),
+    )
     ev = G25.evaluate(rep)
     assert ev["total_cells"] == 64
-    assert ev["green_cells"] == 40   # 규칙마다 α edge·α norm·α drift·α burst·오귀인 = 5칸
+    assert (
+        ev["green_cells"] == 40
+    )  # 규칙마다 α edge·α norm·α drift·α burst·오귀인 = 5칸
     for m in D25.ALL_METHODS:
         row = ev["rows"].get(m) or ev["extra_rows"].get(m)
         assert row["total"] == 8 and row["passed"] + len(row["red"]) == 8

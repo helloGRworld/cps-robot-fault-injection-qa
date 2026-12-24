@@ -32,7 +32,11 @@ def test_constants_inherit_the_day22_contract() -> None:
     assert D.INTERVALS == (10, 10, 20, 40, 40, 69, 191, 385)
     assert D.THETA_OK == 2.0 and D.ALPHA_SIDE == 0.025
     assert D.N_MAX == 765 and D.M_FULL == 12
-    assert len(D.SCENARIO_ORDER) == 9 and len(D.GOOD_SCENARIOS) == 4 and len(D.BAD_SCENARIOS) == 5
+    assert (
+        len(D.SCENARIO_ORDER) == 9
+        and len(D.GOOD_SCENARIOS) == 4
+        and len(D.BAD_SCENARIOS) == 5
+    )
     assert len(D.METHODS) == 8 and D.EXTRA_METHODS == ("EB_X_BA_DSA", "EB_2S")
     assert "EB_X_DS" in D.METHODS
     assert set(D.ALL_METHODS) == set(D.METHODS) | set(D.EXTRA_METHODS)
@@ -90,7 +94,7 @@ def test_slope_screen_stat_is_median_of_squared_z() -> None:
     z = D.metric_slope_z(h, i)
     s = D.slope_screen_stat(h, i)
     assert s.shape == (200,)
-    assert np.allclose(s, np.median(z ** 2, axis=1))
+    assert np.allclose(s, np.median(z**2, axis=1))
 
 
 # ── 3. 자기상관 통계 ─────────────────────────────────────────────────────────
@@ -149,10 +153,17 @@ def test_drift_screen_flags_off_before_min_look_and_rare_under_iid(fitted) -> No
 def test_drift_screen_flags_more_under_drift_than_iid(fitted) -> None:
     _, _, thr = fitted
     reps = 1500
-    h1, _ = OG.simulate_drift([(tuple(range(D.M_FULL)), D.THETA)], 0.6, D.DRIFT_PHI,
-                              reps, np.random.default_rng(51))
+    h1, _ = OG.simulate_drift(
+        [(tuple(range(D.M_FULL)), D.THETA)],
+        0.6,
+        D.DRIFT_PHI,
+        reps,
+        np.random.default_rng(51),
+    )
     f1 = D.drift_screen_flags(h1, 6, thr, "slope")
-    h0, _ = OG.simulate_iid([(tuple(range(D.M_FULL)), D.THETA)], reps, np.random.default_rng(52))
+    h0, _ = OG.simulate_iid(
+        [(tuple(range(D.M_FULL)), D.THETA)], reps, np.random.default_rng(52)
+    )
     f0 = D.drift_screen_flags(h0, 6, thr, "slope")
     assert f1.mean() > f0.mean() + 0.05
 
@@ -174,8 +185,14 @@ def test_evaluate_drift_guarded_rule_keys_and_effect(fitted, burst_table) -> Non
     nm, bm = OG._masks("G2")
     ba = D.evaluate_method(h, "EB_X_BA", nm, bm, eb20, ebx, burst_table, thr)
     ds = D.evaluate_method(h, "EB_X_BA_DS", nm, bm, eb20, ebx, burst_table, thr)
-    for key in ("p_block", "switch_stream_pct", "guard_stream_pct",
-                "drift_guard_stream_pct", "mean_runs", "power_any"):
+    for key in (
+        "p_block",
+        "switch_stream_pct",
+        "guard_stream_pct",
+        "drift_guard_stream_pct",
+        "mean_runs",
+        "power_any",
+    ):
         assert key in ds and key in ba
     # 드리프트 스트림에서는 가드가 실제로 켜진다
     assert ds["drift_guard_stream_pct"] > 5.0
@@ -221,9 +238,16 @@ def test_pooled_reliability_formulas() -> None:
     grid = {}
     for s in D.SCENARIO_ORDER:
         good = D.SCENARIOS[s]["good"]
-        grid[s] = {"methods": {"X": dict(
-            p_block=2.0 if good else 80.0, power_any=None if good else 80.0,
-            wrong_reason=None if good else 4.0, mean_runs=600.0)}}
+        grid[s] = {
+            "methods": {
+                "X": dict(
+                    p_block=2.0 if good else 80.0,
+                    power_any=None if good else 80.0,
+                    wrong_reason=None if good else 4.0,
+                    mean_runs=600.0,
+                )
+            }
+        }
     rel = D.pooled_reliability(grid, "X")
     assert rel["false_alarm"] == pytest.approx(2.0)
     assert rel["detection"] == pytest.approx(80.0)
@@ -237,11 +261,23 @@ def test_screen_and_guard_profiles_keys(fitted) -> None:
     hists = {"G2": h}
     sp = D.screen_profile(hists, thr)["G2"]
     assert set(sp) == {"2", "3", "4", "5", "6"}
-    for k in ("thr_slope", "slope_q50", "flag_slope_pct", "flag_acf_pct", "sticky_slope_pct"):
+    for k in (
+        "thr_slope",
+        "slope_q50",
+        "flag_slope_pct",
+        "flag_acf_pct",
+        "sticky_slope_pct",
+    ):
         assert k in sp["5"]
     gp = D.guard_profile(hists, eb20, ebx, thr)["G2"]
     assert set(gp) == {"5", "6"}
-    for k in ("hi_eb_med", "hi_x_hot_med", "hi_floor_med", "floor_bind_pct", "screen_flag_pct"):
+    for k in (
+        "hi_eb_med",
+        "hi_x_hot_med",
+        "hi_floor_med",
+        "floor_bind_pct",
+        "screen_flag_pct",
+    ):
         assert k in gp["5"] and np.isfinite(gp["5"][k])
 
 
@@ -251,7 +287,12 @@ def test_gate_evaluations_flags_criteria_and_extras() -> None:
         rep["grid"][s] = {"good": D.SCENARIOS[s]["good"], "methods": {}}
         for m in D.ALL_METHODS:
             rep["grid"][s]["methods"][m] = dict(
-                p_block=1.0, power_any=50.0, miss_pct=50.0, wrong_reason=1.0, mean_runs=700.0)
+                p_block=1.0,
+                power_any=50.0,
+                miss_pct=50.0,
+                wrong_reason=1.0,
+                mean_runs=700.0,
+            )
     for m in D.ALL_METHODS:
         rep["reliability"][m] = dict(savings=10.0)
     ev = G23.evaluate(rep)
@@ -263,9 +304,21 @@ def test_gate_evaluations_flags_criteria_and_extras() -> None:
     assert set(row["red"]) == {"miss_acute", "miss_ramp", "savings"}
     assert G23.RECOMMENDED == ("EB_X_DS",)
     assert ev["rows"]["EB_X_BA_DS"]["passed"] == 5
-    assert G23.CRIT_KEYS == ["alpha_edge", "alpha_norm", "miss_acute", "alpha_drift",
-                             "alpha_burst", "miss_ramp", "misattrib", "savings"]
+    assert G23.CRIT_KEYS == [
+        "alpha_edge",
+        "alpha_norm",
+        "miss_acute",
+        "alpha_drift",
+        "alpha_burst",
+        "miss_ramp",
+        "misattrib",
+        "savings",
+    ]
     met = G23.metrics_for(rep, "OBF")
-    assert met["alpha_edge"] == 1.0 and met["miss_acute"] == 50.0 and met["savings"] == 10.0
+    assert (
+        met["alpha_edge"] == 1.0
+        and met["miss_acute"] == 50.0
+        and met["savings"] == 10.0
+    )
     assert ev["green_cells"] == 8 * 5
     assert ev["green"] == [] and ev["extra_green"] == []

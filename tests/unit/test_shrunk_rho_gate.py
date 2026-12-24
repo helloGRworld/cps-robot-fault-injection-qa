@@ -29,7 +29,12 @@ def test_constants_inherit_the_day19_contract() -> None:
     assert S.FIXED_HI == tuple(OG.FIXED_HI)
     assert len(S.SCENARIO_ORDER) == 9 and len(S.GOOD_SCENARIOS) == 4
     assert len(S.BAD_SCENARIOS) == 5
-    assert S.METHODS == tuple(S.METHOD_LABELS) == tuple(S.METHOD_EST) == tuple(S.METHOD_CONFIRM)
+    assert (
+        S.METHODS
+        == tuple(S.METHOD_LABELS)
+        == tuple(S.METHOD_EST)
+        == tuple(S.METHOD_CONFIRM)
+    )
     assert len(S.METHODS) == 8
 
 
@@ -64,7 +69,9 @@ def test_snap_rho_rounds_up_and_caps() -> None:
 def test_cross_dispersion_trimmed_is_near_one_under_iid_and_high_under_burst() -> None:
     reps = 1500
     h_iid, _ = OG.simulate_iid(_iid_groups(), reps, np.random.default_rng(1))
-    h_bu, _ = OG.simulate_burst(_iid_groups(0.015), 0.30, 12, 0.35, reps, np.random.default_rng(2))
+    h_bu, _ = OG.simulate_burst(
+        _iid_groups(0.015), 0.30, 12, 0.35, reps, np.random.default_rng(2)
+    )
     c_iid = S.cross_dispersion_trimmed(h_iid, 7)
     c_bu = S.cross_dispersion_trimmed(h_bu, 7)
     assert 0.5 < float(np.median(c_iid)) < 1.5
@@ -75,13 +82,15 @@ def test_cross_dispersion_is_robust_to_three_bad_metrics_when_trimmed() -> None:
     """B5(3개 지표 동시 5 %) — 절사 3이면 교차 통계가 과대산포로 오인하지 않는다."""
     reps = 1500
     bad = set(OG.SG.BAD_INDEX[3])
-    groups = [(tuple(i for i in range(S.M_FULL) if i not in bad), 0.005),
-              (OG.SG.BAD_INDEX[3], 0.05)]
+    groups = [
+        (tuple(i for i in range(S.M_FULL) if i not in bad), 0.005),
+        (OG.SG.BAD_INDEX[3], 0.05),
+    ]
     h, _ = OG.simulate_iid(groups, reps, np.random.default_rng(3))
     c1 = float(np.median(S.cross_dispersion_trimmed(h, 7, S.CROSS_TRIM_DEFAULT)))
     c3 = float(np.median(S.cross_dispersion_trimmed(h, 7, S.CROSS_TRIM_ROBUST)))
-    assert c1 > 3.0 * c3          # 절사 1은 3개 불량에 끌려간다
-    assert c3 < 2.0               # 절사 3은 견딘다
+    assert c1 > 3.0 * c3  # 절사 1은 3개 불량에 끌려간다
+    assert c3 < 2.0  # 절사 3은 견딘다
 
 
 def test_raw_log_stats_shapes() -> None:
@@ -98,7 +107,7 @@ def test_calibration_composition_and_seed() -> None:
     assert all(a.shape == (1000, S.M_FULL) for a in cal)
     assert n_stable == int(1000 * S.CAL_MIX[0])
     cal2, _ = S.build_calibration(n=1000, seed=777)
-    assert np.array_equal(cal[7], cal2[7])          # 결정론적
+    assert np.array_equal(cal[7], cal2[7])  # 결정론적
 
 
 def test_fit_eb_prior_returns_valid_hyperparameters() -> None:
@@ -108,7 +117,7 @@ def test_fit_eb_prior_returns_valid_hyperparameters() -> None:
     for i, p in pars.items():
         assert 0.0 < p["pi1"] < 1.0
         assert p["tau2"] > 0 and p["vu0"] > 0
-        assert p["mu1"] > p["mu0"]            # 슬랩은 영가설 위에 자리한다
+        assert p["mu1"] > p["mu0"]  # 슬랩은 영가설 위에 자리한다
         assert p["trim"] == S.CROSS_TRIM_DEFAULT
         assert p["st"] > 0 and p["sc"] > 0
 
@@ -120,8 +129,8 @@ def test_eb_posterior_shrinks_noise_and_keeps_signal() -> None:
     post = S.eb_posterior(None, 7, pars, u=u)
     assert np.all(np.diff(post["P1"]) > 0)
     assert np.all(np.diff(post["excess"]) > 0)
-    assert post["P1"][0] < 0.05 and post["rho"][2] < 1e-3     # 잡음 안은 0 근처로 수축
-    assert post["rho"][-1] > 0.001                            # 신호는 남는다
+    assert post["P1"][0] < 0.05 and post["rho"][2] < 1e-3  # 잡음 안은 0 근처로 수축
+    assert post["rho"][-1] > 0.001  # 신호는 남는다
     assert np.all(post["rho"] <= S.RHO_CAP)
 
 
@@ -130,7 +139,9 @@ def test_eb_rho_is_small_on_iid_and_larger_on_burst() -> None:
     pars = S.fit_eb_prior(cal, n_stable, S.CROSS_TRIM_DEFAULT, max_iter=120)
     reps = 1200
     h_iid, _ = OG.simulate_iid(_iid_groups(), reps, np.random.default_rng(5))
-    h_bu, _ = OG.simulate_burst(_iid_groups(0.015), 0.30, 12, 0.35, reps, np.random.default_rng(6))
+    h_bu, _ = OG.simulate_burst(
+        _iid_groups(0.015), 0.30, 12, 0.35, reps, np.random.default_rng(6)
+    )
     r_iid = S.eb_rho(h_iid, 7, pars)
     r_bu = S.eb_rho(h_bu, 7, pars)
     assert float(np.median(r_iid)) < 5e-4
@@ -144,7 +155,9 @@ def test_shrinkage_curve_is_monotone() -> None:
     grid = np.arange(-1.0, 4.01, 0.25)
     c = S.shrinkage_curve(pars[7], grid)
     assert len(c["u"]) == len(grid)
-    hi = [k for k, x in enumerate(c["u"]) if x >= 0.3]     # 두 집단 사후확률은 먼 왼쪽 꼬리에서 다시 오른다(U자)
+    hi = [
+        k for k, x in enumerate(c["u"]) if x >= 0.3
+    ]  # 두 집단 사후확률은 먼 왼쪽 꼬리에서 다시 오른다(U자)
     assert np.all(np.diff(np.array(c["P1"])[hi]) >= 0)
     assert np.all(np.diff(np.array(c["excess"])[hi]) >= 0)
 
@@ -155,7 +168,7 @@ def _hist_with_interval_counts(counts: list[int], reps: int = 1, half: int = 6) 
     LOOKS = S.LOOKS
     inc = [np.zeros((reps, S.M_FULL), dtype=np.int32) for _ in LOOKS]
     for j, c in enumerate(counts):
-        inc[j][:, 0] = c                      # 지표 0 에만
+        inc[j][:, 0] = c  # 지표 0 에만
     h = []
     running = np.zeros((reps, S.M_FULL), dtype=np.int32)
     for j in range(len(LOOKS)):
@@ -178,23 +191,31 @@ def test_confirm_two_stage_loo_drops_single_interval_burst_and_keeps_spread() ->
     h_burst = _hist_with_interval_counts([0, 0, 0, 0, 0, 0, 0, 40])
     cand = np.zeros((1, S.M_FULL), dtype=bool)
     cand[0, 0] = True
-    out_b, _ = S.confirm_two_stage(h_burst, 7, 765, h_burst[7], cand, np.array([0]), "loo")
+    out_b, _ = S.confirm_two_stage(
+        h_burst, 7, 765, h_burst[7], cand, np.array([0]), "loo"
+    )
     assert not out_b[0, 0]
     # 구간에 고르게 퍼진 5 % 회귀 → LOO 도 인정
     h_spread = _hist_with_interval_counts([0, 1, 2, 4, 4, 8, 19, 40])
-    out_s, _ = S.confirm_two_stage(h_spread, 7, 765, h_spread[7], cand, np.array([0]), "loo")
+    out_s, _ = S.confirm_two_stage(
+        h_spread, 7, 765, h_spread[7], cand, np.array([0]), "loo"
+    )
     assert out_s[0, 0]
 
 
 def test_confirm_two_stage_cond_flags_burst_but_not_ramp() -> None:
     cand = np.zeros((1, S.M_FULL), dtype=bool)
     cand[0, 0] = True
-    h_burst = _hist_with_interval_counts([0, 0, 0, 0, 0, 0, 0, 40])   # 나머지 조용
-    out_b, susp_b = S.confirm_two_stage(h_burst, 7, 765, h_burst[7], cand, np.array([0]), "cond")
+    h_burst = _hist_with_interval_counts([0, 0, 0, 0, 0, 0, 0, 40])  # 나머지 조용
+    out_b, susp_b = S.confirm_two_stage(
+        h_burst, 7, 765, h_burst[7], cand, np.array([0]), "cond"
+    )
     assert susp_b[0, 0] and not out_b[0, 0]
     # 램프: 뒤쪽 구간이 이미 θ 위(나머지 실패율 3.9 % > θ) → 의심 아님 → 1차 알람 유지
     h_ramp = _hist_with_interval_counts([0, 1, 2, 4, 5, 8, 17, 40])
-    out_r, susp_r = S.confirm_two_stage(h_ramp, 7, 765, h_ramp[7], cand, np.array([0]), "cond")
+    out_r, susp_r = S.confirm_two_stage(
+        h_ramp, 7, 765, h_ramp[7], cand, np.array([0]), "cond"
+    )
     assert (not susp_r[0, 0]) and out_r[0, 0]
 
 
@@ -203,7 +224,9 @@ def test_confirm_two_stage_cond_heat_threshold() -> None:
     cand = np.zeros((1, S.M_FULL), dtype=bool)
     cand[0, 0] = True
     h = _hist_with_interval_counts([0, 0, 0, 0, 2, 6, 16, 30])
-    _, susp = S.confirm_two_stage(h, 7, 765, h[7], cand, np.array([0]), "cond", h_thresh=0.99)
+    _, susp = S.confirm_two_stage(
+        h, 7, 765, h[7], cand, np.array([0]), "cond", h_thresh=0.99
+    )
     assert not susp[0, 0]
 
 
@@ -236,20 +259,31 @@ def test_evaluate_method_counts_and_keys() -> None:
     out = S.evaluate_method(h, "EB", null_mask, bad_mask, eb, eb_rob, {})
     assert out["power_any"] is None and out["wrong_reason"] is None
     assert 0.0 <= out["p_block"] <= 100.0 and 0.0 <= out["fwer"] <= 100.0
-    assert out["mean_runs"] <= 765 and out["n_alarms"] >= int(round(reps * out["p_block"] / 100))
+    assert out["mean_runs"] <= 765 and out["n_alarms"] >= int(
+        round(reps * out["p_block"] / 100)
+    )
     hb, _ = OG.simulate_scenario("B1", reps, np.random.default_rng(9))
     nb_null, nb_bad = S._masks("B1")
     outb = S.evaluate_method(hb, "FIXED", nb_null, nb_bad, eb, eb_rob, {})
-    assert 0.0 <= outb["power_any"] <= 100.0 and outb["miss_pct"] == pytest.approx(100 - outb["power_any"])
+    assert 0.0 <= outb["power_any"] <= 100.0 and outb["miss_pct"] == pytest.approx(
+        100 - outb["power_any"]
+    )
 
 
 def test_pooled_reliability_formulas() -> None:
     grid = {}
     for s in S.SCENARIO_ORDER:
         good = S.SCENARIOS[s]["good"]
-        grid[s] = {"methods": {"X": dict(
-            p_block=2.0 if good else 80.0, power_any=None if good else 80.0,
-            wrong_reason=None if good else 4.0, mean_runs=600.0)}}
+        grid[s] = {
+            "methods": {
+                "X": dict(
+                    p_block=2.0 if good else 80.0,
+                    power_any=None if good else 80.0,
+                    wrong_reason=None if good else 4.0,
+                    mean_runs=600.0,
+                )
+            }
+        }
     rel = S.pooled_reliability(grid, "X")
     assert rel["false_alarm"] == pytest.approx(2.0)
     assert rel["detection"] == pytest.approx(80.0)
@@ -264,14 +298,19 @@ def test_gate_evaluations_flags_and_criteria() -> None:
         rep["grid"][s] = {"good": S.SCENARIOS[s]["good"], "methods": {}}
         for m in S.METHODS:
             rep["grid"][s]["methods"][m] = dict(
-                p_block=1.0, power_any=50.0, miss_pct=50.0, wrong_reason=1.0, mean_runs=700.0)
+                p_block=1.0,
+                power_any=50.0,
+                miss_pct=50.0,
+                wrong_reason=1.0,
+                mean_runs=700.0,
+            )
     for m in S.METHODS:
         rep["reliability"][m] = dict(savings=10.0)
     ev = G20.evaluate(rep)
     assert len(ev["rows"]) == len(S.METHODS)
     assert ev["total_cells"] == len(S.METHODS) * 8 == 64
     row = ev["rows"]["EB_COND"]
-    assert row["passed"] == 5                    # α edge · α norm · α drift · α burst · 오귀인
+    assert row["passed"] == 5  # α edge · α norm · α drift · α burst · 오귀인
     assert set(row["red"]) == {"miss_acute", "miss_ramp", "savings"}
     assert G20.RECOMMENDED == ("EB_2S",)
     assert set(G20.CRIT_KEYS) == {c[0] for c in G20.CRITERIA}

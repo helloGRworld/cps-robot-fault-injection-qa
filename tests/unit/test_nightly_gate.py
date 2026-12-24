@@ -32,7 +32,9 @@ from experiments.nightly_gate import (
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def _outcome(index: int, failing: list[str], wall: float = 1.5, checks: int = 3) -> RunOutcome:
+def _outcome(
+    index: int, failing: list[str], wall: float = 1.5, checks: int = 3
+) -> RunOutcome:
     names = {f"check{i}" for i in range(checks)} | set(failing)
     return RunOutcome(
         index=index,
@@ -60,7 +62,9 @@ def test_junit_reading_keeps_names_unique_and_marks_failures(tmp_path) -> None:
     checks = parse_junit(path)
     assert checks["tests.e2e.test_a::test_one"] is True
     assert checks["tests.e2e.test_a::test_two"] is False
-    assert checks["tests.e2e.test_b::test_three"] is False, "error 도 실패로 읽어야 한다"
+    assert checks["tests.e2e.test_b::test_three"] is False, (
+        "error 도 실패로 읽어야 한다"
+    )
 
 
 def test_missing_or_broken_junit_is_empty_not_fatal(tmp_path) -> None:
@@ -112,7 +116,9 @@ def test_one_run_cannot_separate_flaky_from_regression() -> None:
 
 def test_different_checks_failing_in_different_runs_stays_flaky() -> None:
     """검사마다 한 번씩 실패해도 '전부 실패'한 검사가 없으면 회귀라고 단정하지 않는다."""
-    verdict = adjudicate([_outcome(0, ["check0"]), _outcome(1, ["check1"]), _outcome(2, [])])
+    verdict = adjudicate(
+        [_outcome(0, ["check0"]), _outcome(1, ["check1"]), _outcome(2, [])]
+    )
     assert verdict.outcome == "FLAKY"
     assert verdict.flaky_checks == {"check0": 1, "check1": 1}
 
@@ -121,7 +127,9 @@ def test_different_checks_failing_in_different_runs_stays_flaky() -> None:
 def test_zero_failures_out_of_five_is_not_zero_percent() -> None:
     assert wilson_upper(0, 5) == pytest.approx(43.4, abs=0.05)
     assert wilson_upper(0, 73) <= 5.0
-    assert runs_needed_for(5.0) == 73, "0/59 는 6.1 % 다 — 5 % 를 말하려면 73회가 필요하다"
+    assert runs_needed_for(5.0) == 73, (
+        "0/59 는 6.1 % 다 — 5 % 를 말하려면 73회가 필요하다"
+    )
 
 
 def test_wilson_upper_shrinks_as_trials_grow() -> None:
@@ -148,7 +156,9 @@ def test_a_budget_written_from_the_first_run_is_too_tight() -> None:
     t = timing_budget(walls, jitter_p99_ms=0.0, headroom_ms=500.0)
     assert t["cold_budget_s"] == pytest.approx(1.6)
     assert t["over_cold_budget"] == 3, "1.6 s 예산인데 1.9 s 실행이 있다"
-    assert t["threshold_s"] == pytest.approx(2.2, abs=1e-3), "웜 중앙값 + 여유로 잡으면 넘지 않는다"
+    assert t["threshold_s"] == pytest.approx(2.2, abs=1e-3), (
+        "웜 중앙값 + 여유로 잡으면 넘지 않는다"
+    )
     assert t["threshold_pass"] is True
 
 
@@ -183,7 +193,9 @@ def test_applying_a_mutant_changes_exactly_one_place(tmp_path) -> None:
     tree = tmp_path / "tree"
     (tree / "sim").mkdir(parents=True)
     source = ROOT / "sim" / "ros2_bridge.py"
-    (tree / "sim" / "ros2_bridge.py").write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+    (tree / "sim" / "ros2_bridge.py").write_text(
+        source.read_text(encoding="utf-8"), encoding="utf-8"
+    )
     mutant = next(m for m in MUTANTS if m.mid == "scan-frame-id")
     before = (tree / mutant.path).read_text(encoding="utf-8").count(mutant.old)
     apply_mutant(tree, mutant)
@@ -204,13 +216,25 @@ def test_docker_source_runs_the_probe_with_an_artifacts_dir() -> None:
     """컨테이너 경로는 증적 디렉터리를 **컨테이너 안 상대 경로**로 넘겨야 호스트에 떨어진다."""
     source = DockerSource(ROOT)
     cmd = source.command_for("reports/nightly/day14/run1")
-    assert cmd[:6] == ["docker", "compose", "-f", "docker/docker-compose.yml", "--profile", "e2e"]
-    assert "bash docker/e2e/run_e2e.sh" in " ".join(cmd) or cmd[-6:-4] == ["bash", "docker/e2e/run_e2e.sh"]
+    assert cmd[:6] == [
+        "docker",
+        "compose",
+        "-f",
+        "docker/docker-compose.yml",
+        "--profile",
+        "e2e",
+    ]
+    assert "bash docker/e2e/run_e2e.sh" in " ".join(cmd) or cmd[-6:-4] == [
+        "bash",
+        "docker/e2e/run_e2e.sh",
+    ]
     assert "--ros2-only" in cmd and "--artifacts-dir" in cmd
     assert cmd[cmd.index("--artifacts-dir") + 1] == "reports/nightly/day14/run1"
 
 
-def test_docker_source_reports_missing_docker_as_a_failure(tmp_path, monkeypatch) -> None:
+def test_docker_source_reports_missing_docker_as_a_failure(
+    tmp_path, monkeypatch
+) -> None:
     source = DockerSource(ROOT, timeout_s=5.0)
     monkeypatch.setattr(ng.subprocess, "run", _raise_filenotfound)
     outcome = source.run(0, ng.Bundle(tmp_path / "b", "b", ng.Policy()))

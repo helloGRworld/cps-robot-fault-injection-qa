@@ -23,7 +23,9 @@ def test_a_file_over_the_cap_is_truncated_and_says_so(tmp_path) -> None:
 
     stored = (bundle.path / "container.log").read_text(encoding="utf-8")
     assert len(stored) < 5000
-    assert "증적 상한 초과" in stored, "잘린 사실을 남기지 않으면 증적이 없는 것과 구분되지 않는다"
+    assert "증적 상한 초과" in stored, (
+        "잘린 사실을 남기지 않으면 증적이 없는 것과 구분되지 않는다"
+    )
 
     entry = bundle.files[0]
     assert entry["truncated"] is True
@@ -110,5 +112,7 @@ def test_summary_separates_what_was_kept_from_what_would_have_been(tmp_path) -> 
     summary = summarize_bundles(manifests)
     assert summary["runs"] == 3
     assert summary["full_bytes_if_kept"] > summary["kept_bytes"] > 0
-    assert summary["pruned_bytes"] == summary["full_bytes_if_kept"] - summary["kept_bytes"]
+    assert (
+        summary["pruned_bytes"] == summary["full_bytes_if_kept"] - summary["kept_bytes"]
+    )
     assert 0 < summary["shrink_pct"] < 100

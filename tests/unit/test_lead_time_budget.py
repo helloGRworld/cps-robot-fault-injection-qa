@@ -50,8 +50,13 @@ def test_nc_chi2_sf_matches_chi2_at_zero_and_is_monotone() -> None:
     assert vals[0] < 0.001 < vals[1]
     # 직접 Poisson 혼합과 대조
     lam = 5.0
-    direct = sum(math.exp(-lam / 2) * (lam / 2) ** k / math.factorial(k)
-                 * D25.chi2_even_sf(x, 6 + 2 * k) for k in range(60))
+    direct = sum(
+        math.exp(-lam / 2)
+        * (lam / 2) ** k
+        / math.factorial(k)
+        * D25.chi2_even_sf(x, 6 + 2 * k)
+        for k in range(60)
+    )
     assert W.nc_chi2_sf(x, 6, lam) == pytest.approx(direct, rel=1e-10)
 
 
@@ -74,7 +79,9 @@ def test_constants_threshold_lifetime_constant_and_budget() -> None:
     # 리드 타임 예산: A_min = W/2 + V + L = 1.5W + 2V
     assert W.AGE_AT_PROMOTION == 200.0
     assert W.A_MIN == 500 == int(1.5 * W.W0 + 2 * W.V0)
-    assert W.DELTA_CRIT == pytest.approx(W.A_STAR_CONST / (W.A_MIN - W.W0 / 2), rel=1e-12)
+    assert W.DELTA_CRIT == pytest.approx(
+        W.A_STAR_CONST / (W.A_MIN - W.W0 / 2), rel=1e-12
+    )
     assert W.DELTA_CRIT == pytest.approx(0.0031, abs=2e-4)
     assert W.RINV00 == pytest.approx(1.3836, abs=1e-3)
     assert W.C_HOTELLING == 1.25
@@ -117,9 +124,13 @@ def test_closed_loop_evict_is_blind_and_proactive_is_not() -> None:
     assert evict["promotions_per_episode"] >= 1.0
     # HOLD·PROACTIVE 는 블라인드 0 (옛 기준선을 계속 씀)
     assert hold["blind_pct"] == 0.0 and pro["blind_pct"] == 0.0
-    assert hold["promotions_per_episode"] >= 1.0 and pro["promotions_per_episode"] >= 1.0
+    assert (
+        hold["promotions_per_episode"] >= 1.0 and pro["promotions_per_episode"] >= 1.0
+    )
     # NEVER: 승격 없음 · 기준선 나이 평균이 가장 큼
-    assert never["promotions_per_episode"] == 0.0 and never["mean_age"] > hold["mean_age"]
+    assert (
+        never["promotions_per_episode"] == 0.0 and never["mean_age"] > hold["mean_age"]
+    )
     # PROACTIVE 는 HOLD 보다 승격이 잦고 기준선 나이가 짧다 (만료 전에 미리 바꿔 끼운다)
     assert pro["promotions_per_episode"] > hold["promotions_per_episode"]
     assert pro["mean_age"] <= hold["mean_age"]
@@ -156,13 +167,26 @@ def test_run_json_records_contract_fields() -> None:
     assert c["a_min"] == 500 and c["a_max"] == 1500 and c["a_fixed"] == 500
     assert set(res["lead_time"]) == {"null", "drift", "step"}
     assert set(res["lead_time"]["null"]) == {"HOLD", "EVICT", "SHRINK"}
-    assert set(res["lifetime"]["mean_drift"]) == {"0.001", "0.002", "0.003", "0.004", "0.006", "0.008", "0.01"}
+    assert set(res["lifetime"]["mean_drift"]) == {
+        "0.001",
+        "0.002",
+        "0.003",
+        "0.004",
+        "0.006",
+        "0.008",
+        "0.01",
+    }
     assert set(res["lifetime"]["var_drift"]) == {"0.0001", "0.0002", "0.0004"}
     assert len(res["lifetime"]["mean_drift"]["0.004"]["ages_fine"]) == 55
-    assert res["samples"]["lead_time"] == 1800000 and res["samples"]["eviction_ticks"] == 19320000
+    assert (
+        res["samples"]["lead_time"] == 1800000
+        and res["samples"]["eviction_ticks"] == 19320000
+    )
     assert len(res["eviction"]["rows"]) == 7 * 6
     assert set(res["holdout"]) == {"null", "step_holdout", "step_window", "drift"}
-    assert res["holdout"]["null"]["100"]["refuse_h1_pct"] == pytest.approx(1.25, abs=1e-6)
+    assert res["holdout"]["null"]["100"]["refuse_h1_pct"] == pytest.approx(
+        1.25, abs=1e-6
+    )
 
 
 def test_lifetime_a_star_agrees_between_theory_and_simulation() -> None:
@@ -193,7 +217,10 @@ def test_holdout_refusal_recorded() -> None:
     assert ho["null"]["100"]["refuse_h1_pct"] == pytest.approx(1.25, abs=1e-6)
     assert ho["null"]["100"]["refuse_h0_pct"] == pytest.approx(12.25, abs=1e-6)
     assert ho["step_holdout"]["100"]["refuse_h1_pct"] == pytest.approx(88.75, abs=1e-6)
-    assert ho["step_window"]["100"]["refuse_h1_pct"] <= ho["null"]["100"]["refuse_h1_pct"] + 0.01
+    assert (
+        ho["step_window"]["100"]["refuse_h1_pct"]
+        <= ho["null"]["100"]["refuse_h1_pct"] + 0.01
+    )
     dr = ho["drift"]
     assert dr["0.01"]["100"]["refuse_h1_pct"] == pytest.approx(14.25, abs=1e-6)
     assert dr["0.002"]["100"]["refuse_h1_pct"] < dr["0.01"]["100"]["refuse_h1_pct"]
@@ -202,8 +229,11 @@ def test_holdout_refusal_recorded() -> None:
 def test_gate26_is_green_on_recorded_run() -> None:
     res = _run_json()
     rep = g26.evaluate(res)
-    assert rep["green"], [(k, [c["label"] for c in s["checks"] if not c["ok"]])
-                          for k, s in rep["sections"].items() if not s["green"]]
+    assert rep["green"], [
+        (k, [c["label"] for c in s["checks"] if not c["ok"]])
+        for k, s in rep["sections"].items()
+        if not s["green"]
+    ]
     assert rep["passed"] == rep["total"] == 35
 
 

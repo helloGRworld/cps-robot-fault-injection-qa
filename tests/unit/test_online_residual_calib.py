@@ -80,17 +80,23 @@ def test_ewma_cov_sherman_morrison_matches_direct_recursion() -> None:
         assert np.allclose(oc["d2"][:, t], d2, rtol=1e-8, atol=1e-8)
         # d² 는 갱신 전 S 로 계산된다(자기 자신을 보지 않는다)
         S = (1.0 - 0.05) * S + 0.05 * r[:, :, None] * r[:, None, :]
-        assert np.allclose(oc["tr"][:, t], np.trace(S, axis1=1, axis2=2), rtol=1e-9, atol=1e-9)
+        assert np.allclose(
+            oc["tr"][:, t], np.trace(S, axis1=1, axis2=2), rtol=1e-9, atol=1e-9
+        )
     assert np.allclose(oc["S_inv"], np.linalg.inv(S), rtol=1e-7, atol=1e-7)
     # 대칭성
     assert np.allclose(oc["S_inv"], oc["S_inv"].transpose(0, 2, 1), atol=1e-12)
 
 
 def test_ewma_cov_converges_and_gate_skips_outliers() -> None:
-    z = W.apply_mismatch(W.gen_ar1(np.random.default_rng(11), 1000, 600, 0.0),
-                         W.mismatch_matrix("scale", 1.5))
+    z = W.apply_mismatch(
+        W.gen_ar1(np.random.default_rng(11), 1000, 600, 0.0),
+        W.mismatch_matrix("scale", 1.5),
+    )
     oc = W.online_ewma_cov(z, beta=0.02)
-    assert float(oc["tr"][:, 500].mean()) == pytest.approx(9.0, rel=0.02)   # 4성분 × 1.5²
+    assert float(oc["tr"][:, 500].mean()) == pytest.approx(
+        9.0, rel=0.02
+    )  # 4성분 × 1.5²
     assert float(oc["d2"][:, 400:].mean()) == pytest.approx(4.2, abs=0.15)
 
     # 큰 이상 샘플 10σ 는 게이트에서 걸러져 trace 를 거의 못 바꾼다
@@ -123,7 +129,9 @@ def test_detector_recursions_and_episode_threshold() -> None:
     cal = W.d2_of(W.gen_ar1(np.random.default_rng(5), 2000, 300, 0.0))
     thr = W.episode_thresholds(cal)
     assert thr["CHI2"] < thr["CUSUM"] and 20.0 < thr["CHI2"] < 35.0
-    hit = W.first_alarm(np.array([[0.0, 0.0, 0.0], [1.0, 5.0, 2.0], [3.0, 3.0, 3.0]]), 2.5)
+    hit = W.first_alarm(
+        np.array([[0.0, 0.0, 0.0], [1.0, 5.0, 2.0], [3.0, 3.0, 3.0]]), 2.5
+    )
     assert hit.tolist() == [-1.0, 1.0, 0.0]
 
 
@@ -138,7 +146,9 @@ def test_estimate_phi_and_prewhiten_remove_autocorrelation() -> None:
     # 정확한 φ 를 넣으면 i.i.d. 단위 정규로 돌아온다
     et = W.prewhiten(z, np.full(2000, 0.7))
     assert float(et.var()) == pytest.approx(1.0, abs=0.02)
-    assert float((et[:, 1:, :] * et[:, :-1, :]).sum() / (et[:, :-1, :] ** 2).sum()) == pytest.approx(0.0, abs=0.01)
+    assert float(
+        (et[:, 1:, :] * et[:, :-1, :]).sum() / (et[:, :-1, :] ** 2).sum()
+    ) == pytest.approx(0.0, abs=0.01)
     # φ̂=0 이면 화이트닝은 항등
     assert np.allclose(W.prewhiten(z, np.zeros(2000)), z)
 
@@ -146,17 +156,22 @@ def test_estimate_phi_and_prewhiten_remove_autocorrelation() -> None:
 def test_apply_fault_transforms_from_t_on() -> None:
     z = W.gen_ar1(np.random.default_rng(17), 2, 600, 0.0)
     zm = W.apply_fault(z, "mean_step")
-    assert np.allclose(zm[:, :W.T_ON], z[:, :W.T_ON])
-    assert np.allclose(zm[:, W.T_ON:, 0] - z[:, W.T_ON:, 0], W.FAULT_MEAN_STEP)
-    assert np.allclose(zm[:, W.T_ON:, 1:], z[:, W.T_ON:, 1:])
+    assert np.allclose(zm[:, : W.T_ON], z[:, : W.T_ON])
+    assert np.allclose(zm[:, W.T_ON :, 0] - z[:, W.T_ON :, 0], W.FAULT_MEAN_STEP)
+    assert np.allclose(zm[:, W.T_ON :, 1:], z[:, W.T_ON :, 1:])
     zv = W.apply_fault(z, "var_scale")
-    assert np.allclose(zv[:, W.T_ON:], z[:, W.T_ON:] * W.FAULT_VAR_SCALE)
+    assert np.allclose(zv[:, W.T_ON :], z[:, W.T_ON :] * W.FAULT_VAR_SCALE)
     zd = W.apply_fault(z, "var_drift")
-    assert np.allclose(zd[:, :W.T_ON], z[:, :W.T_ON])
+    assert np.allclose(zd[:, : W.T_ON], z[:, : W.T_ON])
     mid = W.T_ON + W.DRIFT_TICKS // 2
     assert np.allclose(zd[:, mid], z[:, mid] * 1.3, rtol=1e-12)
-    assert np.allclose(zd[:, W.T_ON + W.DRIFT_TICKS], z[:, W.T_ON + W.DRIFT_TICKS] * W.FAULT_VAR_SCALE)
-    assert np.allclose(zd[:, W.T_ON + W.DRIFT_TICKS:], z[:, W.T_ON + W.DRIFT_TICKS:] * W.FAULT_VAR_SCALE)
+    assert np.allclose(
+        zd[:, W.T_ON + W.DRIFT_TICKS], z[:, W.T_ON + W.DRIFT_TICKS] * W.FAULT_VAR_SCALE
+    )
+    assert np.allclose(
+        zd[:, W.T_ON + W.DRIFT_TICKS :],
+        z[:, W.T_ON + W.DRIFT_TICKS :] * W.FAULT_VAR_SCALE,
+    )
     with pytest.raises(ValueError):
         W.apply_fault(z, "nope")
 
@@ -165,8 +180,11 @@ def test_apply_fault_transforms_from_t_on() -> None:
 def test_gate24_is_green_on_recorded_run() -> None:
     res = _run_json()
     rep = g24.evaluate(res)
-    assert rep["green"], [(k, [c["label"] for c in s["checks"] if not c["ok"]])
-                          for k, s in rep["sections"].items() if not s["green"]]
+    assert rep["green"], [
+        (k, [c["label"] for c in s["checks"] if not c["ok"]])
+        for k, s in rep["sections"].items()
+        if not s["green"]
+    ]
     assert rep["passed"] == rep["total"] == 35
 
 
@@ -194,7 +212,9 @@ def test_gate24_turns_red_when_autocorr_claim_breaks() -> None:
 
 def test_gate24_turns_red_when_delay_claim_breaks() -> None:
     res = copy.deepcopy(_run_json())
-    res["autocorr_delay"]["rows"]["0.9"]["mean_step"]["RAW_CAL"]["CUSUM"]["det_pct"] = 20.0
+    res["autocorr_delay"]["rows"]["0.9"]["mean_step"]["RAW_CAL"]["CUSUM"]["det_pct"] = (
+        20.0
+    )
     rep = g24.evaluate(res)
     assert not rep["sections"]["autocorr_delay"]["green"]
 
@@ -205,6 +225,12 @@ def test_run_json_records_contract_fields() -> None:
     assert res["constants"]["phi_sweep"] == [0.0, 0.2, 0.4, 0.6, 0.75, 0.9]
     assert res["constants"]["faults_D"] == ["mean_step", "var_scale", "var_drift"]
     assert set(res["online_cov"]) == {"S0", "S1", "S2", "S3", "C1", "C2", "C3"}
-    assert set(res["contamination"]["levels"]) == {"0.000", "0.010", "0.020", "0.050", "0.100"}
+    assert set(res["contamination"]["levels"]) == {
+        "0.000",
+        "0.010",
+        "0.020",
+        "0.050",
+        "0.100",
+    }
     assert res["samples"]["online_cov"] == 14000
     assert res["determinism"]["S1_first_d2_mean"] == pytest.approx(6.7884, abs=0.01)

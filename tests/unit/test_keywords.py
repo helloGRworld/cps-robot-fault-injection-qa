@@ -72,7 +72,9 @@ def test_required_keywords_exist() -> None:
         "advance_simulation_time",
         "run_pokeworld_probe",
     }
-    missing = {name for name in required if not callable(getattr(RobotSimLibrary, name, None))}
+    missing = {
+        name for name in required if not callable(getattr(RobotSimLibrary, name, None))
+    }
     assert not missing, f"키워드 누락: {sorted(missing)}"
 
 
@@ -88,7 +90,9 @@ def test_keyword_before_start_fails(library: RobotSimLibrary) -> None:
 
 def test_start_snapshot_reflects_arguments(library: RobotSimLibrary) -> None:
     """Start 는 조건을 그대로 반영하고 t=0 에서 출발한다."""
-    snapshot = library.start_robot_sim(watchdog_timeout=0.3, control_period=0.02, beams=91, heartbeat=0.05, seed=7)
+    snapshot = library.start_robot_sim(
+        watchdog_timeout=0.3, control_period=0.02, beams=91, heartbeat=0.05, seed=7
+    )
     assert snapshot["sim_time_s"] == 0.0
     assert snapshot["watchdog_timeout_s"] == pytest.approx(0.3)
     assert snapshot["heartbeat_s"] == pytest.approx(0.05)
@@ -121,7 +125,10 @@ def test_hold_matches_cli_baseline(library: RobotSimLibrary) -> None:
     cli = case["metrics"]
     assert metrics["distance_m"] == cli["distance_m"]
     assert metrics["final_x_m"] == cli["final_x_m"]
-    assert metrics["cmd_vel"]["delivered"] == case["proxy"]["channels"]["cmd_vel"]["delivered"]
+    assert (
+        metrics["cmd_vel"]["delivered"]
+        == case["proxy"]["channels"]["cmd_vel"]["delivered"]
+    )
     assert metrics["ticks"] == case["summary"]["ticks"]
 
 
@@ -162,7 +169,9 @@ def test_advance_simulation_time_sends_nothing(library: RobotSimLibrary) -> None
     assert library.get_safety_state() == "WATCHDOG_STOP"
 
 
-def test_pokeworld_probe_returns_facts_without_judging(library: RobotSimLibrary) -> None:
+def test_pokeworld_probe_returns_facts_without_judging(
+    library: RobotSimLibrary,
+) -> None:
     """실험 계층을 키워드로 부를 수 있고, 판정은 돌려주지 않는다(사실만)."""
     facts = library.run_pokeworld_probe(seeds=1)
     assert facts["persistence_pass"] == "1/1"
@@ -218,7 +227,10 @@ def test_handover_reproduces_cli_numbers(library: RobotSimLibrary) -> None:
     )
     case = run_case("handover", config, profile=profile, script="hold", duration=4.0)
     assert metrics["distance_m"] == case["metrics"]["distance_m"]
-    assert metrics["cmd_vel"]["max_batch"] == case["proxy"]["channels"]["cmd_vel"]["max_batch"]
+    assert (
+        metrics["cmd_vel"]["max_batch"]
+        == case["proxy"]["channels"]["cmd_vel"]["max_batch"]
+    )
 
 
 def test_burst_loss_streak_is_the_signal(library: RobotSimLibrary) -> None:
@@ -291,7 +303,9 @@ def test_get_metric_paths_and_aliases(library: RobotSimLibrary) -> None:
     library.inject_handover_spike(period=3.0, duration=0.8, first=1.0)
     library.hold_velocity(0.3, 4.0)
 
-    assert library.get_metric("arrival_gap_ms") == library.get_metric("cmd_vel.arrival_gap_ms.max")
+    assert library.get_metric("arrival_gap_ms") == library.get_metric(
+        "cmd_vel.arrival_gap_ms.max"
+    )
     assert library.get_metric("max_batch") == library.get_metric("cmd_vel.max_batch")
     assert library.get_metric("state") == library.get_metric("final_state") == "NOMINAL"
     assert isinstance(library.get_metric("distance_m"), float)

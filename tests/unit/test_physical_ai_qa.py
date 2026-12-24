@@ -34,7 +34,9 @@ def test_real_margins_vanish_on_their_own_boundary() -> None:
     f = 0.28 - 0.10 * p
     l = 0.82 - 0.12 * p
     assert B.real_margins(f, p, 0.5)[0] == pytest.approx(0.0, abs=1e-12)
-    assert B.real_margins(0.5, 0.86 - 0.06 * 0.5, 0.5)[1] == pytest.approx(0.0, abs=1e-12)
+    assert B.real_margins(0.5, 0.86 - 0.06 * 0.5, 0.5)[1] == pytest.approx(
+        0.0, abs=1e-12
+    )
     assert B.real_margins(0.5, p, l)[2] == pytest.approx(0.0, abs=1e-12)
 
 
@@ -49,7 +51,9 @@ def test_simulator_is_optimistic_on_every_axis_inside_the_envelope() -> None:
 
 def test_gap_correction_exactly_recovers_the_real_margins() -> None:
     for f, p, l in ((0.2, 0.3, 0.4), (0.7, 0.8, 0.1), (0.5, 0.5, 0.5)):
-        assert B.sim_margins(f, p, l, B.SIM_GAP) == pytest.approx(B.real_margins(f, p, l))
+        assert B.sim_margins(f, p, l, B.SIM_GAP) == pytest.approx(
+            B.real_margins(f, p, l)
+        )
 
 
 def test_real_logs_are_deterministic_and_failures_are_rare_but_present() -> None:
@@ -79,7 +83,7 @@ def test_boundary_anchors_are_108_cells_on_the_true_boundary() -> None:
 
 
 def test_an_anchor_needs_both_sides_of_the_boundary() -> None:
-    a = B.boundary_anchors()[0]          # slip 경계, 자유 축 (p, l)
+    a = B.boundary_anchors()[0]  # slip 경계, 자유 축 (p, l)
     fail_side = (a["f"] - 0.01, a["p"], a["l"])
     ok_side = (a["f"] + 0.01, a["p"], a["l"])
     anchors = [a]
@@ -100,8 +104,11 @@ def test_samples_outside_the_band_or_off_the_free_axis_do_not_cover() -> None:
 
 def test_band_count_and_straddle_pct() -> None:
     a = B.boundary_anchors()[0]
-    samples = [(a["f"] - 0.01, a["p"], a["l"]), (a["f"] + 0.01, a["p"], a["l"]),
-               (a["f"] + 0.5, a["p"], a["l"])]
+    samples = [
+        (a["f"] - 0.01, a["p"], a["l"]),
+        (a["f"] + 0.01, a["p"], a["l"]),
+        (a["f"] + 0.5, a["p"], a["l"]),
+    ]
     assert B.boundary_band_count(samples) == 2
     assert B.straddle_pct(samples) == 50.0
 
@@ -118,7 +125,7 @@ def test_calibration_recovers_the_gap_from_logs_alone() -> None:
     logs = B.generate_real_logs(n=6000, seed=17)
     cal = B.calibrate_gap(logs)
     assert cal["gap"] == pytest.approx(B.SIM_GAP, abs=0.02)
-    assert cal["misclassified_raw"] > 0              # 보정 전에는 실패를 성공으로 본다
+    assert cal["misclassified_raw"] > 0  # 보정 전에는 실패를 성공으로 본다
     assert cal["misclassified"] <= 0.01 * cal["evaluated"]
 
 
@@ -128,12 +135,19 @@ def test_sim_only_random_search_failures_are_a_subset_of_real_failures() -> None
     assert sim["sim_failures"] >= 0
 
 
-def test_real2sim_boundary_covers_far_more_than_the_other_methods_at_equal_budget() -> None:
+def test_real2sim_boundary_covers_far_more_than_the_other_methods_at_equal_budget() -> (
+    None
+):
     data = B.run_data_bottleneck(budget=1200)
     m = data["methods"]
     assert m["M3_real2sim_boundary"]["coverage_pct"] > 70.0
-    assert m["M3_real2sim_boundary"]["coverage_pct"] > m["M2_log_replay"]["coverage_pct"] + 30.0
-    assert m["M3_real2sim_boundary"]["coverage_pct"] > 5 * m["M0_nominal"]["coverage_pct"]
+    assert (
+        m["M3_real2sim_boundary"]["coverage_pct"]
+        > m["M2_log_replay"]["coverage_pct"] + 30.0
+    )
+    assert (
+        m["M3_real2sim_boundary"]["coverage_pct"] > 5 * m["M0_nominal"]["coverage_pct"]
+    )
     assert m["M3_real2sim_boundary"]["boundary_band_samples"] > 800
     # 로그 되감기는 실패 쪽에만 치우친다 (성공 쪽 표본 비율 10 % 안팎)
     assert m["M2_log_replay"]["straddle_pct"] < 20.0
@@ -150,12 +164,15 @@ def test_data_run_shape_and_log_counts(res: dict) -> None:
     assert 0 < d["logs"]["failures"] < 0.05 * d["logs"]["n"]
     assert sum(d["logs"]["by_mode"].values()) == d["logs"]["failures"]
     assert d["anchors"] == 108
-    assert d["methods"]["M3_real2sim_boundary"]["calibration"]["gap_hat"] == pytest.approx(B.SIM_GAP, abs=0.02)
+    assert d["methods"]["M3_real2sim_boundary"]["calibration"][
+        "gap_hat"
+    ] == pytest.approx(B.SIM_GAP, abs=0.02)
 
 
 # ────────────────────────────── 실시간 판단 병목 ──────────────────────────────
 def test_latency_mixture_is_deterministic_and_ordered() -> None:
     import random
+
     rng = random.Random(1)
     a = [B.draw_latency_ms(rng) for _ in range(200)]
     rng2 = random.Random(1)
@@ -163,8 +180,14 @@ def test_latency_mixture_is_deterministic_and_ordered() -> None:
     assert a == b
     assert all(11.0 <= x <= B.STALL_HI_MS for x in a)
     stats = B.latency_stats((1, 2, 3))
-    assert stats["p50_ms"] <= stats["p95_ms"] <= stats["p99_ms"] <= stats["p999_ms"] <= stats["max_ms"]
-    assert stats["p99_ms"] > 3 * stats["mean_ms"]         # 꼬리가 평균보다 훨씬 두껍다
+    assert (
+        stats["p50_ms"]
+        <= stats["p95_ms"]
+        <= stats["p99_ms"]
+        <= stats["p999_ms"]
+        <= stats["max_ms"]
+    )
+    assert stats["p99_ms"] > 3 * stats["mean_ms"]  # 꼬리가 평균보다 훨씬 두껍다
     assert stats["p50_ms"] < 20.0
 
 
@@ -172,7 +195,7 @@ def test_guard_clips_speed_and_enforces_ttc_cap() -> None:
     cfg = B.REALTIME_BASE
     v_cmd, hard = B.guard_command(5.0, 1.0, 0.0, 99.0, cfg)
     assert v_cmd == pytest.approx(cfg.v_cap)
-    assert hard is False                   # 엔벨로프 안 — 요청이 세다고 비상제동은 아니다
+    assert hard is False  # 엔벨로프 안 — 요청이 세다고 비상제동은 아니다
     d = 1.0
     v_cmd, hard = B.guard_command(1.2, 0.9, 0.0, d, cfg)
     assert v_cmd == pytest.approx((d - B.D_MARGIN) / B.TTC_GUARD)
@@ -183,12 +206,15 @@ def test_guard_hard_brakes_when_actual_speed_exceeds_envelope() -> None:
     cfg = B.REALTIME_BASE
     _, hard = B.guard_command(1.15, 1.24, 0.0, 99.0, cfg)
     assert hard is True
-    _, hard = B.guard_command(0.4, 1.15, 0.0, 99.0, cfg)   # 정책이 스스로 감속 — 비상제동 아님
+    _, hard = B.guard_command(
+        0.4, 1.15, 0.0, 99.0, cfg
+    )  # 정책이 스스로 감속 — 비상제동 아님
     assert hard is False
 
 
 def test_policy_is_bounded_normally_and_glitches_out_of_envelope() -> None:
     import random
+
     cfg = B.REALTIME_BASE
     rng = random.Random(3)
     for d in (0.0, 0.5, 2.0, 99.0):
@@ -210,11 +236,16 @@ def test_full_safety_layer_is_the_only_variant_with_zero_ttc_violations() -> Non
     v3 = out["V3_guard_watchdog"]
     assert sum(r["collision"] for r in v3) == 0
     assert sum(r["unsafe_ttc_ticks"] for r in v3) == 0
-    assert all((r["worst_standstill_s"] or 0.0) < B.CERT_STOP_S for r in out["V3_guard_watchdog"])
+    assert all(
+        (r["worst_standstill_s"] or 0.0) < B.CERT_STOP_S
+        for r in out["V3_guard_watchdog"]
+    )
     # TTC 가드가 없는 V1 은 위험 노출이 생긴다
     v1 = out["V1_limiter"]
     assert sum(r["unsafe_ttc_ticks"] for r in v1) > 0
-    assert max(r["max_jerk"] for r in out["V0_raw"]) > 50.0     # 리미터 없는 원본은 저크가 폭발
+    assert (
+        max(r["max_jerk"] for r in out["V0_raw"]) > 50.0
+    )  # 리미터 없는 원본은 저크가 폭발
 
 
 def test_watchdog_discards_stale_commands_and_reports_fallbacks() -> None:
@@ -228,11 +259,13 @@ def test_guard_runtime_is_measured_in_microseconds() -> None:
     r = B.simulate_episode(1001, B.VARIANTS[3], measure_guard_ns=True)
     g = r["guard_ns"]
     assert g["n"] == int(round(B.EPISODE_S / B.DT))
-    assert g["p50"] > 0 and g["p99"] < 100_000       # p99 < 100 µs (넉넉한 상한)
+    assert g["p50"] > 0 and g["p99"] < 100_000  # p99 < 100 µs (넉넉한 상한)
 
 
 def test_deadline_sweep_fallback_rate_falls_as_the_deadline_loosens() -> None:
-    sweep = B.run_deadline_sweep(seeds=tuple(range(1, 11)), deadlines=(50, 100, 200, 500))
+    sweep = B.run_deadline_sweep(
+        seeds=tuple(range(1, 11)), deadlines=(50, 100, 200, 500)
+    )
     rates = [row["fallback_per_min"] for row in sweep]
     assert rates == sorted(rates, reverse=True)
     assert rates[0] > 3 * rates[-1]
@@ -254,8 +287,14 @@ def test_candidate_metrics_combine_margins_and_invariants() -> None:
     m = B.candidate_metrics(ep)
     assert m["combined_margin"] == min(m["margins"].values())
     assert m["binary_pure"] is True
-    assert set(m["violations"]) == {"collision", "speed_over", "accel_over", "jerk_over",
-                                    "ttc_under", "late_stop"}
+    assert set(m["violations"]) == {
+        "collision",
+        "speed_over",
+        "accel_over",
+        "jerk_over",
+        "ttc_under",
+        "late_stop",
+    }
 
 
 def test_candidate_seed_determinism() -> None:
@@ -267,14 +306,16 @@ def test_candidate_seed_determinism() -> None:
 def test_binary_oracle_passes_risky_while_continuous_margins_drop(res: dict) -> None:
     c = res["oracle"]["candidates"]
     assert c["baseline"]["binary_verdict"] == "PROVEN"
-    assert c["risky"]["binary_verdict"] == "PROVEN"          # 이분법은 통과시킨다
-    assert c["risky"]["regression_verdict"] == "REFUTED"     # 결합 여유는 무너졌다
+    assert c["risky"]["binary_verdict"] == "PROVEN"  # 이분법은 통과시킨다
+    assert c["risky"]["regression_verdict"] == "REFUTED"  # 결합 여유는 무너졌다
     assert c["baseline"]["combined_margin_median"] > 0.35
     assert c["fast"]["combined_margin_median"] < 0.25
     assert c["risky"]["combined_margin_median"] <= 0.05
     assert c["broken"]["combined_margin_median"] < 0.0
     # 결합 여유의 단조 순서: baseline > fast > risky > broken
-    med = [c[k]["combined_margin_median"] for k in ("baseline", "fast", "risky", "broken")]
+    med = [
+        c[k]["combined_margin_median"] for k in ("baseline", "fast", "risky", "broken")
+    ]
     assert med == sorted(med, reverse=True)
 
 
@@ -304,12 +345,21 @@ def test_binary_oracle_is_blind_to_regressions(res: dict) -> None:
 def test_independent_oracle_on_hand_built_episodes() -> None:
     def ep(i: int) -> dict:
         return {
-            "seed": i, "binary_pure": True, "violations": {}, "any_violation": False,
-            "min_ttc_s": 1.2, "max_jerk": 1.5, "max_accel": 1.6, "peak_torque_pct": 53.3,
-            "energy": 9.0, "energy_pct_budget": 45.0,
+            "seed": i,
+            "binary_pure": True,
+            "violations": {},
+            "any_violation": False,
+            "min_ttc_s": 1.2,
+            "max_jerk": 1.5,
+            "max_accel": 1.6,
+            "peak_torque_pct": 53.3,
+            "energy": 9.0,
+            "energy_pct_budget": 45.0,
             "margins": {"ttc": 0.5, "jerk": 0.75, "torque": 0.4667, "energy": 0.55},
-            "combined_margin": 0.4667, "worst_standstill_s": 3.4,
+            "combined_margin": 0.4667,
+            "worst_standstill_s": 3.4,
         }
+
     small = {"baseline": {"episodes": [ep(i) for i in range(5)]}}
     rep_small = B.oracle_report(small)
     # 5개 표본으로 100 %여도 Wilson 95 % 하한은 56.6 % — 증병(PROVEN)이 아니라 미결이다
@@ -334,6 +384,7 @@ def test_three_gates_are_green_on_the_real_run(res: dict) -> None:
 
 def test_gate_goes_red_when_m3_coverage_collapses(res: dict) -> None:
     import copy
+
     bad = copy.deepcopy(res["data"])
     bad["methods"]["M3_real2sim_boundary"]["coverage_pct"] = 10.0
     g = pg.data_gate(bad)
@@ -342,13 +393,16 @@ def test_gate_goes_red_when_m3_coverage_collapses(res: dict) -> None:
 
 def test_oracle_gate_goes_red_when_risky_passes_the_regression_gate(res: dict) -> None:
     import copy
+
     bad = copy.deepcopy(res["oracle"])
     bad["candidates"]["risky"]["regression_verdict"] = "PROVEN"
     g = pg.oracle_gate(bad)
     assert g["green"] is False
 
 
-def test_cli_main_reads_saved_json_and_returns_exit_code(tmp_path, res: dict, capsys) -> None:
+def test_cli_main_reads_saved_json_and_returns_exit_code(
+    tmp_path, res: dict, capsys
+) -> None:
     p = tmp_path / "run.json"
     p.write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
     old = sys.argv

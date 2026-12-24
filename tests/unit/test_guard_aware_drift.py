@@ -45,11 +45,23 @@ def test_single_cycle_matches_day19_simulate_fault_episode(mon0) -> None:
     dep = N.deployment_scenarios(5)
     for i, sc in enumerate(dep):
         ref = N.simulate_fault_episode(4000 + i, POL_GUARD, sc, mon0)
-        m = G.simulate_episode(4000 + i, POL_GUARD, sc["theta"], sc["mass"], sc["delay"], mon0,
-                               drift=None, cycles=1, faults=True, t_del_ticks=5.0)
+        m = G.simulate_episode(
+            4000 + i,
+            POL_GUARD,
+            sc["theta"],
+            sc["mass"],
+            sc["delay"],
+            mon0,
+            drift=None,
+            cycles=1,
+            faults=True,
+            t_del_ticks=5.0,
+        )
         c = m["cycles"][0]
         assert c["outcome"] == ref["outcome"]
-        assert c["max_x"] == pytest.approx(ref["max_x"], abs=1e-4)  # 19편은 4자리로 반올림해 돌려준다
+        assert c["max_x"] == pytest.approx(
+            ref["max_x"], abs=1e-4
+        )  # 19편은 4자리로 반올림해 돌려준다
         assert m["glitch_ticks"] == ref["glitch_ticks"]
         assert m["stall_ticks"] == ref["stall_ticks"]
         assert m["watchdog_triggers"] == ref["watchdog_triggers"]
@@ -116,8 +128,19 @@ def test_ewma_cusum_cross_on_large_residual_after_onset() -> None:
 
 
 def test_residual_series_length_on_no_fault_episode(mon0) -> None:
-    m = G.simulate_episode(9000, POL_GUARD, N.THETA_NL_TRUE, 1.0, 0, mon0, drift=None,
-                           cycles=2, onset_cycle=99, faults=False, t_del_ticks=5.0)
+    m = G.simulate_episode(
+        9000,
+        POL_GUARD,
+        N.THETA_NL_TRUE,
+        1.0,
+        0,
+        mon0,
+        drift=None,
+        cycles=2,
+        onset_cycle=99,
+        faults=False,
+        t_del_ticks=5.0,
+    )
     ser = G.residual_series(m["traces"], THETA0, 2, delay=0)
     # 주기마다 150틱, 신선한 측정은 틱 2..149 → 148개 × 2
     assert len(ser) == 2 * (N.T_TICKS - N.DELAY_TRUE)
@@ -126,17 +149,41 @@ def test_residual_series_length_on_no_fault_episode(mon0) -> None:
 
 # ────────────────────────────── D. 지연 오프셋·SysID 리트리거 ──────────────────────────────
 def test_delay_offset_search_picks_extra_tick(mon0) -> None:
-    m = G.simulate_episode(9000, POL_GUARD, G.N.THETA_NL_TRUE, 1.0, 0, mon0,
-                           drift={"wear": 1.0, "friction": 1.0, "extra_delay": 1},
-                           cycles=4, onset_cycle=1, faults=True, t_del_ticks=5.0)
+    m = G.simulate_episode(
+        9000,
+        POL_GUARD,
+        G.N.THETA_NL_TRUE,
+        1.0,
+        0,
+        mon0,
+        drift={"wear": 1.0, "friction": 1.0, "extra_delay": 1},
+        cycles=4,
+        onset_cycle=1,
+        faults=True,
+        t_del_ticks=5.0,
+    )
     e_hat, rms = G.estimate_delay_offset(m["traces"], [1, 2, 3], THETA0, delay=0)
     assert e_hat == 1
     assert rms["1"] < rms["0"] and rms["1"] < rms["2"]
-    m0 = G.simulate_episode(9000, POL_GUARD, G.N.THETA_NL_TRUE, 1.0, 0, mon0,
-                            drift={"wear": 1.6, "friction": 1.0, "extra_delay": 0},
-                            cycles=4, onset_cycle=1, faults=True, t_del_ticks=5.0)
-    e0, rms0 = G.estimate_delay_offset(m0["traces"], [1, 2, 3], G.sysid_retrigger(
-        G.drifted_theta(1.6, 1.0), THETA0)["theta_hat"], delay=0)
+    m0 = G.simulate_episode(
+        9000,
+        POL_GUARD,
+        G.N.THETA_NL_TRUE,
+        1.0,
+        0,
+        mon0,
+        drift={"wear": 1.6, "friction": 1.0, "extra_delay": 0},
+        cycles=4,
+        onset_cycle=1,
+        faults=True,
+        t_del_ticks=5.0,
+    )
+    e0, rms0 = G.estimate_delay_offset(
+        m0["traces"],
+        [1, 2, 3],
+        G.sysid_retrigger(G.drifted_theta(1.6, 1.0), THETA0)["theta_hat"],
+        delay=0,
+    )
     assert e0 == 0 and rms0["0"] < rms0["1"]
 
 
@@ -144,9 +191,9 @@ def test_sysid_retrigger_recovers_drifted_parameters() -> None:
     out = G.sysid_retrigger(G.drifted_theta(1.6, 1.5), THETA0)
     th = out["theta_hat"]
     assert out["sensor_delay_pick"] == 2
-    assert abs(th[5] - 0.0128) / 0.0128 <= 0.05      # gap
-    assert abs(th[2] - 0.39) / 0.39 <= 0.05          # μc
-    assert abs(th[3] - 0.69) / 0.69 <= 0.08          # μs
+    assert abs(th[5] - 0.0128) / 0.0128 <= 0.05  # gap
+    assert abs(th[2] - 0.39) / 0.39 <= 0.05  # μc
+    assert abs(th[3] - 0.69) / 0.69 <= 0.08  # μs
     assert out["fit_rms_mm"] < 3.5
 
 
@@ -155,7 +202,9 @@ def _run_json() -> dict:
     import json
     from pathlib import Path
 
-    for cand in (Path(__file__).resolve().parents[2] / "reports/physical-ai-day20/run.json",):
+    for cand in (
+        Path(__file__).resolve().parents[2] / "reports/physical-ai-day20/run.json",
+    ):
         if cand.exists():
             return json.loads(cand.read_text(encoding="utf-8"))
     pytest.skip("run.json 없음 — guard_aware_drift.py --json 으로 먼저 돌린다")
@@ -164,8 +213,11 @@ def _run_json() -> dict:
 def test_gate_is_green_on_recorded_run() -> None:
     res = _run_json()
     report = g20.evaluate(res)
-    assert report["green"], [(g, [c["label"] for c in v["checks"] if not c["ok"]])
-                             for g, v in report["gates"].items() if not v["green"]]
+    assert report["green"], [
+        (g, [c["label"] for c in v["checks"] if not c["ok"]])
+        for g, v in report["gates"].items()
+        if not v["green"]
+    ]
     assert report["total"] == 40
 
 

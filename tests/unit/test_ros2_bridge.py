@@ -40,8 +40,8 @@ from sim.ros2_bridge import (
     to_ros_odom,
 )
 
-DT = 0.02          # 제어 주기 [s]
-CMD_PERIOD = 0.1   # 데모가 /cmd_vel 을 다시 보내는 주기 [s]
+DT = 0.02  # 제어 주기 [s]
+CMD_PERIOD = 0.1  # 데모가 /cmd_vel 을 다시 보내는 주기 [s]
 
 
 # ────────────────────────────── 픽스처 ──────────────────────────────
@@ -98,12 +98,17 @@ def test_estop_release_requires_fresh_command():
 # ────────────────────────────── 발행: /odom · /scan ──────────────────────────────
 def test_drive_publishes_odom_and_scan_at_configured_rates(runner):
     r, transport = runner
-    results = r.run(2.0, build_script("drive", duration=2.0, linear=0.3, angular=0.0, cmd_period=CMD_PERIOD))
+    results = r.run(
+        2.0,
+        build_script(
+            "drive", duration=2.0, linear=0.3, angular=0.0, cmd_period=CMD_PERIOD
+        ),
+    )
 
     ticks = len(results)
     assert ticks == pytest.approx(2.0 / DT)
-    assert len(transport.odom) == ticks                      # 50 Hz = 매 제어 주기
-    assert len(transport.scan) == pytest.approx(10 * 2.0, abs=1)   # 10 Hz
+    assert len(transport.odom) == ticks  # 50 Hz = 매 제어 주기
+    assert len(transport.scan) == pytest.approx(10 * 2.0, abs=1)  # 10 Hz
     assert transport.estop_state, "estop_state 하트비트가 없다"
 
     odom = transport.odom[-1]
@@ -130,7 +135,9 @@ def test_scan_beam_order_matches_ros_angle_convention(sim_factory):
 
     로봇을 (0, -1.0) 로 옮기면 동쪽 벽 모서리가 좌전방(+48°)에만 걸리고 우측(-48°)은 비어 있다.
     """
-    r = SimBridgeRunner(sim_factory(pose=(0.0, -1.0, 0.0)), InMemoryTransport(), BridgeConfig())
+    r = SimBridgeRunner(
+        sim_factory(pose=(0.0, -1.0, 0.0)), InMemoryTransport(), BridgeConfig()
+    )
     r.run(DT)
     scan = r.transport.scan[-1]  # type: ignore[attr-defined]
 
@@ -146,18 +153,30 @@ def test_scan_beam_order_matches_ros_angle_convention(sim_factory):
 
 def test_odom_tracks_ground_truth_within_bounds(runner):
     r, transport = runner
-    r.run(1.5, build_script("drive", duration=1.5, linear=0.3, angular=0.0, cmd_period=CMD_PERIOD))
+    r.run(
+        1.5,
+        build_script(
+            "drive", duration=1.5, linear=0.3, angular=0.0, cmd_period=CMD_PERIOD
+        ),
+    )
     odom = transport.odom[-1]
     truth_disp = math.hypot(odom.truth_x - 0.0, odom.truth_y - 0.0)  # type: ignore[operator]
     assert truth_disp > 0.35, "로봇이 실제로 전진하지 않았다"
     assert odom.position_error_m is not None
-    assert odom.position_error_m < 0.05, f"오도메트리 오차 {odom.position_error_m:.3f} m"
+    assert odom.position_error_m < 0.05, (
+        f"오도메트리 오차 {odom.position_error_m:.3f} m"
+    )
 
 
 # ────────────────────────────── 시뮬레이터 폐루프 안전정지 ──────────────────────────────
 def test_watchdog_stops_moving_robot_in_sim(runner):
     r, transport = runner
-    results = r.run(4.0, build_script("watchdog", duration=4.0, linear=0.3, angular=0.0, cmd_period=CMD_PERIOD))
+    results = r.run(
+        4.0,
+        build_script(
+            "watchdog", duration=4.0, linear=0.3, angular=0.0, cmd_period=CMD_PERIOD
+        ),
+    )
     summary = summarize(r, results, "watchdog")
 
     assert summary["state_sequence"] == ["NOMINAL", "WATCHDOG_STOP", "NOMINAL"]
@@ -165,17 +184,30 @@ def test_watchdog_stops_moving_robot_in_sim(runner):
 
     safety = summary["safety"]
     assert safety is not None
-    assert safety["command_zero_latency_s"] <= DT + 1e-9, "명령 0 인가가 1 제어 주기를 넘었다"
-    assert safety["stop_distance_m"] < 0.03, f"정지 오버슈트 {safety['stop_distance_m']:.3f} m"
+    assert safety["command_zero_latency_s"] <= DT + 1e-9, (
+        "명령 0 인가가 1 제어 주기를 넘었다"
+    )
+    assert safety["stop_distance_m"] < 0.03, (
+        f"정지 오버슈트 {safety['stop_distance_m']:.3f} m"
+    )
     # 정지 후에는 실제로 서 있어야 한다(정지 구간 위치 변동 < 2 mm)
-    after = [x.sample for x in results if x.t > safety["trigger_t"] + 0.6 and x.state is SafetyState.WATCHDOG_STOP]
+    after = [
+        x.sample
+        for x in results
+        if x.t > safety["trigger_t"] + 0.6 and x.state is SafetyState.WATCHDOG_STOP
+    ]
     assert after, "정지 구간 샘플이 없다"
     assert max(p.x for p in after) - min(p.x for p in after) < 0.002
 
 
 def test_estop_stops_robot_while_commands_keep_arriving(runner):
     r, transport = runner
-    results = r.run(3.0, build_script("estop", duration=3.0, linear=0.3, angular=0.0, cmd_period=CMD_PERIOD))
+    results = r.run(
+        3.0,
+        build_script(
+            "estop", duration=3.0, linear=0.3, angular=0.0, cmd_period=CMD_PERIOD
+        ),
+    )
     summary = summarize(r, results, "estop")
 
     assert summary["state_sequence"] == ["NOMINAL", "ESTOP", "NOMINAL"]
@@ -183,7 +215,9 @@ def test_estop_stops_robot_while_commands_keep_arriving(runner):
     assert summary["stats"]["cmd_vel_rejected"] >= 5  # type: ignore[index]
     blocked = [x for x in results if x.state is SafetyState.ESTOP]
     assert blocked and all(x.command.is_zero for x in blocked)
-    assert all(abs(x.sample.v) < 0.25 for x in blocked[5:]), "E-Stop 후 로봇이 계속 달렸다"
+    assert all(abs(x.sample.v) < 0.25 for x in blocked[5:]), (
+        "E-Stop 후 로봇이 계속 달렸다"
+    )
 
     safety = summary["safety"]
     assert safety["cause"] == "estop_engaged"
@@ -192,7 +226,12 @@ def test_estop_stops_robot_while_commands_keep_arriving(runner):
 
 def test_release_without_new_command_does_not_move(runner):
     r, transport = runner
-    results = r.run(3.5, build_script("estop", duration=3.5, linear=0.3, angular=0.0, cmd_period=CMD_PERIOD))
+    results = r.run(
+        3.5,
+        build_script(
+            "estop", duration=3.5, linear=0.3, angular=0.0, cmd_period=CMD_PERIOD
+        ),
+    )
     events = {e.kind: e for e in r.core.events}
     release_t = events["estop_released"].t
     resume = [x for x in results if x.t > release_t and x.t < release_t + 0.3]
@@ -206,7 +245,12 @@ def test_release_without_new_command_does_not_move(runner):
 
 def test_safety_response_measures_settle_not_spike(runner):
     r, transport = runner
-    results = r.run(4.0, build_script("watchdog", duration=4.0, linear=0.3, angular=0.0, cmd_period=CMD_PERIOD))
+    results = r.run(
+        4.0,
+        build_script(
+            "watchdog", duration=4.0, linear=0.3, angular=0.0, cmd_period=CMD_PERIOD
+        ),
+    )
     trigger = next(e.t for e in r.core.events if e.kind == "watchdog_triggered")
     resp = safety_response(results, trigger)
     assert resp["command_zero_latency_s"] <= DT + 1e-9
@@ -218,14 +262,21 @@ def test_safety_response_measures_settle_not_spike(runner):
 def test_identical_runs_reproduce_bitwise(sim_factory):
     def run_once():
         r = SimBridgeRunner(sim_factory(), InMemoryTransport(), BridgeConfig())
-        res = r.run(1.0, build_script("drive", duration=1.0, linear=0.3, angular=0.2, cmd_period=CMD_PERIOD))
+        res = r.run(
+            1.0,
+            build_script(
+                "drive", duration=1.0, linear=0.3, angular=0.2, cmd_period=CMD_PERIOD
+            ),
+        )
         return [(round(x.sample.x, 9), round(x.sample.yaw, 9)) for x in res]
 
     assert run_once() == run_once()
 
 
 # ────────────────────────────── ROS2 유무 ──────────────────────────────
-@pytest.mark.skipif(ROS2_AVAILABLE, reason="ROS2 가 설치된 환경에서는 미설치 경로를 검증하지 않는다")
+@pytest.mark.skipif(
+    ROS2_AVAILABLE, reason="ROS2 가 설치된 환경에서는 미설치 경로를 검증하지 않는다"
+)
 def test_without_ros2_node_raises_with_hint(sim_factory):
     with pytest.raises(ROS2UnavailableError) as excinfo:
         ROS2BridgeNode(sim_factory(), BridgeConfig())
