@@ -1576,3 +1576,71 @@ python3 -m pytest   # 1,194 passed + 1 skipped
   ratchet PASS 16.23 s · ledger 25=25 · legacy 14건·10파일 사유 14/0 · e501-profile 3,539건·153파일 ·
   JUnit `tests=61 failures=0 errors=0 skipped=0 suites=5`) · **CI 런 `51544174495` success**(1번째 시도 ·
   pytest 1,122 passed · 73 skipped = 1,195 in 106.12 s · GoogleTest 30/30 · Robot 24+27 · ROS2 docker e2e smoke PASS).
+
+
+## 48. wireless 전반부 30파일 ruff format 5차 (정적 분석 QA #14)
+
+#13 에서 `experiments/physical_ai/` 를 완결한 뒤 최대 핫스팟인 `experiments/wireless/`(1,392건·52파일)의
+전반부 30파일 — `wireless-layer-qa`(day1~5 + gate 6파일)와 `day6`~`day13`(24파일), 672건 — 에 `ruff format`
+을 적용했다. 672건이 186건으로 486건(72.3%) 줄어 **style 버킷 3,819 → 3,326 PASS**, 래칫 gated 4,860 → 4,367 PASS,
+E501 3,539 → 3,053건(153파일 그대로)이 됐다. `critical_security` 283 은 불변이고 `type_bug` 758(mypy 458)도 그대로다.
+
+```bash
+ruff format experiments/wireless/wireless-layer-qa/*.py \
+    experiments/wireless/day6/*.py experiments/wireless/day7/*.py experiments/wireless/day8/*.py \
+    experiments/wireless/day9/*.py experiments/wireless/day10/*.py experiments/wireless/day11/*.py \
+    experiments/wireless/day12/*.py experiments/wireless/day13/*.py
+python3 experiments/static_analysis/e501_profile.py \
+    --json reports/static-analysis/e501-profile.json --md reports/static-analysis/e501-profile.md   # 3,053건 · 153파일 · 10폴더
+python3 experiments/static_analysis/baseline_ratchet.py --update-baseline
+python3 experiments/static_analysis/bucket_budget.py --policy experiments/static_analysis/bucket_policy.json \
+    --json reports/static-analysis/bucket-budget.json --md reports/static-analysis/bucket-budget.md   # 283 / 758 / 3,326 PASS
+python3 -m pytest   # 1,194 passed + 1 skipped
+```
+
+- **ruff format 30파일 — 동작 변화 0**: 30파일 모두 다시 썼고 전후 Python AST(`ast.dump`) **30/30 동일**,
+  `py_compile` OK, 전체 `pytest` 1,194 passed + 1 skipped(195.36 s). 파일별 E501: day13/gen_charts 68→6(−62) ·
+  day7/gen_charts 41→3(−38) · day11/gen_charts 40→3(−37) · day12/gen_charts 41→4(−37) · day8/gen_charts 39→5(−34) ·
+  day8/threat_model 41→10(−31) · day13/hil_auto 52→22(−30) · day9/gen_charts 33→8(−25) · day12/bus_sync 33→11(−22) ·
+  day10/gen_charts 23→3(−20) · day6/gen_charts 21→1(−20) · day11/rf_congestion 31→12(−19) · day6/sim 24→8(−16) ·
+  day10/soak 23→8(−15) · day2_disassoc_order 17→4(−13) · day5_handover_beacon 20→9(−11) · day7/secureboot 13→3(−10) ·
+  day7/sim 22→12(−10) · day9/persistence 26→16(−10) · day9/gate 9→2(−7) · day3_rekey_pn 13→7(−6) ·
+  day4_power_save_gtk 11→6(−5) · day1_layer_faults 6→3(−3) · day7/gate 7→5(−2) · day8/gate 6→4(−2) ·
+  wireless-layer-qa/gate 2→1(−1) · day10/gate 4→4 · day11/gate 3→3 · day12/gate 1→1 · day13/gate 2→2
+  = **672 → 186 (−486, −72.3%)**. 줄 수 10,483 → 15,307(+46.0%), diff +7,062/−2,238(30파일).
+- **I001 7건도 함께 해소(−7)**: 포맷이 여러 줄로 나뉜 import 를 정규화하며 30파일의 I001 이 9 → 2 로 줄었다
+  (day10/gate 2 · day11/gate 1 · day8/gate 1 · day8/threat_model 1 · day9/gate 2 해소, day6/sim · day7/gen_charts 2건은 남았다).
+  그래서 style 버킷 감소는 E501 486 + I001 7 = **493건**(3,819 → 3,326)이다.
+- **독스트링 정규화 9/30**: ruff format 0.17.8 이 모듈 독스트링(day6~day13 `gen_charts.py` 8파일)과
+  `day11/rf_congestion.py` 의 함수 `aci_index` 독스트링 공통 들여쓰기를 지웠다(포맷만 돌리면 `ast.dump` 9/30 다름,
+  E501 183건) → 원문 독스트링을 되돌려 **AST 동일 30/30**, E501 은 186건(독스트링 3줄 복원 +3).
+- **`# type: ignore` 1곳 보정**: 포맷 뒤 mypy index 143 → 144(+1) FAIL. `day11/rf_congestion.py` 의 `f = dict(...)`
+  인자들이 한 줄씩 나뉘며 `label=SCENARIOS[s]["label"]` · `expected=SCENARIOS[s]["expected"]` 가 두 줄이 됐고,
+  mypy 가 한 줄 1건으로 중복 제거하던 같은 메시지가 2건으로 드러났다 → `label` 줄에 `# type: ignore[index]` 를 달아
+  mypy 458(arg-type 84 · index 143) · `type_bug` 758 유지.
+- **E501 3,539 → 3,053(−486)**: `experiments/wireless` 1,392 → 906(−486, 52파일 그대로) ·
+  physical_ai 680 2위 · tests/unit 659 3위 · experiments 479 4위. 폴더 순위는 그대로이고, 줄바꿈 후보 기준
+  로드맵은 **1순위 tests/unit(wrap 472)** → 2순위 wireless(wrap 743→363) → 3순위 experiments(241) → 4순위 physical_ai(239).
+  난이도 wrap 1,706→1,326(−380) · text 1,797→1,703(−94) · leave 36→24(−12), 전각 폭만 1,302→1,144(−158, 37.5%),
+  파일 수 153 그대로.
+- **30파일 남은 186건**: f-string 82(142→82) · 독스트링 77(그대로) · 호출 10(378→10) · 문자열 9(43→9) · 주석 8(그대로).
+  시그니처 12→0 · 기타 12→0. 포맷터가 나눌 수 있는 호출·시그니처는 사실상 다 나눴고, 남은 줄의 90%(168/186)가
+  문자열 내용(독스트링·f-string·문자열)이다.
+- **정책·기준선 하향**: `bucket_policy.json` style baseline/cap/target 3,819 → 3,326(per_tool ruff 3,326 ·
+  per_folder experiments 2,712→2,219, tests 889 · fault_injector 129 · sim 38 · reports 45 · docker 6 그대로),
+  `baseline_gated_total` 4,860 → 4,367. `baseline.json` `--update-baseline`(gated 4,367 · raw 13,009 · source 3,306 ·
+  test_idiom 8,642 · test 1,061 · ruff raw 8,075 · gated 3,754(2,750+1,004) · mypy 458 · bandit raw 4,476 · assert 제외 4,321).
+  계약 테스트 `test_bucket_budget.py`(3,326/4,367 · type_bug 758) · `test_e501_profile.py`(3,053 · 153파일 · 10폴더 ·
+  wrap 1,326/text 1,703/leave 24 · 전각 1,144 · wireless 906 1위 · physical_ai 680 2위 · 로드맵 1순위 tests/unit ·
+  wireless 906) 갱신. 새 assert 없음(test_idiom 8,642 그대로).
+- **게이트 실측**: 래칫 PASS(증가 0·감소 0) · 버킷 **critical 283 · type_bug 758 · style 3,326 PASS**
+  (gated 4,367 · raw 13,009) · 억제 대장 **25 = 25 PASS**(bandit 10 · ruff 14 · cppcheck 1, 대장 밖
+  14건·10파일 사유 14/0 정보성) · 레거시 14건·10파일 불변 · strict PASS · JUnit
+  `tests=61 failures=0 errors=0 skipped=0 suites=5`. 로컬 전체 `pytest` 1,194 passed + 1 skipped(195.36 s),
+  정적 단위 12파일 162 passed + 1 skipped(35.84 s).
+- **문서**: `e501_profile.py`(3,053건 기준)·`legacy_suppressions_report.py`(QA #14 기준 14건·10파일) 머리말 갱신.
+  워크플로 변경 없음.
+- **CI**: **Static analysis 런 `51549347435` success**(99aec46 · cppcheck 2.19.0 · strict PASS · bucket PASS 11.21 s ·
+  ratchet PASS 11.09 s · ledger 25=25 · legacy 14건·10파일 사유 14/0 · e501-profile 3,053건·153파일 ·
+  JUnit `tests=61 failures=0 errors=0 skipped=0 suites=5`) · **CI 런 `51549347397` success**(1번째 시도 ·
+  pytest 1,122 passed · 73 skipped = 1,195 in 208.53 s · GoogleTest 30/30 · Robot 24+27 · ROS2 docker e2e smoke PASS).
