@@ -14,6 +14,10 @@ name: Static analysis
 #   ⑧ legacy : 범위 밖 레거시 억제 분류 리포트(정보성 · 비차단).
 #   ⑨ mutation: 정적 vs 동적(뮤테이션) 검출 비교 — 뮤턴트 12종을 ruff·mypy·bandit 과 pytest 로
 #              따로 실측해 4사분면(정적만·동적만·둘 다·생존) 행렬을 판정한다(정적 분석 QA #5).
+#   ⑩ c-mut   : C 뮤턴트 쌍둥이 — C 뮤턴트 10종을 cppcheck 정적 축과 컴파일·실행 동적 축(gcc 일반 빌드 +
+#              sanitizer 빌드, address,undefined→undefined 폴백)으로 나눠 4사분면 행렬을 판정한다(정적 분석 QA #6).
+#   ⑪ bucket : 래칫 버킷별 예산 게이트 — critical_security(zero_growth) · type_bug(capped) · style(budget)
+#              정책을 bucket_policy.json 으로 적용하고 도구·폴더·규칙별 상한을 본다(정적 분석 QA #6).
 # 산출물은 reports/static-analysis/ 에 남기고 아티팩트로 올린다.
 
 on:
@@ -113,6 +117,12 @@ jobs:
             --json reports/static-analysis/mutation-compare.json \
             --md reports/static-analysis/mutation-compare.md
 
+      - name: C mutation compare — cppcheck vs 컴파일·실행(sanitizer) 4사분면 (뮤턴트 10종)
+        run: |
+          python experiments/static_analysis/c_mutation_compare.py \
+            --json reports/static-analysis/c-mutation-compare.json \
+            --md reports/static-analysis/c-mutation-compare.md
+
       - name: Whole-repo informational summary (non-blocking)
         if: always()
         run: |
@@ -126,6 +136,13 @@ jobs:
             --json reports/static-analysis/ratchet.json \
             --md reports/static-analysis/ratchet.md
 
+      - name: Bucket budget gate — 버킷별 예산 (보안 증가 0 · 타입 상한 · 스타일 목표)
+        run: |
+          python experiments/static_analysis/bucket_budget.py \
+            --policy experiments/static_analysis/bucket_policy.json \
+            --json reports/static-analysis/bucket-budget.json \
+            --md reports/static-analysis/bucket-budget.md
+
       - name: Suppression ledger gate — 미등록 · 만료 · 사유 누락 · stale 차단
         run: |
           python experiments/static_analysis/suppression_ledger.py \
@@ -135,12 +152,12 @@ jobs:
             --repo-audit
 
       - name: Unit tests (gate parsers, matrix, sample contract, ratchet compare, ledger)
-        run: python -m pytest tests/unit/test_static_analysis_gate.py tests/unit/test_baseline_ratchet.py tests/unit/test_suppression_ledger.py tests/unit/test_advanced_c_samples.py tests/unit/test_advanced_py_samples.py tests/unit/test_legacy_suppressions_report.py tests/unit/test_misra_probe.py tests/unit/test_mutation_compare.py -q
+        run: python -m pytest tests/unit/test_static_analysis_gate.py tests/unit/test_baseline_ratchet.py tests/unit/test_suppression_ledger.py tests/unit/test_advanced_c_samples.py tests/unit/test_advanced_py_samples.py tests/unit/test_legacy_suppressions_report.py tests/unit/test_misra_probe.py tests/unit/test_mutation_compare.py tests/unit/test_c_mutation_compare.py tests/unit/test_bucket_budget.py -q
 
       - name: Publish step summary
         if: always()
         run: |
-          for f in reports/static-analysis/summary.md reports/static-analysis/advanced.md reports/static-analysis/advanced-python.md reports/static-analysis/misra-probe.md reports/static-analysis/legacy-suppressions.md reports/static-analysis/mutation-compare.md reports/static-analysis/repo-summary.md reports/static-analysis/ratchet.md reports/static-analysis/suppression-ledger.md; do
+          for f in reports/static-analysis/summary.md reports/static-analysis/advanced.md reports/static-analysis/advanced-python.md reports/static-analysis/misra-probe.md reports/static-analysis/legacy-suppressions.md reports/static-analysis/mutation-compare.md reports/static-analysis/c-mutation-compare.md reports/static-analysis/repo-summary.md reports/static-analysis/ratchet.md reports/static-analysis/bucket-budget.md reports/static-analysis/suppression-ledger.md; do
             if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
           done
 
