@@ -593,6 +593,10 @@ python3 experiments/static_analysis/suppression_ledger.py --ledger experiments/s
   단위 테스트 계약도 새 수치로 갱신(`test_bucket_budget.py` 5148/PASS · `target == cap == 5148` ·
   `baseline_gated_total == 6190` · warnings 없음, `test_legacy_suppressions_report.py` 104건/33파일 ·
   E731 0 · 웨이브 [98, 5, 1]).
+- **CI**: **Static analysis 런 `51508537618` success**(HEAD 9cc0e26 · cppcheck 2.19.0 · bucket PASS
+  9.57 s · ratchet PASS 9.63 s · ledger 23=23 · legacy 104건·33파일 · 단위 127 passed·1 skipped) ·
+  **CI 런 `51508537336` success**(pytest 1,088 passed · 72 skipped = 1,160 · GoogleTest 30/30 ·
+  Robot suites 24+27 · ROS2 docker e2e smoke). 워크플로는 legacy 단계 이름 116→104만 갱신했다.
 
 ## 한계와 다음
 
