@@ -32,7 +32,7 @@ try:  # 저장소 안에서 패키지로 불릴 때
     from experiments.physical_ai import guard_aware_drift as G
 except ImportError:  # 워크스페이스에서 단독 실행할 때
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import guard_aware_drift as G  # type: ignore  # noqa: E402
+    import guard_aware_drift as G  # type: ignore
 
 
 def _pack(checks: list[tuple[str, bool, Any]]) -> dict[str, Any]:

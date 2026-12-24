@@ -44,7 +44,7 @@ except ImportError:  # 워크스페이스 단독 실행 때
     _REPO = Path(__file__).resolve().parents[2]
     if str(_REPO) not in sys.path:
         sys.path.insert(0, str(_REPO))
-    from experiments.physical_ai import bottlenecks as B  # type: ignore  # noqa: E402
+    from experiments.physical_ai import bottlenecks as B  # type: ignore
 
 # ═══════════════════════════════════════════════════════════════════════════
 # A. 벤치 모델 — 1축 서보 (g·u − β·v − μ·tanh(v/V0))

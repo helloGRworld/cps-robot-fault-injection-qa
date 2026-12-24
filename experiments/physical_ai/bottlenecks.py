@@ -47,7 +47,7 @@ except ImportError:  # 워크스페이스 실험 폴더에서 단독 실행할 �
     _REPO = _find_repo()
     if str(_REPO) not in sys.path:
         sys.path.insert(0, str(_REPO))
-    from experiments import gate_verdict as gv  # type: ignore  # noqa: E402
+    from experiments import gate_verdict as gv  # type: ignore
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 1. 데이터 병목 — Real-to-Sim 경계 재구성 + 결함 주입

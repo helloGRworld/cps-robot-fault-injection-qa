@@ -1,7 +1,8 @@
 """범위 밖 레거시 억제 주석 분류 리포트 단위 테스트 — 정적 분석 QA #4.
 
 디렉터리 버킷 · 사유 판별 · 규칙/웨이브 집계 · CLI(정보성 exit 0) ·
-실제 저장소 계약(130건/46파일) · suppression_ledger --repo-audit 와의 수치 일치를 본다.
+실제 저장소 계약(116건/38파일 — 웨이브 1 E402 불필요 억제 14건 정리 후) ·
+suppression_ledger --repo-audit 와의 수치 일치를 본다.
 """
 
 from __future__ import annotations
@@ -147,22 +148,24 @@ def test_cli_is_informational_and_writes_json_and_md(tmp_path: Path) -> None:
 def test_repo_report_contract_matches_audit() -> None:
     directives = R.out_of_scope_directives(ROOT)
     report = R.build_report(directives, generated_on="2026-12-24T09:00:00+09:00")
-    assert report["total"] == 130
-    assert report["files"] == 46
-    assert report["by_tool"] == {"ruff": 130}
+    assert report["total"] == 116
+    assert report["files"] == 38
+    assert report["by_tool"] == {"ruff": 116}
     assert {rule: row["count"] for rule, row in report["by_rule"].items()} == {
-        "E402": 112, "E731": 12, "BLE001": 4, "B018": 1, "SLF001": 1,
+        "E402": 98, "E731": 12, "BLE001": 4, "B018": 1, "SLF001": 1,
     }
-    assert report["reason_coverage"] == {"with_reason": 8, "without_reason": 122}
-    assert [wave["total"] for wave in report["waves"]] == [124, 5, 1]
-    assert sum(row["count"] for row in report["by_bucket"]) == 130
+    assert report["reason_coverage"] == {"with_reason": 8, "without_reason": 108}
+    assert [wave["total"] for wave in report["waves"]] == [110, 5, 1]
+    assert sum(row["count"] for row in report["by_bucket"]) == 116
     assert report["by_bucket"][0]["bucket"] == "experiments/wireless"
     assert report["by_bucket"][0]["count"] == 64
-    assert report["by_bucket"][1] == {
+    assert report["by_bucket"][1]["bucket"] == "experiments"
+    assert report["by_bucket"][1]["count"] == 23
+    assert report["by_bucket"][2] == {
         "bucket": "experiments/physical_ai",
-        "count": 36,
-        "share": round(36 / 130, 4),
-        "rules": {"E402": 25, "E731": 11},
+        "count": 22,
+        "share": round(22 / 116, 4),
+        "rules": {"E402": 11, "E731": 11},
     }
     assert report["waves"][0]["buckets"][0] == {
         "bucket": "experiments/wireless", "count": 60,

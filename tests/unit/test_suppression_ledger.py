@@ -248,6 +248,6 @@ def test_repo_ledger_covers_all_managed_suppressions() -> None:
     result = S.check_ledger(ROOT, ledger, TODAY)
     assert result["ok"] is True
     assert result["violation_counts"] == {}
-    assert result["directives_total"] == result["entries_total"] == 19
-    assert result["matched_total"] == 19
-    assert result["by_tool"] == {"bandit": 8, "cppcheck": 1, "ruff": 10}
+    assert result["directives_total"] == result["entries_total"] == 20
+    assert result["matched_total"] == 20
+    assert result["by_tool"] == {"bandit": 8, "cppcheck": 1, "ruff": 11}

@@ -22,8 +22,10 @@
 | `baseline.json` | 레거시 현재 기준선 — 분리 전(raw)과 분리 후(gated) 수치를 나란히 기록하고 `cleanup`(cppcheck 1건 정리) 이력 포함 |
 | `suppression_ledger.py` | 억제 주석(`cppcheck-suppress`·`# noqa`·`# nosec`)을 COMMENT 토큰에서만 스캔해 대장과 대조 — 미등록·만료·사유 누락·필드 누락·날짜 오류·stale·TTL 초과 시 FAIL(종료 코드 1) |
 | `suppressions.json` | 억제 관리 대장(schema 1) — `scope`(experiments/static_analysis) · `policy.ttl_limit_days` 365 · 항목 19개(`tool`·`rule_id`·`file`·`reason`·`owner`·`created_on`·`expires_on`) |
-| `legacy_suppressions_report.py` | 관리 범위 밖 레거시 억제 주석(130건 · 46파일)을 규칙·디렉터리 버킷·사유 유무로 집계하고 점진 등록 웨이브를 매기는 정보성 리포트(비차단) |
+| `legacy_suppressions_report.py` | 관리 범위 밖 레거시 억제 주석(#4 기준 130건 · 46파일 → #5 웨이브 1 정리 후 116건 · 38파일)을 규칙·디렉터리 버킷·사유 유무로 집계하고 점진 등록 웨이브를 매기는 정보성 리포트(비차단) |
 | `misra_probe.py` | `cppcheck --addon=misra` 실측 프로브 — 실행 가능 여부·규칙 ID별 참고 매핑·규칙 텍스트 부재 한계를 정보성으로 기록(비차단, 인증 아님) |
+| `mutation_compare.py` | 정적 vs 동적(뮤테이션) 검출 비교 — 뮤턴트 12종을 ruff·mypy `--strict`·bandit 과 pytest 단위 테스트로 각각 실측해 4사분면(정적만·동적만·둘 다·생존) 행렬을 판정(정적 분석 QA #5) |
+| `mutation_samples/python/` | 뮤턴트 12종(`m01`~`m12`)과 뮤턴트별 pytest 테스트 12파일 — 표본·테스트 모두 억제 주석 없음 |
 
 ## 도구별 역할과 검출 범주
 
@@ -240,11 +242,12 @@ python3 experiments/static_analysis/suppression_ledger.py \
     --json reports/static-analysis/suppression-ledger.json \
     --md reports/static-analysis/suppression-ledger.md --repo-audit
 
-# 8) 단위 테스트 (외부 도구 없이 파서·판정·샘플 계약·래칫 비교·억제 대장·심화 샘플 검증)
+# 8) 단위 테스트 (외부 도구 없이 파서·판정·샘플 계약·래칫 비교·억제 대장·심화 샘플·뮤테이션 비교 검증)
 python3 -m pytest tests/unit/test_static_analysis_gate.py \
     tests/unit/test_baseline_ratchet.py tests/unit/test_suppression_ledger.py \
     tests/unit/test_advanced_c_samples.py tests/unit/test_advanced_py_samples.py \
-    tests/unit/test_legacy_suppressions_report.py tests/unit/test_misra_probe.py -q
+    tests/unit/test_legacy_suppressions_report.py tests/unit/test_misra_probe.py \
+    tests/unit/test_mutation_compare.py -q
 
 # 9) 심화 Python 샘플 게이트 (advanced_buggy.py 11종 검출 + advanced_fixed.py 0건)
 python3 experiments/static_analysis/gate_static.py --advanced-python-only \
@@ -256,10 +259,15 @@ python3 experiments/static_analysis/misra_probe.py \
     --json reports/static-analysis/misra-probe.json \
     --md reports/static-analysis/misra-probe.md
 
-# 11) 범위 밖 레거시 억제 130건 분류 리포트 (정보성 · 비차단)
+# 11) 범위 밖 레거시 억제 116건 분류 리포트 (정보성 · 비차단)
 python3 experiments/static_analysis/legacy_suppressions_report.py \
     --json reports/static-analysis/legacy-suppressions.json \
     --md reports/static-analysis/legacy-suppressions.md
+
+# 12) 정적 vs 동적(뮤테이션) 검출 비교 — 뮤턴트 12종 · 4사분면 행렬
+python3 experiments/static_analysis/mutation_compare.py \
+    --json reports/static-analysis/mutation-compare.json \
+    --md reports/static-analysis/mutation-compare.md
 ```
 
 도구 설치(로컬 확인용): `pip install ruff mypy bandit cppcheck`(cppcheck 휠 2.22.0 포함) 또는
@@ -397,6 +405,66 @@ python3 experiments/static_analysis/baseline_ratchet.py \
   `experiments` 루트 22 · `tests` 6 / 웨이브 2(검토) 5건 / 웨이브 3(설계 검토) 1건.
 - `suppression_ledger.repo_audit()` 와 같은 `out_of_scope_directives()` 를 공유해 수치가 일치한다.
 
+## 정적 vs 동적(뮤테이션) 검출 비교 — 정적 분석 QA #5
+
+같은 뮤턴트 12종(Python)을 두고 **정적 축**(ruff `E,F,W,B,S,UP,I,ANN` · mypy `--strict` ·
+bandit)과 **동적 축**(뮤턴트별 pytest 단위 테스트 1파일, 통과=생존 · 실패=킬)을 따로 실측해
+4사분면으로 나눈다. 표본은 `mutation_samples/python/` 에 뮤턴트 `m01`~`m12` 와 테스트 12파일로
+있고, 억제 주석은 하나도 붙이지 않았다.
+
+| ID | 뮤턴트 | 변이 | 정적 검출 | 동적 | 사분면 |
+|---|---|---|---|---|---|
+| M01 | 경계값 오프바이원 | `range(len(values) - 1)` | — | 킬 | 동적만 |
+| M02 | 부호 반전 | `previous - current` | — | 킬 | 동적만 |
+| M03 | 잘못된 상수 | `RETRY_LIMIT 3 → 5` | — | 킬 | 동적만 |
+| M04 | 미사용 지역 변수 | `unused_scale` | ruff `F841` | 생존 | 정적만 |
+| M05 | Iterable 인덱싱(타입 불일치) | `Iterable[int]` 에 `values[0]` | mypy `index` · `no-any-return` | 생존 | 정적만 |
+| M06 | shell=True 명령 인젝션 | `subprocess.run(..., shell=True)` | ruff `S602` · bandit `B404`·`B602` | 생존 | 정적만 |
+| M07 | eval 사용 | `eval(text)` | ruff `S307` · bandit `B307` | 생존 | 정적만 |
+| M08 | None 가드 누락 | `str \| None` 에 `.strip()` | mypy `union-attr` | 킬 | 둘 다 |
+| M09 | 0 나눗셈 가드 누락 | `sum / len` | — | 킬 | 동적만 |
+| M10 | SQL f-string 인젝션 | `WHERE name = '{name}'` | ruff `S608` · bandit `B608` | 생존 | 정적만 |
+| M11 | 테스트 미커버 경계(생존) | `price < 0 → price <= 0` | — | 생존 | 생존(둘 다 놓침) |
+| M12 | 타입 불일치 연산 | `first + str(second)` | mypy `operator` | 킬 | 둘 다 |
+
+- **4사분면 실측**: 정적만 **5** · 동적만 **4** · 둘 다 **2** · 생존 **1** (합계 12).
+- **정적만**(M04·M05·M06·M07·M10): 미사용 변수·타입 계약 위반·셸 인젝션·eval·SQL f-string
+  은 도구가 규칙 ID 로 잡지만, 동작이 그대로라 해당 단위 테스트는 통과한다(생존).
+- **동적만**(M01·M02·M03·M09): 오프바이원·부호 반전·상수 변경·0 나눗셈 가드는 정적 도구가
+  조용하고, 입력 경계를 확인하는 단위 테스트만 실패해 킬한다.
+- **둘 다**(M08·M12): `None` 가드 누락은 mypy `union-attr` 와 `AttributeError` 테스트가,
+  `int + str` 은 mypy `operator` 와 `TypeError` 테스트가 각각 잡는다.
+- **생존**(M11): `price < 0` → `price <= 0` 변경은 테스트가 `-100` 만 확인하고 `0` 경계를
+  확인하지 않아 통과하고, 정적 도구도 경계 의미를 모르므로 아무도 못 잡는다.
+- **게이트 계약**: 뮤턴트마다 기대 사분면·기대 정적 규칙 ID·기대 동적 결과를 `MUTANTS` 에 박아 두고,
+  하나라도 어긋나면 종료 코드 1 이다(도구 미설치·pytest 미설치 시 2). 실측 로컬 실행 **11.4 s**
+  (ruff 0.17.8 · mypy 2.5.0 · bandit 1.9.4 · pytest 9.2.0).
+
+## 레거시 E402 웨이브 1(14건) 정리 — 정적 분석 QA #5
+
+#4 에서 `legacy_suppressions_report.py` 가 분류한 웨이브 1 `E402` 112건 중 **안전한 샘플 배치**
+14건(13파일)을 정리했다. 대상은 `experiments/physical_ai/` 의 `except ImportError:` fallback
+블록 안(들여쓰기) import 줄에 붙어 있던 `# noqa: E402` 다 — `E402` 는 모듈 최상위 import 가
+코드 뒤에 있을 때만 나오는데, 함수·블록 안 import 에까지 억제가 붙어 불필요했다.
+
+| 항목 | 정리 전 | 정리 후 | 변화 |
+|---|---|---|---|
+| 범위 밖 레거시 억제(전체) | 130건 · 46파일 | **116건 · 38파일** | −14건 · −8파일 |
+| `E402` | 112건 · 45파일 | **98건 · 32파일** | −14건 · −13파일 |
+| `experiments/physical_ai` 버킷 | 25건 (`E402` 25 · `E731` 11) | **22건** (`E402` 11 · `E731` 11) | −14건 |
+| 웨이브 1 | 124건 (95.4 %) | **110건** | −14건 |
+| 사유 있음 / 없음 | 8 / 122 | 8 / 108 | 없음 −14 |
+| 래칫 게이트 대상(gated) | 6,402건 | **6,402건** | 0 (PASS 유지) |
+| 억제 대장 | 19건 | **20건**(SUP-020 추가) | +1 |
+
+- 대상 13파일: `gate20`~`gate29`(10) · `bottlenecks.py` · `nonlinear_closed_loop.py`(2) ·
+  `sysid_active.py`(1) = 14줄. 모두 `# type: ignore` 는 남기고 `# noqa: E402` 만 제거했다.
+- 정리 후 수정 파일의 `ruff --select E402` 는 0건, `py_compile` 통과, 래칫은 raw ruff 9,762 ·
+  bandit 4,129(새 단위 테스트 assert 포함)에서 test 관용구 분리 후 gated **6,402건 그대로 PASS**다.
+- `mutation_compare.py` 의 E402 억제 1건은 `suppressions.json` SUP-020(사유·만료일)으로 등록해
+  억제 대장 **20 = 20 일치**를 유지한다.
+- 남은 웨이브 1 은 110건(`E402` 98 · `E731` 12)이고, 다음 배치로 이어간다.
+
 ## 한계와 다음
 
 - 억제 대장은 관리 범위(`experiments/static_analysis`) 안의 주석 토큰만 센다. C 블록 주석이
@@ -415,6 +483,7 @@ python3 experiments/static_analysis/baseline_ratchet.py \
   버전을 함께 남긴다). 래칫 비교는 규칙별 정확 일치라 ruff/mypy/bandit 버전을 올리는 커밋에서는
   `--update-baseline` 으로 기준선을 함께 갱신해야 한다. mypy repo 요약은 `--no-site-packages` 로
   설치 패키지 영향을 없애고 `--exclude experiments/static_analysis` 로 엄격 범위를 빼 로컬과 CI 수치를 같게 했다.
-- 다음 단계 후보: Python 쪽 `pytest` 기반 뮤테이션 실험과 결합해 "정적 검출 → 동적 검출"의
-  문턱을 비교하거나, 래칫의 버킷별 예산(예: `critical_security` 는 증가 금지, `style` 은 파일별 상한),
-  레거시 억제 웨이브 1(`E402` 112건)의 폴더별 자동 정리 실험.
+- 다음 단계 후보: 래칫의 버킷별 예산(예: `critical_security` 는 증가 금지, `style` 은 파일별 상한),
+  레거시 억제 웨이브 1 나머지(`E402` 98 · `E731` 12), 뮤테이션 실험의 C 쌍둥이(GoogleTest·ASan)
+  확장. 뮤테이션 비교는 Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
+  커버리지 자체(브랜치·뮤테이션 스코어)를 재는 것이 아니다.

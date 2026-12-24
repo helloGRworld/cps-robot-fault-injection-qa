@@ -1067,3 +1067,49 @@ python3 -m pytest tests/unit/test_advanced_py_samples.py tests/unit/test_legacy_
   파서·부재 감지·스텁 프로브·CLI·실 cppcheck 통합) — 전체 `pytest` **1,117 passed**(기존 1,093 + 24).
   CI 워크플로 `.github/workflows/static-analysis.yml` 에 `Python advanced`(`--advanced-python-only`) ·
   `misra probe`(정보성) · `legacy suppressions`(정보성) 단계와 단위 테스트 3파일을 추가했다.
+
+## 39. 정적 vs 동적(뮤테이션) 검출 비교 · E402 웨이브 1 정리 (정적 분석 QA #5)
+
+```bash
+python3 experiments/static_analysis/mutation_compare.py \
+    --json reports/static-analysis/mutation-compare.json --md reports/static-analysis/mutation-compare.md   # 4사분면 5/4/2/1
+python3 experiments/static_analysis/legacy_suppressions_report.py \
+    --json reports/static-analysis/legacy-suppressions.json --md reports/static-analysis/legacy-suppressions.md   # 116건 · 38파일
+python3 experiments/static_analysis/baseline_ratchet.py \
+    --json reports/static-analysis/ratchet.json --md reports/static-analysis/ratchet.md   # gated 6,402 PASS
+python3 experiments/static_analysis/suppression_ledger.py --ledger experiments/static_analysis/suppressions.json \
+    --json reports/static-analysis/suppression-ledger.json --md reports/static-analysis/suppression-ledger.md --repo-audit   # 20 = 20 PASS
+python3 -m pytest tests/unit/test_mutation_compare.py -q   # 11 passed
+```
+
+#1~#4 는 정적 도구의 문(게이트)과 억제 대장을 세웠다. #4 마지막에서 다음 숙제로 꼽았던
+"정적 vs 동적 검출 비교"와 "E402 112건 웨이브 1 정리"를 하나의 견본 배치로 실측했다.
+
+- **뮤턴트 12종 4사분면(`mutation_compare.py` · `mutation_samples/python/`)**: 결정론적
+  뮤턴트 `m01`~`m12` 를 두고 정적 축(ruff `E,F,W,B,S,UP,I,ANN` · mypy `--strict` · bandit)과
+  동적 축(뮤턴트별 pytest 테스트 1파일, 통과=생존 · 실패=킬)을 따로 쟀다. 실측 **정적만 5 ·
+  동적만 4 · 둘 다 2 · 생존 1**. 정적만 — M04 미사용 변수(ruff `F841`) · M05 Iterable 인덱싱
+  (mypy `index` · `no-any-return`) · M06 `shell=True`(ruff `S602` · bandit `B404`/`B602`) ·
+  M07 `eval`(ruff `S307` · bandit `B307`) · M10 SQL f-string(ruff `S608` · bandit `B608`).
+  동적만 — M01 오프바이원 · M02 부호 반전 · M03 상수 변경 · M09 0 나눗셈 가드 누락. 둘 다 —
+  M08 None 가드 누락(mypy `union-attr` · `AttributeError`) · M12 `int + str`(mypy `operator` ·
+  `TypeError`). 생존 — M11 `price < 0` → `<= 0` (테스트가 `0` 경계를 안 봐서 통과, 정적 도구도
+  경계 의미는 모름). 표본·테스트에는 억제 주석을 붙이지 않았다. `MUTANTS` 에 기대 사분면·기대
+  정적 규칙 ID·기대 동적 결과를 박아 두고 하나라도 어긋나면 종료 코드 1(도구·pytest 미설치 시 2).
+  로컬 실행 11.4 s(ruff 0.17.8 · mypy 2.5.0 · bandit 1.9.4 · pytest 9.2.0).
+- **레거시 E402 웨이브 1 14건 정리**: `experiments/physical_ai/` 의 `except ImportError:` fallback
+  블록 안(들여쓰기) import 에 붙은 불필요한 `# noqa: E402` 14건(13파일 — `gate20`~`gate29` 10 ·
+  `bottlenecks.py` 1 · `nonlinear_closed_loop.py` 2 · `sysid_active.py` 1)을 제거했다(# type: ignore 는
+  유지). 정리 전후: 범위 밖 레거시 억제 **130건·46파일 → 116건·38파일**, `E402` **112건·45파일 →
+  98건·32파일**, `experiments/physical_ai` 버킷 36→22(`E402` 25→11 · `E731` 11 그대로), 웨이브 1
+  124→110, 사유 있음 8 그대로/없음 122→108. 수정 파일 `ruff --select E402` 0건 · `py_compile` OK.
+  래칫은 raw ruff 9,762 · bandit 4,129(새 단위 테스트 assert 포함)에서 test 관용구 분리 후 gated
+  **6,402건 그대로 PASS**다. `mutation_compare.py` 의 E402 억제 1건은 `suppressions.json` SUP-020 으로
+  등록해 억제 대장 **20 = 20 일치**(bandit 8 · ruff 11 · cppcheck 1)를 유지했다.
+- **실측(2026-12-24, Linux x86_64 · CPython 3.12.16)**: 뮤테이션 행렬 5/4/2/1 · 뮤턴트 12종 · 뮤턴트당
+  pytest 1회(11.4 s) · legacy 116건·38파일 · ratchet 6,402 PASS · ledger 20=20 PASS · strict 4/4 PASS ·
+  advanced 7/7→0 · advanced-python 19→0. 새 단위 테스트 11건(`tests/unit/test_mutation_compare.py`)과
+  저장소 계약 갱신(`test_legacy_suppressions_report.py` 116건/38파일 · `test_suppression_ledger.py` 20건)
+  을 포함한 전체 `pytest` 수치는 이 절을 커밋한 뒤 마지막 CI·로컬 실행으로 확인해 아래에 적는다.
+  CI 워크플로 `.github/workflows/static-analysis.yml` 에 `Mutation compare` 단계와 단위 테스트 파일 1개,
+  Step Summary·아티팩트에 `mutation-compare.md` 를 추가했다.

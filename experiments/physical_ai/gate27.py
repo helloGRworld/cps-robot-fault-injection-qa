@@ -31,7 +31,7 @@ try:  # 저장소 안에서 패키지로 불릴 때
 except ImportError:  # 스크립트로 직접 실행할 때
     if str(_ROOT) not in sys.path:
         sys.path.insert(0, str(_ROOT))
-    from experiments.physical_ai import cause_lead_time as C27  # type: ignore  # noqa: E402
+    from experiments.physical_ai import cause_lead_time as C27  # type: ignore
 
 
 def _pack(checks: list[tuple[str, bool, Any]]) -> dict[str, Any]:
