@@ -51,7 +51,7 @@ except ImportError:  # 저장소 밖에서 단독 실행할 때
     _REPO = Path(__file__).resolve().parents[2]
     if str(_REPO) not in sys.path:
         sys.path.insert(0, str(_REPO))
-    from experiments.physical_ai import nonlinear_closed_loop as N  # type: ignore  # noqa: E402
+    from experiments.physical_ai import nonlinear_closed_loop as N  # type: ignore
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 0. 19편·17편에서 그대로 가져온 상수

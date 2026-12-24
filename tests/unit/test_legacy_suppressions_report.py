@@ -1,7 +1,8 @@
 """범위 밖 레거시 억제 주석 분류 리포트 단위 테스트 — 정적 분석 QA #4.
 
 디렉터리 버킷 · 사유 판별 · 규칙/웨이브 집계 · CLI(정보성 exit 0) ·
-실제 저장소 계약(104건/33파일 — 웨이브 1 E402 불필요 억제 14건·E731 12건 정리 후) ·
+실제 저장소 계약(67건/27파일 — 웨이브 1 E402 14건·E731 12건,
+웨이브 2 E402 불필요 억제 37건 정리 후) ·
 suppression_ledger --repo-audit 와의 수치 일치를 본다.
 """
 
@@ -148,27 +149,27 @@ def test_cli_is_informational_and_writes_json_and_md(tmp_path: Path) -> None:
 def test_repo_report_contract_matches_audit() -> None:
     directives = R.out_of_scope_directives(ROOT)
     report = R.build_report(directives, generated_on="2026-12-24T09:00:00+09:00")
-    assert report["total"] == 104
-    assert report["files"] == 33
-    assert report["by_tool"] == {"ruff": 104}
+    assert report["total"] == 67
+    assert report["files"] == 27
+    assert report["by_tool"] == {"ruff": 67}
     assert {rule: row["count"] for rule, row in report["by_rule"].items()} == {
-        "E402": 98, "BLE001": 4, "B018": 1, "SLF001": 1,
+        "E402": 61, "BLE001": 4, "B018": 1, "SLF001": 1,
     }
-    assert report["reason_coverage"] == {"with_reason": 8, "without_reason": 96}
-    assert [wave["total"] for wave in report["waves"]] == [98, 5, 1]
-    assert sum(row["count"] for row in report["by_bucket"]) == 104
+    assert report["reason_coverage"] == {"with_reason": 7, "without_reason": 60}
+    assert [wave["total"] for wave in report["waves"]] == [61, 5, 1]
+    assert sum(row["count"] for row in report["by_bucket"]) == 67
     assert report["by_bucket"][0]["bucket"] == "experiments/wireless"
-    assert report["by_bucket"][0]["count"] == 64
+    assert report["by_bucket"][0]["count"] == 30
     assert report["by_bucket"][1]["bucket"] == "experiments"
     assert report["by_bucket"][1]["count"] == 22
     assert report["by_bucket"][2] == {
         "bucket": "experiments/physical_ai",
-        "count": 11,
-        "share": round(11 / 104, 4),
-        "rules": {"E402": 11},
+        "count": 8,
+        "share": round(8 / 67, 4),
+        "rules": {"E402": 8},
     }
     assert report["waves"][0]["buckets"][0] == {
-        "bucket": "experiments/wireless", "count": 60,
+        "bucket": "experiments/wireless", "count": 26,
     }
     # suppression_ledger --repo-audit 의 정보성 수치와 같아야 한다
     audit = S.repo_audit(ROOT, ["experiments/static_analysis"])

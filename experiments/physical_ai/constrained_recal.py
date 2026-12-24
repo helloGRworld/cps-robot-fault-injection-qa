@@ -61,8 +61,8 @@ except ImportError:  # 스크립트로 직접 실행할 때 — 저장소 루트
     _REPO = Path(__file__).resolve().parents[2]
     if str(_REPO) not in sys.path:
         sys.path.insert(0, str(_REPO))
-    from experiments.physical_ai import nonlinear_closed_loop as N  # type: ignore  # noqa: E402
-    from experiments.physical_ai import guard_aware_drift as G  # type: ignore  # noqa: E402  (20편 모듈 — 읽기 전용 import)
+    from experiments.physical_ai import nonlinear_closed_loop as N  # type: ignore
+    from experiments.physical_ai import guard_aware_drift as G  # type: ignore  # 20편 모듈 — 읽기 전용 import
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 0. 20편·19편에서 그대로 가져온 상수 + 21편 상수
