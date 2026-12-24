@@ -6,6 +6,9 @@ name: Static analysis
 #   ② repo   : 기존 레거시 폴더에 대한 정보성 요약 — 실패해도 `|| true` 로 비차단.
 #   ③ ratchet: 레거시 기준선(experiments/static_analysis/baseline.json) 대비 규칙별·합계 검출이
 #              늘면 실패. 테스트 assert(ruff S101·bandit B101)는 test_idiom 으로 분리해 제외한다.
+#   ④ advanced: 심화 C 샘플(advanced_*.c) 결함 7종 검출 + 수정본 0건(gate_static.py --advanced-only).
+#   ⑤ ledger : 오탐 억제 관리 대장(suppression_ledger.py + suppressions.json) — 미등록·만료·
+#              사유 누락·stale·TTL 초과 억제를 차단한다(범위 밖 레거시는 --repo-audit 정보성).
 # 산출물은 reports/static-analysis/ 에 남기고 아티팩트로 올린다.
 
 on:
@@ -75,6 +78,12 @@ jobs:
             --json reports/static-analysis/run.json \
             --md reports/static-analysis/summary.md
 
+      - name: cppcheck advanced — 심화 C 결함 7종 검출 · 수정본 0건
+        run: |
+          python experiments/static_analysis/gate_static.py --advanced-only \
+            --json reports/static-analysis/advanced.json \
+            --md reports/static-analysis/advanced.md
+
       - name: Whole-repo informational summary (non-blocking)
         if: always()
         run: |
@@ -88,13 +97,21 @@ jobs:
             --json reports/static-analysis/ratchet.json \
             --md reports/static-analysis/ratchet.md
 
-      - name: Unit tests (gate parsers, matrix, sample contract, ratchet compare)
-        run: python -m pytest tests/unit/test_static_analysis_gate.py tests/unit/test_baseline_ratchet.py -q
+      - name: Suppression ledger gate — 미등록 · 만료 · 사유 누락 · stale 차단
+        run: |
+          python experiments/static_analysis/suppression_ledger.py \
+            --ledger experiments/static_analysis/suppressions.json \
+            --json reports/static-analysis/suppression-ledger.json \
+            --md reports/static-analysis/suppression-ledger.md \
+            --repo-audit
+
+      - name: Unit tests (gate parsers, matrix, sample contract, ratchet compare, ledger)
+        run: python -m pytest tests/unit/test_static_analysis_gate.py tests/unit/test_baseline_ratchet.py tests/unit/test_suppression_ledger.py tests/unit/test_advanced_c_samples.py -q
 
       - name: Publish step summary
         if: always()
         run: |
-          for f in reports/static-analysis/summary.md reports/static-analysis/repo-summary.md reports/static-analysis/ratchet.md; do
+          for f in reports/static-analysis/summary.md reports/static-analysis/advanced.md reports/static-analysis/repo-summary.md reports/static-analysis/ratchet.md reports/static-analysis/suppression-ledger.md; do
             if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
           done
 
