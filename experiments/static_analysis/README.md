@@ -152,6 +152,7 @@ cppcheck 출력의 `cwe` 필드로 CWE 참고 매핑을 함께 남긴다(예: `n
 
 - **실행 확인**: cppcheck 2.22.0(cppcheck-wheel 1.5.3)에 `addons/misra.py` 가 함께 들어 있어
   `--addon=misra` 가 **별도 설치 없이 실행**된다(규칙 텍스트 파일 없이도 ID 는 뜸).
+  CI 우분투 러너의 apt cppcheck 2.19.0 에서도 애드온이 실행됐고 같은 42건·9규칙이 나왔다.
 - **수정본 참고 매핑**: `fixed_samples.c` **20건/8규칙** · `advanced_fixed.c` **22건/6규칙**
   (합계 42건 · 서로 다른 규칙 9개). 규칙별 1위는 양쪽 모두 `misra-c2012-8.4`(외부 linkage 함수의
   프로토타입 필요 — 9건 · 7건)이고, 그 밖에 `15.5`(한 경로만 return) · `21.3`(stdio 등) ·
@@ -384,8 +385,9 @@ python3 experiments/static_analysis/baseline_ratchet.py \
 | `fixed_samples.c` | 20건 | 8개 | `8.4` 9 · `15.5` 3 · `14.4` 2 · `21.3` 2 · `10.1` 1 · `12.2` 1 · `17.7` 1 · `8.9` 1 |
 | `advanced_fixed.c` | 22건 | 6개 | `8.4` 7 · `15.5` 6 · `21.3` 5 · `17.7` 2 · `12.1` 1 · `14.4` 1 |
 
-- 합계 **42건 · 서로 다른 규칙 9개** · cppcheck 2.22.0(cppcheck-wheel 1.5.3) `--addon=misra` ·
-  `addon_available: true` · 규칙 텍스트 미제공(메시지는 일반 문구). 이 수치는 참고 매핑이고 인증이 아니다.
+- 합계 **42건 · 서로 다른 규칙 9개** · cppcheck 2.19.0(CI apt)에서도 `addon_available: true`·같은
+  42건/9규칙 · 로컬 2.22.0(cppcheck-wheel 1.5.3) 동일 · 규칙 텍스트 미제공(메시지는 일반 문구).
+  이 수치는 참고 매핑이고 인증이 아니다.
 
 ### legacy suppressions — 범위 밖 레거시 억제 130건 분류(정보성 · 비차단)
 

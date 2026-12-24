@@ -1041,7 +1041,8 @@ python3 -m pytest tests/unit/test_advanced_py_samples.py tests/unit/test_legacy_
   셸 없이 인자 배열로만 실행)뿐이고 `suppressions.json` 대장 SUP-015~017 로 등록했다. PyYAML 타입
   스텁이 없어 `import yaml` 줄에만 `# type: ignore[import-untyped]` 를 붙였다.
 - **cppcheck `--addon=misra` 실측(`misra_probe.py`)**: cppcheck 2.22.0(cppcheck-wheel 1.5.3)에
-  `addons/misra.py` 가 들어 있어 규칙 텍스트 파일 없이도 `--addon=misra` 가 실행됐다. 수정본
+  `addons/misra.py` 가 들어 있어 규칙 텍스트 파일 없이도 `--addon=misra` 가 실행됐고, CI의 apt
+  cppcheck 2.19.0 에서도 같은 결과가 나왔다. 수정본
   `fixed_samples.c` **20건/8규칙** · `advanced_fixed.c` **22건/6규칙**(합계 42건 · 9규칙, 1위
   `misra-c2012-8.4` 16건)이 참고 매핑으로 나왔다. 메시지는 `misra violation (use --rule-texts=<file>
   to get proper output)` 일반 문구뿐이다 — MISRA 규칙 텍스트는 라이선스상 배포할 수 없어 저장소에
