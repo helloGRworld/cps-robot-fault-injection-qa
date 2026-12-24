@@ -823,6 +823,113 @@ python3 experiments/static_analysis/bucket_budget.py --policy experiments/static
 
 | 파일 | 전 | 후 | 감축 | 줄 수 |
 |---|---|---|---|---|
+| gate20.py | 41 | 15 | −26 | 239 → 367 |
+| gate21.py | 95 | 50 | −45 | 280 → 494 |
+| gate22.py | 66 | 36 | −30 | 277 → 487 |
+| gate23.py | 115 | 69 | −46 | 405 → 675 |
+| gate24.py | 73 | 57 | −16 | 381 → 525 |
+| gate25.py | 104 | 58 | −46 | 352 → 584 |
+| gate26.py | 106 | 51 | −55 | 327 → 571 |
+| gate27.py | 114 | 44 | −70 | 335 → 594 |
+| gate28.py | 128 | 46 | −82 | 362 → 712 |
+| gate29.py | 91 | 37 | −54 | 361 → 655 |
+| **합계** | **933** | **463** | **−470** | **3,319 → 5,664** |
+
+- **E501 4,600 → 4,130(−470)**: 10파일 모두 `ruff format` 이 다시 썼고 전후 `ast.dump` 10/10 동일 ·
+  `py_compile` OK · 전체 `pytest` 1,194 passed + 1 skipped. 감축률 50.4%(파일당 평균 93→46건).
+  `experiments/physical_ai` 1,741→1,271, 폴더 1위는 `experiments/wireless` 1,392건(physical_ai 는 2위,
+  줄바꿈 후보 기준으로는 777 > 743 로 로드맵 1순위 그대로). 난이도 wrap 2,729→2,244 · text 1,823→1,838
+  (문자열 조각 31→59 · f-string 203→190) · leave 48 · 전각 폭만 1,360→1,345 · 파일 수 153 그대로.
+- **포맷이 바꾼 독스트링 10/10**: ruff format 0.17.8 은 모듈 독스트링 본문의 공통 2칸 들여쓰기를 지워
+  `__doc__` 을 바꾼다 → 포맷만 돌리면 `ast.dump` 동일 0/10(문자열 Constant 만 공백 차이). 원문
+  독스트링을 되돌려 AST 동일 10/10 유지 — 대가로 독스트링 줄 E501 6건이 남았다(457 → 463건).
+  10파일의 `# type: ignore` 10곳은 한 줄짜리 import 라 그대로, mypy 459 불변.
+- **남은 463건**: 호출 235(719→235) · f-string 123(136→123) · 독스트링 75 · 문자열 조각 29(1→29) · 주석 1.
+- **정책·기준선**: `bucket_policy.json` style 4,880 → 4,410(cap/target 동일, per_tool ruff 4,410 ·
+  per_folder experiments 3,773→3,303), `baseline_gated_total` 5,922 → 5,452. `baseline.json` gated
+  5,452 · raw 14,094 · source 4,391 · test_idiom 8,642 · test 1,061. 계약 테스트 `test_bucket_budget.py`
+  (4,410/5,452) · `test_e501_profile.py`(4,130 · 153파일 · 10폴더 · 2,244/1,838/48 · 전각 1,345 ·
+  wireless 1,392 1위 · physical_ai 1,271 2위) 갱신. assert 1개 추가로 test_idiom 8,640→8,642(+2).
+- **게이트 실측**: 래칫 PASS · 버킷 critical 283 · type_bug 759 · style 4,410 PASS(gated 5,452 ·
+  raw 14,094) · 억제 대장 25=25 PASS · 레거시 14건·10파일 사유 14/0 불변 · strict PASS · JUnit 61/0/0/5.
+  로컬 전체 `pytest` 1,194 passed + 1 skipped(195.69 s) · 정적 단위 12파일 162 passed + 1 skipped(35.62 s).
+- **CI**: **Static analysis 런 `51539000088` success**(6dbb695 · cppcheck 2.19.0 · strict PASS · bucket PASS
+  16.32 s · ratchet PASS 16.19 s · ledger 25=25 · legacy 14건·10파일 사유 14/0 · e501-profile 4,130건·153파일 ·
+  JUnit 61/0/0 suites 5) · **CI 런 `51539000084` success(2번째 시도)** — 1번째 시도는 `ros2 docker e2e smoke`
+  스텝이 `[e2e] PASS` 출력 뒤 종료 코드 139(rclpy 종료 경로의 `terminate called without an active exception`)로
+  실패 → 실패 잡만 재실행해 통과(pytest 1,122 passed · 73 skipped = 1,195 in 148.70 s · GoogleTest 30/30 ·
+  Robot 24+27 · ROS2 docker e2e smoke PASS).
+
+## physical_ai 나머지 16파일 ruff format 4차·style 4,000선 돌파 — 정적 분석 QA #13
+
+```bash
+ruff format experiments/physical_ai/*.py   # gate20~29 제외 16파일
+python3 experiments/static_analysis/e501_profile.py \
+    --json reports/static-analysis/e501-profile.json --md reports/static-analysis/e501-profile.md   # 3,539건 · 153파일 · 10폴더
+python3 experiments/static_analysis/baseline_ratchet.py --update-baseline
+python3 experiments/static_analysis/bucket_budget.py --policy experiments/static_analysis/bucket_policy.json \
+    --json reports/static-analysis/bucket-budget.json --md reports/static-analysis/bucket-budget.md   # 283 / 758 / 3,819 PASS
+```
+
+| 파일 | 전 | 후 | 감축 | 줄 수 |
+|---|---|---|---|---|
+| constrained_recal.py | 108 | 25 | −83 | 777 → 1,171 |
+| guard_aware_drift.py | 93 | 12 | −81 | 881 → 1,244 |
+| nonlinear_closed_loop.py | 83 | 19 | −64 | 1,150 → 1,439 |
+| er_oracle_gate.py | 59 | 12 | −47 | 816 → 1,025 |
+| bottlenecks.py | 74 | 30 | −44 | 1,156 → 1,436 |
+| gate19.py | 44 | 6 | −38 | 166 → 308 |
+| sysid_active.py | 53 | 17 | −36 | 669 → 787 |
+| compound_refreeze.py | 43 | 12 | −31 | 929 → 1,114 |
+| freeze_drift_est.py | 45 | 18 | −27 | 969 → 1,116 |
+| online_residual_calib.py | 41 | 17 | −24 | 689 → 831 |
+| cause_lead_time.py | 28 | 4 | −24 | 890 → 1,017 |
+| wam_residual_gate.py | 35 | 12 | −23 | 734 → 881 |
+| calib_budget_attribution.py | 25 | 6 | −19 | 688 → 814 |
+| gate18.py | 23 | 4 | −19 | 128 → 203 |
+| lead_time_budget.py | 37 | 19 | −18 | 765 → 896 |
+| gate.py | 17 | 4 | −13 | 115 → 181 |
+| **합계** | **808** | **217** | **−591** | **11,522 → 14,463** |
+
+- **E501 4,130 → 3,539(−591)**: 16파일 모두 `ruff format` 이 다시 썼고 전후 `ast.dump` 16/16 동일 ·
+  `py_compile` OK · 전체 `pytest` 1,194 passed + 1 skipped(199.69 s). 감축률 73.1%(파일당 평균 51→14건).
+  `experiments/physical_ai` 1,271→680(폴더 2위, 1위 wireless 1,392). 줄바꿈 후보 로드맵 1순위는 wireless(743).
+  난이도 wrap 2,244→1,706 · text 1,838→1,797 · leave 48→36 · 전각 폭만 1,345→1,302 · 파일 수 153 그대로.
+- **독스트링 정규화 2/16**: gate18·gate19 에서 모듈 독스트링 공통 들여쓰기 정규화가 발생(포맷만 돌리면
+  `ast.dump` 2/16 다름) → 원문 독스트링을 되돌려 AST 동일 16/16(E501 은 217건 그대로).
+- **`# type: ignore` 줄바꿈 이동 3건**: 포맷 뒤 mypy arg-type 85→88 FAIL → bottlenecks 의 `out.append(tuple(...))`
+  분할로 닫는 괄호 줄로 밀린 주석을 인자 줄로 옮기고, lead_time_budget 의 `round(LAM0/1/10, 4)` 세 줄에
+  각각 `# type: ignore[arg-type]` 를 달아 해소. 그 결과 mypy 459→458 · type_bug 759→758(−1).
+- **남은 217건**: 독스트링 126 · f-string 56 · 주석 28 · 호출 4 · 기타 3(시그니처·문자열 0).
+- **정책·기준선**: `bucket_policy.json` style 4,410 → 3,819(cap/target 동일, per_tool ruff 3,819 ·
+  per_folder experiments 3,303→2,712) · type_bug 759→758(mypy 459→458 · experiments 625→624 · arg-type 85→84),
+  `baseline_gated_total` 5,452 → 4,860. `baseline.json` gated 4,860 · raw 13,502 · source 3,799 · test_idiom 8,642 ·
+  test 1,061. 계약 테스트 `test_bucket_budget.py`(3,819/4,860 · type_bug 758) · `test_e501_profile.py`(3,539 ·
+  153파일 · 10폴더 · 1,706/1,797/36 · 전각 1,302 · wireless 1,392 1위 · physical_ai 680 2위 · 로드맵 1순위 wireless) 갱신.
+- **게이트 실측**: 래칫 PASS · 버킷 critical 283 · type_bug 758 · style 3,819 PASS(gated 4,860 ·
+  raw 13,502) · 억제 대장 25=25 PASS · 레거시 14건·10파일 사유 14/0 불변 · strict PASS · JUnit 61/0/0/5.
+  로컬 전체 `pytest` 1,194 passed + 1 skipped(199.69 s) · 정적 단위 12파일 162 passed + 1 skipped.
+- **CI**: **Static analysis 런 `51544174490` success**(71b64df · cppcheck 2.19.0 · strict PASS · bucket PASS
+  16.25 s · ratchet PASS 16.23 s · ledger 25=25 · legacy 14건·10파일 사유 14/0 · e501-profile 3,539건·153파일 ·
+  JUnit 61/0/0 suites 5) · **CI 런 `51544174495` success**(1번째 시도 · pytest 1,122 passed · 73 skipped = 1,195 in
+  106.12 s · GoogleTest 30/30 · Robot 24+27 · ROS2 docker e2e smoke PASS).
+
+## wireless 전반부 30파일 ruff format 5차 — 정적 분석 QA #14
+
+```bash
+ruff format experiments/wireless/wireless-layer-qa/*.py \
+    experiments/wireless/day6/*.py experiments/wireless/day7/*.py experiments/wireless/day8/*.py \
+    experiments/wireless/day9/*.py experiments/wireless/day10/*.py experiments/wireless/day11/*.py \
+    experiments/wireless/day12/*.py experiments/wireless/day13/*.py
+python3 experiments/static_analysis/e501_profile.py \
+    --json reports/static-analysis/e501-profile.json --md reports/static-analysis/e501-profile.md   # 3,053건 · 153파일 · 10폴더
+python3 experiments/static_analysis/baseline_ratchet.py --update-baseline
+python3 experiments/static_analysis/bucket_budget.py --policy experiments/static_analysis/bucket_policy.json \
+    --json reports/static-analysis/bucket-budget.json --md reports/static-analysis/bucket-budget.md   # 283 / 758 / 3,326 PASS
+```
+
+| 파일 | 전 | 후 | 감축 | 줄 수 |
+|---|---|---|---|---|
 | day13/gen_charts.py | 68 | 6 | −62 | 570 → 958 |
 | day7/gen_charts.py | 41 | 3 | −38 | 484 → 882 |
 | day11/gen_charts.py | 40 | 3 | −37 | 441 → 682 |
@@ -854,7 +961,6 @@ python3 experiments/static_analysis/bucket_budget.py --policy experiments/static
 | day12/gate.py | 1 | 1 | 0 | 58 → 60 |
 | day13/gate.py | 2 | 2 | 0 | 62 → 64 |
 | **합계** | **672** | **186** | **−486** | **10,483 → 15,307** |
-
 - **E501 3,539 → 3,053(−486)**: `experiments/wireless` 전반부 30파일(672→186, −72.3%)을 `ruff format` 이 다시 썼고
   전후 `ast.dump` 30/30 동일 · `py_compile` OK · 전체 `pytest` 1,194 passed + 1 skipped(195.36 s).
   `experiments/wireless` 1,392→906(52파일 그대로, 1위 유지) · physical_ai 680 2위 · tests/unit 659 3위.
