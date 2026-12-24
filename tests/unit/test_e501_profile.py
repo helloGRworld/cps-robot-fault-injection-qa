@@ -8,8 +8,11 @@ ruff JSON 파싱 · 토큰 기반 패턴 분류(주석·독스트링·f-string·
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from experiments.static_analysis import e501_profile as E
 
@@ -271,6 +274,8 @@ def test_cli_write_failure_returns_2(tmp_path: Path) -> None:
 
 # ── 8. 실제 저장소 계약 ──────────────────────────────────────────────────────
 def test_repo_e501_profile_contract() -> None:
+    if shutil.which("ruff") is None:  # CI pytest 잡에는 ruff 없음
+        pytest.skip("ruff not installed")
     findings, kinds, wide_only = E.collect(E.ROOT)
     report = E.build_report(
         findings, kinds=kinds, generated_on="t", wide_only=wide_only
