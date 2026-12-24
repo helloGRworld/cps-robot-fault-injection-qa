@@ -1113,3 +1113,51 @@ python3 -m pytest tests/unit/test_mutation_compare.py -q   # 11 passed
   을 포함한 전체 `pytest` 수치는 이 절을 커밋한 뒤 마지막 CI·로컬 실행으로 확인해 아래에 적는다.
   CI 워크플로 `.github/workflows/static-analysis.yml` 에 `Mutation compare` 단계와 단위 테스트 파일 1개,
   Step Summary·아티팩트에 `mutation-compare.md` 를 추가했다.
+
+## 40. C 뮤턴트 쌍둥이 · 래칫 버킷별 예산 게이트 (정적 분석 QA #6)
+
+```bash
+python3 experiments/static_analysis/c_mutation_compare.py \
+    --json reports/static-analysis/c-mutation-compare.json --md reports/static-analysis/c-mutation-compare.md   # 4사분면 3/2/4/1
+python3 experiments/static_analysis/bucket_budget.py --policy experiments/static_analysis/bucket_policy.json \
+    --json reports/static-analysis/bucket-budget.json --md reports/static-analysis/bucket-budget.md               # critical 283 · type_bug 759 · style 5,360 WARN
+python3 experiments/static_analysis/baseline_ratchet.py \
+    --json reports/static-analysis/ratchet.json --md reports/static-analysis/ratchet.md   # gated 6,402 PASS
+python3 experiments/static_analysis/suppression_ledger.py --ledger experiments/static_analysis/suppressions.json \
+    --json reports/static-analysis/suppression-ledger.json --md reports/static-analysis/suppression-ledger.md --repo-audit   # 23 = 23 PASS
+python3 -m pytest tests/unit/test_c_mutation_compare.py tests/unit/test_bucket_budget.py -q   # 32 passed
+```
+
+#5 에서 예고한 두 축 — **C 뮤턴트 쌍둥이(정적 vs 동적 검출 비교)** 와 **래칫 버킷별 예산
+게이트** — 를 하나로 묶어 실측했다.
+
+- **C 뮤턴트 쌍둥이(`c_mutation_compare.py` · `mutation_samples/c/`)**: #5 의 Python 뮤턴트
+  12종에 대응하는 C 결함·뮤턴트 10종(`c01`~`c10`)을 두고 정적 축(cppcheck)과 동적 축(컴파일·
+  실행)을 따로 쟀다. 각 C 파일의 `main()` 이 테스트 하네스이고, 동적 축은 일반 빌드
+  (`gcc -O1`)와 sanitizer 빌드(`-fsanitize=address,undefined`, 환경이 막으면 `undefined`)를
+  컴파일·실행해 종료 코드 0 이 아니면 킬(테스트 실패·시그널·sanitizer 보고)로 본다. 실측
+  **정적만 3 · 동적만 2 · 둘 다 4 · 생존 1**. 둘 다 — C04 NULL 가드 누락(`nullPointer`, -11
+  SIGSEGV) · C05 배열 경계 초과(`arrayIndexOutOfBounds`, 일반 빌드는 생존·UBSan 킬) · C06 이중
+  해제(`doubleFree`, -6 SIGABRT) · C07 0 나눗셈(`zerodivcond`, -8 SIGFPE). 정적만 — C03 미사용
+  변수(`unreadVariable`) · C08 메모리 누수(`memleak`, LSan 끔) · C09 미초기화 변수(`uninitvar`).
+  동적만 — C01 오프바이원 루프 경계 · C02 부호 반전. 생존 — C10 `price < 0` → `<= 0` (테스트가
+  0 경계를 안 봐서 통과). ASan 이 그림자 메모리 예약을 못 잡는 환경에서는 `undefined` 로
+  폴백하고 고른 모드를 리포트에 남긴다(로컬 `undefined` 3.1 s · gcc 14.2.0 · cppcheck 2.22.0).
+- **래칫 버킷별 예산 게이트(`bucket_budget.py` · `bucket_policy.json`)**: 단일 합계 6,402건
+  대신 버킷마다 정책을 명문화했다. `critical_security`(283)는 **zero_growth**(증가 0 허용,
+  도구·폴더별 상한도 기준선과 같음), `type_bug`(759)는 **capped**(총량 + 도구·폴더·규칙별
+  21개 상한, 목록에 없는 새 규칙·폴더는 상한 0), `style`(5,360)은 **budget**(허용치 5,360
+  이하 PASS · 감축 목표 5,200 초과는 WARN 비차단 · 규칙별 상한 없이 총량 안 이동 허용).
+  실측 critical 283 PASS · type_bug 759 PASS · style 5,360 WARN(목표까지 160건) · 위반 0건 PASS
+  (로컬 13.7 s).
+- **단위 테스트 32건 추가**: `test_c_mutation_compare.py` 15건(카탈로그 10종 분포 4/3/2/1 ·
+  억제 주석 부재 · sanitizer 폴백 프로브 · evaluate 판정 · 스텁 CLI · 실도구 통합) ·
+  `test_bucket_budget.py` 17건(집계·테스트 관용구 제외 · 보안 1건 증가 FAIL · 보안 도구 상한
+  이동 FAIL · 타입 폴더/새 규칙/새 폴더 상한 FAIL · 스타일 목표 초과 WARN · 허용치 초과 FAIL ·
+  규칙 간 이동 PASS · 정책 스키마 검증 · 저장소 정책 계약 · 실도구 통합).
+- **억제 대장**: 새 모듈 2개의 `# noqa: E402` 3건(c_mutation_compare 1 · bucket_budget 2)을
+  SUP-021~023 으로 등록해 관리 범위 **23 = 23 일치**(bandit 8 · ruff 14 · cppcheck 1) PASS.
+  래칫은 지난 편과 동일한 **gated 6,402건 PASS**(증가 0 · 감소 0).
+- **CI**: 워크플로 `.github/workflows/static-analysis.yml` 에 `C mutation compare` ·
+  `Bucket budget` 단계와 단위 테스트 2파일, Step Summary·아티팩트에 `c-mutation-compare.md` ·
+  `bucket-budget.md` 를 추가했다(CI 결과 수치는 아래 후속 기록 참조).

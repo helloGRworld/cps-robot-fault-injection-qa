@@ -207,6 +207,36 @@
       "owner": "static-analysis-qa",
       "created_on": "2026-12-24",
       "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-021",
+      "tool": "ruff",
+      "rule_id": "E402",
+      "file": "experiments/static_analysis/c_mutation_compare.py",
+      "reason": "스크립트로 직접 실행할 때 프로젝트 루트를 sys.path에 넣은 뒤 gate_static을 불러온다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-022",
+      "tool": "ruff",
+      "rule_id": "E402",
+      "file": "experiments/static_analysis/bucket_budget.py",
+      "reason": "스크립트로 직접 실행할 때 프로젝트 루트를 sys.path에 넣은 뒤 baseline_ratchet·gate_static을 불러온다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-023",
+      "tool": "ruff",
+      "rule_id": "E402",
+      "file": "experiments/static_analysis/bucket_budget.py",
+      "reason": "스크립트로 직접 실행할 때 프로젝트 루트를 sys.path에 넣은 뒤 gate_static을 불러온다(두 번째 import).",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
     }
   ]
 }

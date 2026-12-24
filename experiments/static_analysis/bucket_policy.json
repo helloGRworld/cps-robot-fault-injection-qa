@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "title": "정적 분석 래칫 버킷별 예산 정책 — 정적 분석 QA #6",
+  "baseline_commit": "55d0e61",
+  "baseline_gated_total": 6402,
+  "policy_note": "버킷마다 다른 규칙을 둔다. critical_security 는 zero_growth(증가 0 허용), type_bug 는 capped(총량·도구·폴더·규칙별 상한), style 은 budget(허용치 cap 이하이면 PASS, 감축 목표 target 초과는 WARN 비차단). 상한 목록에 없는 폴더·규칙·도구가 1건이라도 생기면 상한 0으로 보고 FAIL 한다.",
+  "buckets": {
+    "critical_security": {
+      "mode": "zero_growth",
+      "baseline": 283,
+      "cap": 283,
+      "per_tool_cap": {
+        "bandit": 155,
+        "cppcheck": 0,
+        "mypy": 0,
+        "ruff": 128
+      },
+      "per_folder_cap": {
+        "experiments": 165,
+        "tests": 102,
+        "fault_injector": 8,
+        "docker": 4,
+        "reports": 2,
+        "sim": 2
+      },
+      "note": "보안 결함은 1건도 늘릴 수 없다(증가 0 허용). 도구·폴더별 상한도 기준선과 같게 둔다."
+    },
+    "type_bug": {
+      "mode": "capped",
+      "baseline": 759,
+      "cap": 759,
+      "per_tool_cap": {
+        "bandit": 0,
+        "cppcheck": 0,
+        "mypy": 459,
+        "ruff": 300
+      },
+      "per_folder_cap": {
+        "experiments": 625,
+        "tests": 70,
+        "fault_injector": 52,
+        "sim": 11,
+        "reports": 1
+      },
+      "per_rule_cap": {
+        "mypy:index": 143,
+        "ruff:B905": 128,
+        "mypy:arg-type": 85,
+        "mypy:assignment": 81,
+        "ruff:B007": 66,
+        "ruff:F401": 56,
+        "mypy:attr-defined": 52,
+        "ruff:F841": 37,
+        "mypy:operator": 24,
+        "mypy:union-attr": 19,
+        "mypy:name-defined": 14,
+        "mypy:var-annotated": 12,
+        "mypy:misc": 9,
+        "ruff:B023": 9,
+        "mypy:return-value": 8,
+        "mypy:call-overload": 4,
+        "mypy:dict-item": 3,
+        "mypy:list-item": 3,
+        "ruff:F541": 3,
+        "mypy:call-arg": 2,
+        "ruff:F821": 1
+      },
+      "note": "타입·논리 결함은 총량과 도구·폴더·규칙별 상한을 모두 지켜야 한다. 새 규칙은 상한 0으로 간주한다."
+    },
+    "style": {
+      "mode": "budget",
+      "baseline": 5360,
+      "cap": 5360,
+      "target": 5200,
+      "per_tool_cap": {
+        "bandit": 0,
+        "cppcheck": 0,
+        "mypy": 0,
+        "ruff": 5360
+      },
+      "per_folder_cap": {
+        "experiments": 3780,
+        "tests": 970,
+        "fault_injector": 281,
+        "sim": 169,
+        "reports": 118,
+        "docker": 42
+      },
+      "note": "허용치(cap 5,360) 이하이면 통과. 감축 목표(target 5,200, 약 3%)를 넘으면 WARN(비차단)으로 알린다. 규칙별 상한은 두지 않는다 — 총량 예산 안에서 규칙 간 이동(리팩토링)을 허용한다."
+    }
+  }
+}

@@ -21,11 +21,15 @@
 | `baseline_ratchet.py` | 레거시 기준선 래칫 게이트 — scope(테스트/소스) 분리·테스트 `assert` 관용구 제외·우선순위 버킷 집계·`baseline.json` 대비 증가 시 FAIL |
 | `baseline.json` | 레거시 현재 기준선 — 분리 전(raw)과 분리 후(gated) 수치를 나란히 기록하고 `cleanup`(cppcheck 1건 정리) 이력 포함 |
 | `suppression_ledger.py` | 억제 주석(`cppcheck-suppress`·`# noqa`·`# nosec`)을 COMMENT 토큰에서만 스캔해 대장과 대조 — 미등록·만료·사유 누락·필드 누락·날짜 오류·stale·TTL 초과 시 FAIL(종료 코드 1) |
-| `suppressions.json` | 억제 관리 대장(schema 1) — `scope`(experiments/static_analysis) · `policy.ttl_limit_days` 365 · 항목 19개(`tool`·`rule_id`·`file`·`reason`·`owner`·`created_on`·`expires_on`) |
+| `suppressions.json` | 억제 관리 대장(schema 1) — `scope`(experiments/static_analysis) · `policy.ttl_limit_days` 365 · 항목 23개(`tool`·`rule_id`·`file`·`reason`·`owner`·`created_on`·`expires_on`) |
 | `legacy_suppressions_report.py` | 관리 범위 밖 레거시 억제 주석(#4 기준 130건 · 46파일 → #5 웨이브 1 정리 후 116건 · 38파일)을 규칙·디렉터리 버킷·사유 유무로 집계하고 점진 등록 웨이브를 매기는 정보성 리포트(비차단) |
 | `misra_probe.py` | `cppcheck --addon=misra` 실측 프로브 — 실행 가능 여부·규칙 ID별 참고 매핑·규칙 텍스트 부재 한계를 정보성으로 기록(비차단, 인증 아님) |
 | `mutation_compare.py` | 정적 vs 동적(뮤테이션) 검출 비교 — 뮤턴트 12종을 ruff·mypy `--strict`·bandit 과 pytest 단위 테스트로 각각 실측해 4사분면(정적만·동적만·둘 다·생존) 행렬을 판정(정적 분석 QA #5) |
 | `mutation_samples/python/` | 뮤턴트 12종(`m01`~`m12`)과 뮤턴트별 pytest 테스트 12파일 — 표본·테스트 모두 억제 주석 없음 |
+| `c_mutation_compare.py` | C 뮤턴트 쌍둥이 — C 뮤턴트 10종을 cppcheck 정적 축과 컴파일·실행 동적 축(gcc 일반 빌드 + sanitizer 빌드)으로 따로 실측해 4사분면(정적만·동적만·둘 다·생존) 행렬을 판정(정적 분석 QA #6) |
+| `mutation_samples/c/` | C 뮤턴트 10종(`c01`~`c10`) — 각 파일의 `main()` 이 테스트 하네스, 억제 주석 없음 |
+| `bucket_budget.py` | 래칫 버킷별 예산 게이트 — critical_security(zero_growth) · type_bug(capped) · style(budget) 정책을 `bucket_policy.json` 으로 적용하고 도구·폴더·규칙별 상한을 본다(정적 분석 QA #6) |
+| `bucket_policy.json` | 버킷별 정책(schema 1) — 기준선·상한·감축 목표와 도구·폴더·규칙별 상한(목록에 없는 항목은 상한 0으로 간주) |
 
 ## 도구별 역할과 검출 범주
 
@@ -465,6 +469,73 @@ bandit)과 **동적 축**(뮤턴트별 pytest 단위 테스트 1파일, 통과=�
   억제 대장 **20 = 20 일치**를 유지한다.
 - 남은 웨이브 1 은 110건(`E402` 98 · `E731` 12)이고, 다음 배치로 이어간다.
 
+## C 뮤턴트 쌍둥이 — 정적(cppcheck) vs 동적(컴파일·실행) — 정적 분석 QA #6
+
+#5 의 Python 뮤턴트 12종에 대응하는 C 표본 10종(`mutation_samples/c/c01`~`c10`)을 두고
+정적 축(cppcheck)과 동적 축(컴파일·실행)을 따로 실측한다. 각 C 파일의 `main()` 이 테스트
+하네스다 — 일반 빌드(`gcc -O1`)와 sanitizer 빌드(`-fsanitize=address,undefined`, 환경이
+막으면 `-fsanitize=undefined`)를 컴파일·실행해 종료 코드 0 이 아니면 킬(테스트 실패·시그널·
+sanitizer 보고), 0 이면 생존으로 본다. 컴파일 실패·시간 초과는 킬이 아니라 오류다.
+LeakSanitizer 는 끈다(`ASAN_OPTIONS=detect_leaks=0`) — 누수 검출은 환경 차이가 커서 로컬과
+CI 에서 C08 결과가 갈리지 않게 하려는 것이다.
+
+| ID | 뮤턴트 | 변이 | cppcheck | 동적(일반/산화) | 사분면 |
+|---|---|---|---|---|---|
+| C01 | 오프바이원 루프 경계 | `i < count - 1` | — | 킬/킬 | 동적만 |
+| C02 | 부호 반전 | `previous - current` | — | 킬/킬 | 동적만 |
+| C03 | 미사용 지역 변수 | `int scale = factor * 2` | `unreadVariable` | 생존/생존 | 정적만 |
+| C04 | NULL 가드 누락 | NULL 포인터 역참조 | `nullPointer` | 킬/킬 | 둘 다 |
+| C05 | 배열 경계 초과 | `slots[4]` 를 `i <= 4` 로 | `arrayIndexOutOfBounds` | 생존/킬 | 둘 다 |
+| C06 | 이중 해제 | `free(q)` 두 번 | `doubleFree` | 킬/킬 | 둘 다 |
+| C07 | 0 나눗셈 가드 누락 | `divisor == 0` 분기에서 `100 / divisor` | `zerodivcond` | 킬/킬 | 둘 다 |
+| C08 | 메모리 누수 | malloc 버퍼 미해제 | `memleak` | 생존/생존 | 정적만 |
+| C09 | 미초기화 변수 | `enable=0` 에서 `gain` 미초기화 | `uninitvar` | 생존/생존 | 정적만 |
+| C10 | 미커버 경계(생존) | `price < 0 → <= 0` | — | 생존/생존 | 생존(둘 다 놓침) |
+
+- **4사분면 실측**: 정적만 **3** · 동적만 **2** · 둘 다 **4** · 생존 **1** (합계 10).
+- **둘 다**(C04~C07): cppcheck 가 실행 경로 기반 결함(NULL·배열 경계·이중 해제·0 나눗셈)을
+  먼저 잡고, 실행도 시그널(-11 SIGSEGV · -6 SIGABRT · -8 SIGFPE)이나 UBSan 보고로 죽는다.
+  C05 는 일반 빌드에서 우연히 통과하지만(`생존`) sanitizer 빌드가 배열 경계를 잡아 킬한다.
+- **정적만**(C03·C08·C09): 미사용 변수·메모리 누수·미초기화 변수는 cppcheck 가 규칙 ID 로
+  잡지만, 테스트가 그 경로를 지나지 않거나 누수 검출을 꺼 둔 실행이라 생존한다.
+- **동적만**(C01·C02): 오프바이원·부호 반전은 문법·경로가 깨끗해 cppcheck 가 조용하고
+  테스트 하네스만 실패한다.
+- **생존**(C10): `price < 0` → `<= 0` 은 테스트가 `0` 경계를 확인하지 않아 통과하고 정적
+  도구도 경계 의미는 모른다.
+- **환경 폴백**: ASan 은 그림자 메모리 예약이 막힌 환경(로컬 샌드박스)에서 런타임이 뜨지
+  않는다. `select_sanitizer` 가 `address,undefined` → `undefined` → 없음 순으로 프로브해
+  실제로 동작하는 첫 모드를 고르고 `environment.sanitizer` 에 남긴다. 실측 로컬은
+  `undefined`(gcc 14.2.0 · cppcheck 2.22.0 · 3.1 s), CI 는 `address,undefined` 로 돈다.
+- **게이트 계약**: 뮤턴트마다 기대 사분면·기대 cppcheck 규칙 ID·기대 동적 결과를 `MUTANTS`
+  에 박아 두고 하나라도 어긋나면 종료 코드 1(도구·컴파일러 미설치 시 2). 표본에는
+  `cppcheck-suppress` 억제 주석이 없어야 한다는 계약도 단위 테스트로 고정했다.
+
+## 래칫 버킷별 예산 게이트 — 정적 분석 QA #6
+
+`baseline_ratchet.py` 의 규칙별 래칫을 버킷별 정책으로 나눈다(`bucket_budget.py` ·
+`bucket_policy.json`). 같은 검출을 `critical_security` · `type_bug` · `style` 버킷으로
+나눈 뒤 버킷마다 다른 잣대를 적용한다.
+
+| 버킷 | 모드 | 기준선 | 현재 | 상한 | 목표 | 여유 | 상태 |
+|---|---|---|---|---|---|---|---|
+| critical_security | zero_growth | 283 | 283 | 283 | — | 0 | PASS |
+| type_bug | capped | 759 | 759 | 759 | — | 0 | PASS |
+| style | budget | 5,360 | 5,360 | 5,360 | 5,200 | 0 | WARN |
+
+- **critical_security — zero_growth**: 1건도 늘릴 수 없다. 도구별(bandit 155 · ruff 128)·
+  폴더별(experiments 165 · tests 102 · fault_injector 8 · docker 4 · reports 2 · sim 2)
+  상한도 기준선과 같다. 보안 1건 증가 시 `bucket_growth` 위반으로 FAIL.
+- **type_bug — capped**: 총량 759 + 도구별(mypy 459 · ruff 300) + 폴더별(experiments 625 ·
+  tests 70 · fault_injector 52 · sim 11 · reports 1) + 규칙별 21개(mypy:index 143 ·
+  ruff:B905 128 · …) 상한. 상한 목록에 없는 새 규칙·새 폴더는 0으로 간주해 1건만 생겨도 FAIL.
+- **style — budget**: 허용치(cap 5,360) 이하이면 통과, 감축 목표(target 5,200 ≈ 3%)를 넘으면
+  WARN(비차단)으로 알린다. 규칙별 상한은 두지 않아 총량 예산 안에서 규칙 간 이동(리팩토링)을
+  허용한다(예: `E501` 1건을 `UP006` 1건으로 바꿔도 총량이 허용치 안이면 PASS).
+- **실측**: gated 6,402건 · critical 283 PASS · type_bug 759 PASS · style 5,360 WARN(목표
+  5,200까지 160건) · 위반 0건 PASS · 로컬 13.7 s. `--policy`·`--json`·`--md` 인자.
+- **억제 대장**: 새 모듈 2개의 `# noqa: E402` 3건(c_mutation_compare 1 · bucket_budget 2)을
+  SUP-021~023 으로 등록해 관리 범위 **23 = 23 일치**(bandit 8 · ruff 14 · cppcheck 1) PASS.
+
 ## 한계와 다음
 
 - 억제 대장은 관리 범위(`experiments/static_analysis`) 안의 주석 토큰만 센다. C 블록 주석이
@@ -476,14 +547,13 @@ bandit)과 **동적 축**(뮤턴트별 pytest 단위 테스트 1파일, 통과=�
 - `--advanced-only` 는 cppcheck 만, `--advanced-python-only` 는 ruff·mypy·bandit 만 돌린다.
 - **MISRA 애드온은 참고 매핑만**: `misra_probe.py` 는 규칙 텍스트 없이 ID 별 건수만 남긴다.
   적합성 인증·규칙별 준수 판정이 아니며, CI 의 apt cppcheck 에 애드온이 없으면 `addon_available: false`
-  와 오류 줄만 기록한다. 뮤테이션 실험·래칫 버킷 예산은 다음 단계 후보다.
+  와 오류 줄만 기록한다. 뮤테이션 실험(Python 12종 · C 10종)과 래칫 버킷 예산은 #5~#6에서 다뤘다.
 - 샘플은 학습용으로 단순화한 코드이며 실제 펌웨어의 커널/RTOS·동시성(데이터 레이스)·DMA
   정렬 같은 결함은 다루지 않는다.
 - 도구 버전이 바뀌면 규칙 ID·검출 수가 달라질 수 있다(`run.json` 의 `environment.tools` 에
   버전을 함께 남긴다). 래칫 비교는 규칙별 정확 일치라 ruff/mypy/bandit 버전을 올리는 커밋에서는
   `--update-baseline` 으로 기준선을 함께 갱신해야 한다. mypy repo 요약은 `--no-site-packages` 로
   설치 패키지 영향을 없애고 `--exclude experiments/static_analysis` 로 엄격 범위를 빼 로컬과 CI 수치를 같게 했다.
-- 다음 단계 후보: 래칫의 버킷별 예산(예: `critical_security` 는 증가 금지, `style` 은 파일별 상한),
-  레거시 억제 웨이브 1 나머지(`E402` 98 · `E731` 12), 뮤테이션 실험의 C 쌍둥이(GoogleTest·ASan)
-  확장. 뮤테이션 비교는 Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
+- 다음 단계 후보: 레거시 억제 웨이브 1 나머지(`E402` 98 · `E731` 12), C 뮤턴트를 GoogleTest
+  하네스로 확장, style 감축 목표(5,200) 실제 정리. 뮤테이션 비교는 Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
   커버리지 자체(브랜치·뮤테이션 스코어)를 재는 것이 아니다.
