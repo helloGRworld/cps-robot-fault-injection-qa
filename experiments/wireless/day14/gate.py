@@ -18,7 +18,12 @@ import sys
 from pathlib import Path
 
 try:  # imported as a package from the test suite
-    from experiments.wireless.day14.wilson_gate import SCENARIO_ORDER, SEEDS, TRIALS, run
+    from experiments.wireless.day14.wilson_gate import (
+        SCENARIO_ORDER,
+        SEEDS,
+        TRIALS,
+        run,
+    )
 except ImportError:  # run as a script
     from wilson_gate import SCENARIO_ORDER, SEEDS, TRIALS, run  # type: ignore
 
@@ -27,7 +32,9 @@ def _print_gate(scn: str, m: dict, policy: str) -> None:
     g = m[f"gate_{policy}"]
     for c in g["checks"]:
         val = "—" if c["value"] is None else f"{c['value']}"
-        print(f"  [{'OK ' if c['ok'] else 'RED'}] {c['label']:<16} {val:<8} {c['unit']:<4} ({c['note']})")
+        print(
+            f"  [{'OK ' if c['ok'] else 'RED'}] {c['label']:<16} {val:<8} {c['unit']:<4} ({c['note']})"
+        )
     print(f"{scn} {policy}: {g['passed']}/{g['total']}  red={g['red']}")
 
 
@@ -40,7 +47,7 @@ def main() -> int:
     ap.add_argument("--json")
     args = ap.parse_args()
 
-    rep = run(seeds=SEEDS[:args.seeds], trials=args.trials)
+    rep = run(seeds=SEEDS[: args.seeds], trials=args.trials)
     per = rep["scenarios"]
     policies = ("legacy", "wilson") if args.policy == "both" else (args.policy,)
     out = {}
@@ -48,14 +55,34 @@ def main() -> int:
     if args.scn:
         for pol in policies:
             _print_gate(args.scn, per[args.scn], pol)
-        code = 0 if all(per[args.scn][f"gate_{p}"]["passed"] == per[args.scn][f"gate_{p}"]["total"]
-                        for p in policies) else 1
+        code = (
+            0
+            if all(
+                per[args.scn][f"gate_{p}"]["passed"]
+                == per[args.scn][f"gate_{p}"]["total"]
+                for p in policies
+            )
+            else 1
+        )
         out[args.scn] = {p: per[args.scn][f"gate_{p}"] for p in policies}
     else:
         for pol in policies:
             print(f"── {pol} " + "─" * 56)
-            print("build  " + " ".join(f"{k:>13}" for k in
-                  ("decision", "false_block", "false_pass", "kind", "no_false_red", "budget")) + "   score")
+            print(
+                "build  "
+                + " ".join(
+                    f"{k:>13}"
+                    for k in (
+                        "decision",
+                        "false_block",
+                        "false_pass",
+                        "kind",
+                        "no_false_red",
+                        "budget",
+                    )
+                )
+                + "   score"
+            )
             for s in SCENARIO_ORDER:
                 g = per[s][f"gate_{pol}"]
                 cells = []
@@ -68,7 +95,11 @@ def main() -> int:
                 print(f"{s:<6} " + " ".join(cells) + f"   {g['passed']}/{g['total']}")
                 out.setdefault(s, {})[pol] = g
         print("  * = red cell")
-        code = 0 if per["S0"]["gate_wilson"]["passed"] == per["S0"]["gate_wilson"]["total"] else 1
+        code = (
+            0
+            if per["S0"]["gate_wilson"]["passed"] == per["S0"]["gate_wilson"]["total"]
+            else 1
+        )
 
     if args.json:
         p = Path(args.json)

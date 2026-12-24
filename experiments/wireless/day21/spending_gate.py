@@ -66,20 +66,20 @@ from experiments.wireless.day19 import overdispersed_gate as OG
 from experiments.wireless.day20 import shrunk_rho_gate as SG20
 
 # ── #17~#20 에서 그대로 이어받는 기준 ────────────────────────────────────────
-RUN_S = SG.RUN_S                       # 1런 6.4447초 (#13 HIL 벤치)
-THETA_OK = SG.THETA_OK                 # 합격 기준 θ = 2.0 %
-THETA = SG.THETA_OK / 100.0            # 합격 기준 θ = 2.0 % (확률)
-ALPHA_SIDE = SG.ALPHA_SIDE             # 한쪽 꼬리 α = 2.5 %
-LOOKS = SG.LOOKS                       # 10·20·40·80·120·189·380·765
-N_MAX = SG.N_MAX                       # 765런 = 82.2분
-M_FULL = SG.M_FULL                     # 지표 12개
-NORMAL_P = SG.NORMAL_P                 # 정상 지표 0.5 %
-INTERVALS = OG.INTERVALS               # (10,10,20,40,40,69,191,385)
-LEVEL = ALPHA_SIDE / M_FULL            # 지표당 Bonferroni 레벨 L = 0.0020833
+RUN_S = SG.RUN_S  # 1런 6.4447초 (#13 HIL 벤치)
+THETA_OK = SG.THETA_OK  # 합격 기준 θ = 2.0 %
+THETA = SG.THETA_OK / 100.0  # 합격 기준 θ = 2.0 % (확률)
+ALPHA_SIDE = SG.ALPHA_SIDE  # 한쪽 꼬리 α = 2.5 %
+LOOKS = SG.LOOKS  # 10·20·40·80·120·189·380·765
+N_MAX = SG.N_MAX  # 765런 = 82.2분
+M_FULL = SG.M_FULL  # 지표 12개
+NORMAL_P = SG.NORMAL_P  # 정상 지표 0.5 %
+INTERVALS = OG.INTERVALS  # (10,10,20,40,40,69,191,385)
+LEVEL = ALPHA_SIDE / M_FULL  # 지표당 Bonferroni 레벨 L = 0.0020833
 REPS_DEFAULT = 30000
-SEED_BASE = 20261223                   # #18~#20 과 같은 9개 시나리오 스트림
+SEED_BASE = 20261223  # #18~#20 과 같은 9개 시나리오 스트림
 
-RHO_FINE = SG20.RHO_FINE               # 45칸(0 + 기하 44, 1e-5~0.016)
+RHO_FINE = SG20.RHO_FINE  # 45칸(0 + 기하 44, 1e-5~0.016)
 RHO_CAP = SG20.RHO_CAP
 ALPHA2 = SG20.ALPHA2
 
@@ -96,12 +96,12 @@ BURST_BASE = OG.BURST_BASE
 RAMP_ENDS = OG.RAMP_ENDS
 
 # ── 적응 소비 설정 ───────────────────────────────────────────────────────────
-ADAPT_START = 6            # 열람 6(n=380)부터 전환 — 조기 열람은 버스트가 먼저 친다
-ADAPT_EARLY_CURVE = "kd1.5"   # 이른 곡선(전환 시 쓰는 고정 이항 경계)
-ADAPT_CP_LO = 0.5          # 유망 판정: 조건부검정력 ≥ 0.5
-ADAPT_P1_LO = 0.5          # 안정 판정: EB 과대산포 사후확률 P1 < 0.5
-FUT_CP = 0.05              # 무용 정지: 조건부검정력 < 0.05
-FUT_ZMAX = 0.0             #           모든 지표 z < 0 (θ 아래)
+ADAPT_START = 6  # 열람 6(n=380)부터 전환 — 조기 열람은 버스트가 먼저 친다
+ADAPT_EARLY_CURVE = "kd1.5"  # 이른 곡선(전환 시 쓰는 고정 이항 경계)
+ADAPT_CP_LO = 0.5  # 유망 판정: 조건부검정력 ≥ 0.5
+ADAPT_P1_LO = 0.5  # 안정 판정: EB 과대산포 사후확률 P1 < 0.5
+FUT_CP = 0.05  # 무용 정지: 조건부검정력 < 0.05
+FUT_ZMAX = 0.0  #           모든 지표 z < 0 (θ 아래)
 
 # ── 소비 곡선 가족 ───────────────────────────────────────────────────────────
 # (key, family, param, label)
@@ -133,14 +133,27 @@ METHODS = ("OBF", "HSDM4", "KD25", "KD15", "KD05", "POC", "EB_OBF", "EB_ADAPT")
 EXTRA_METHODS = ("EB_ADAPT_F", "EB_2S")
 ALL_METHODS = METHODS + EXTRA_METHODS
 METHOD_CURVE = {
-    "OBF": "obf", "HSDM4": "hsdm4", "KD25": "kd2.5", "KD15": "kd1.5",
-    "KD05": "kd0.5", "POC": "poc", "EB_OBF": "obf", "EB_ADAPT": "obf",
-    "EB_ADAPT_F": "obf", "EB_2S": "obf",
+    "OBF": "obf",
+    "HSDM4": "hsdm4",
+    "KD25": "kd2.5",
+    "KD15": "kd1.5",
+    "KD05": "kd0.5",
+    "POC": "poc",
+    "EB_OBF": "obf",
+    "EB_ADAPT": "obf",
+    "EB_ADAPT_F": "obf",
+    "EB_2S": "obf",
 }
 METHOD_KIND = {
-    "OBF": "fixed", "HSDM4": "fixed", "KD25": "fixed", "KD15": "fixed",
-    "KD05": "fixed", "POC": "fixed",
-    "EB_OBF": "eb_obf", "EB_ADAPT": "eb_adapt", "EB_ADAPT_F": "eb_adapt_f",
+    "OBF": "fixed",
+    "HSDM4": "fixed",
+    "KD25": "fixed",
+    "KD15": "fixed",
+    "KD05": "fixed",
+    "POC": "fixed",
+    "EB_OBF": "eb_obf",
+    "EB_ADAPT": "eb_adapt",
+    "EB_ADAPT_F": "eb_adapt_f",
     "EB_2S": "day20_2s",
 }
 METHOD_LABELS = {
@@ -269,8 +282,9 @@ def snap_rho(rho: np.ndarray) -> np.ndarray:
 def curve_table(curve: str) -> np.ndarray:
     """곡선의 ρ 격자 경계표 (45 × 8) int32."""
     if curve not in _TABLE_CACHE:
-        _TABLE_CACHE[curve] = np.array([bb_hi(curve, float(r)) for r in RHO_FINE],
-                                       dtype=np.int32)
+        _TABLE_CACHE[curve] = np.array(
+            [bb_hi(curve, float(r)) for r in RHO_FINE], dtype=np.int32
+        )
     return _TABLE_CACHE[curve]
 
 
@@ -320,17 +334,31 @@ def frontier_row(curve: str) -> dict:
     ramp = {f"{100 * p:.0f}": exact_dp(hi, ramp_probs(0.005, p)) for p in RAMP_ENDS}
     b1 = acute["5"]
     b4 = ramp["8"]
-    return dict(curve=curve, label=CURVE_LABEL[curve], family=CURVE_FAMILY[curve],
-                param=CURVE_PARAM[curve], hi=list(hi),
-                front_189=front_index(curve, 5), front_380=front_index(curve, 6),
-                front_120=front_index(curve, 4), front_765=spend_frac(curve, 1.0),
-                q_pct=round(q["cross_pct"], 5), fwer12_pct=round(fwer12, 4),
-                b1_det_pct=round(b1["cross_pct"], 2), b1_runs=round(b1["e_runs"], 1),
-                b4_det_pct=round(b4["cross_pct"], 2), b4_runs=round(b4["e_runs"], 1),
-                acute={k: dict(det_pct=round(v["cross_pct"], 2), runs=round(v["e_runs"], 1))
-                       for k, v in acute.items()},
-                ramp={k: dict(det_pct=round(v["cross_pct"], 2), runs=round(v["e_runs"], 1))
-                      for k, v in ramp.items()})
+    return dict(
+        curve=curve,
+        label=CURVE_LABEL[curve],
+        family=CURVE_FAMILY[curve],
+        param=CURVE_PARAM[curve],
+        hi=list(hi),
+        front_189=front_index(curve, 5),
+        front_380=front_index(curve, 6),
+        front_120=front_index(curve, 4),
+        front_765=spend_frac(curve, 1.0),
+        q_pct=round(q["cross_pct"], 5),
+        fwer12_pct=round(fwer12, 4),
+        b1_det_pct=round(b1["cross_pct"], 2),
+        b1_runs=round(b1["e_runs"], 1),
+        b4_det_pct=round(b4["cross_pct"], 2),
+        b4_runs=round(b4["e_runs"], 1),
+        acute={
+            k: dict(det_pct=round(v["cross_pct"], 2), runs=round(v["e_runs"], 1))
+            for k, v in acute.items()
+        },
+        ramp={
+            k: dict(det_pct=round(v["cross_pct"], 2), runs=round(v["e_runs"], 1))
+            for k, v in ramp.items()
+        },
+    )
 
 
 def exact_frontier() -> dict:
@@ -339,7 +367,9 @@ def exact_frontier() -> dict:
 
 
 # ── 조건부검정력 · 적응 소비 ─────────────────────────────────────────────────
-Z_FINAL = (fixed_hi("obf")[7] - N_MAX * THETA) / math.sqrt(N_MAX * THETA * (1.0 - THETA))
+Z_FINAL = (fixed_hi("obf")[7] - N_MAX * THETA) / math.sqrt(
+    N_MAX * THETA * (1.0 - THETA)
+)
 _CP_TABLE: dict = {}
 
 
@@ -377,26 +407,47 @@ def eb_arrays(hist, i: int, eb_pars: dict, cache: dict):
     return cache[key]
 
 
-def evaluate_method(hist, method: str, null_mask: np.ndarray, bad_mask: np.ndarray,
-                    eb_pars: dict, eb_rob_pars: dict | None = None,
-                    cache: dict | None = None) -> dict:
+def evaluate_method(
+    hist,
+    method: str,
+    null_mask: np.ndarray,
+    bad_mask: np.ndarray,
+    eb_pars: dict,
+    eb_rob_pars: dict | None = None,
+    cache: dict | None = None,
+) -> dict:
     """게이트 규칙 하나를 스트림 묶음(hist)에 적용 — 결과 요약 dict."""
     if METHOD_KIND[method] == "day20_2s":
-        return SG20.evaluate_method(hist, "EB_2S", null_mask, bad_mask,
-                                    eb_pars, eb_rob_pars, {})
-    return _evaluate(hist, METHOD_KIND[method], METHOD_CURVE[method],
-                     null_mask, bad_mask, eb_pars, cache)
+        return SG20.evaluate_method(
+            hist, "EB_2S", null_mask, bad_mask, eb_pars, eb_rob_pars, {}
+        )
+    return _evaluate(
+        hist,
+        METHOD_KIND[method],
+        METHOD_CURVE[method],
+        null_mask,
+        bad_mask,
+        eb_pars,
+        cache,
+    )
 
 
-def _evaluate(hist, kind: str, curve: str, null_mask: np.ndarray, bad_mask: np.ndarray,
-              eb_pars: dict | None = None, cache: dict | None = None) -> dict:
+def _evaluate(
+    hist,
+    kind: str,
+    curve: str,
+    null_mask: np.ndarray,
+    bad_mask: np.ndarray,
+    eb_pars: dict | None = None,
+    cache: dict | None = None,
+) -> dict:
     """규칙 적용 핵심 — kind ∈ fixed/eb_obf/eb_adapt/eb_adapt_f, curve = 곡선 키."""
     reps = hist[0].shape[0]
     if cache is None:
         cache = {}
-    stopped = np.zeros(reps, bool)        # 기각(차단)
-    accepted = np.zeros(reps, bool)       # 무용 조기 통과(PROVEN)
-    resolved = np.zeros(reps, bool)       # 차단 또는 조기 통과
+    stopped = np.zeros(reps, bool)  # 기각(차단)
+    accepted = np.zeros(reps, bool)  # 무용 조기 통과(PROVEN)
+    resolved = np.zeros(reps, bool)  # 차단 또는 조기 통과
     runs = np.full(reps, float(N_MAX))
     Rc = np.zeros(reps, np.int32)
     Vc = np.zeros(reps, np.int32)
@@ -457,7 +508,8 @@ def _evaluate(hist, kind: str, curve: str, null_mask: np.ndarray, bad_mask: np.n
         fdr=100.0 * float(fdp.mean()),
         mean_runs=float(runs.mean()),
         mean_min=float(runs.mean()) * RUN_S / 60.0,
-        mc_se=100.0 * math.sqrt(float(stopped.mean()) * (1.0 - float(stopped.mean())) / reps),
+        mc_se=100.0
+        * math.sqrt(float(stopped.mean()) * (1.0 - float(stopped.mean())) / reps),
     )
     if n_bad:
         out["power_any"] = 100.0 * float((Bc > 0).mean())
@@ -480,10 +532,22 @@ def pooled_reliability(grid: dict, m: str) -> dict:
     acc = 0.5 * ((100.0 - fa) + det)
     ppv = 100.0 * det / (det + fa) if (det + fa) > 0 else 0.0
     f1 = 2.0 * det / (2.0 * det + fa + miss) if (2.0 * det + fa + miss) > 0 else 0.0
-    wrong = float(np.mean([grid[s]["methods"][m]["wrong_reason"] for s in BAD_SCENARIOS]))
-    all_runs = float(np.mean([grid[s]["methods"][m]["mean_runs"] for s in SCENARIO_ORDER]))
-    return dict(false_alarm=fa, detection=det, miss=miss, accuracy=acc, ppv=ppv, f1=f1,
-                wrong_reason=wrong, savings=100.0 * (1.0 - all_runs / N_MAX))
+    wrong = float(
+        np.mean([grid[s]["methods"][m]["wrong_reason"] for s in BAD_SCENARIOS])
+    )
+    all_runs = float(
+        np.mean([grid[s]["methods"][m]["mean_runs"] for s in SCENARIO_ORDER])
+    )
+    return dict(
+        false_alarm=fa,
+        detection=det,
+        miss=miss,
+        accuracy=acc,
+        ppv=ppv,
+        f1=f1,
+        wrong_reason=wrong,
+        savings=100.0 * (1.0 - all_runs / N_MAX),
+    )
 
 
 # ── 시나리오 · 스윕 ──────────────────────────────────────────────────────────
@@ -507,30 +571,63 @@ def run_scenarios(reps: int, hists: dict, eb_pars: dict, eb_rob_pars: dict):
         hist = hists[scn]
         null_mask, bad_mask = _masks(scn)
         cache: dict = {}
-        res = {m: evaluate_method(hist, m, null_mask, bad_mask, eb_pars, eb_rob_pars, cache)
-               for m in ALL_METHODS}
-        grid[scn] = dict(scn=scn, good=bool(SCENARIOS[scn]["good"]),
-                         n_bad=int(bad_mask.sum()), methods=res)
+        res = {
+            m: evaluate_method(
+                hist, m, null_mask, bad_mask, eb_pars, eb_rob_pars, cache
+            )
+            for m in ALL_METHODS
+        }
+        grid[scn] = dict(
+            scn=scn,
+            good=bool(SCENARIOS[scn]["good"]),
+            n_bad=int(bad_mask.sum()),
+            methods=res,
+        )
         print(f"  scenario {scn} done", flush=True)
     reliability = {m: pooled_reliability(grid, m) for m in ALL_METHODS}
     return grid, reliability
 
 
-CURVE_SWEEP_KEYS = ("obf", "hsdm4", "kd3", "kd2.5", "kd2", "kd1.5", "kd1", "kd0.5", "poc", "hsdp2")
+CURVE_SWEEP_KEYS = (
+    "obf",
+    "hsdm4",
+    "kd3",
+    "kd2.5",
+    "kd2",
+    "kd1.5",
+    "kd1",
+    "kd0.5",
+    "poc",
+    "hsdp2",
+)
 
 
 def run_curve_sweep(hists: dict) -> list[dict]:
     """곡선 10개를 9개 시나리오에 직접 — 12지표·비정상 스트림에서의 세 칸 전선."""
     out = []
     for curve in CURVE_SWEEP_KEYS:
-        rec: dict = {"curve": curve, "label": CURVE_LABEL[curve],
-                     "front_189": front_index(curve, 5), "methods": {}}
+        rec: dict = {
+            "curve": curve,
+            "label": CURVE_LABEL[curve],
+            "front_189": front_index(curve, 5),
+            "methods": {},
+        }
         for scn in SCENARIO_ORDER:
             null_mask, bad_mask = _masks(scn)
             res = _evaluate(hists[scn], "fixed", curve, null_mask, bad_mask)
-            rec["methods"][scn] = {k: res[k] for k in
-                                   ("p_block", "miss_pct", "wrong_reason", "mean_runs", "power_any")}
-        all_runs = float(np.mean([rec["methods"][s]["mean_runs"] for s in SCENARIO_ORDER]))
+            rec["methods"][scn] = {
+                k: res[k]
+                for k in (
+                    "p_block",
+                    "miss_pct",
+                    "wrong_reason",
+                    "mean_runs",
+                    "power_any",
+                )
+            }
+        all_runs = float(
+            np.mean([rec["methods"][s]["mean_runs"] for s in SCENARIO_ORDER])
+        )
         rec["savings"] = 100.0 * (1.0 - all_runs / N_MAX)
         rec["alpha_edge"] = rec["methods"]["G1"]["p_block"]
         rec["alpha_drift"] = rec["methods"]["G2"]["p_block"]
@@ -543,8 +640,11 @@ def run_curve_sweep(hists: dict) -> list[dict]:
     return out
 
 
-def run_drift_sweep(reps: int, methods=("OBF", "KD25", "KD15", "POC", "EB_OBF", "EB_ADAPT"),
-                    eb_pars: dict | None = None) -> list[dict]:
+def run_drift_sweep(
+    reps: int,
+    methods=("OBF", "KD25", "KD15", "POC", "EB_OBF", "EB_ADAPT"),
+    eb_pars: dict | None = None,
+) -> list[dict]:
     """경계 빌드(전 지표 2.0 %)에 드리프트 σ — FWER %."""
     out = []
     seed = SEED_BASE + 1000
@@ -553,19 +653,33 @@ def run_drift_sweep(reps: int, methods=("OBF", "KD25", "KD15", "POC", "EB_OBF", 
     bad_mask = np.zeros(M_FULL, dtype=bool)
     for sigma in DRIFT_SIGMAS:
         seed += 1
-        hist, _ = OG.simulate_drift(groups, sigma, DRIFT_PHI, reps, np.random.default_rng(seed))
+        hist, _ = OG.simulate_drift(
+            groups, sigma, DRIFT_PHI, reps, np.random.default_rng(seed)
+        )
         cache: dict = {}
-        rec = {m: evaluate_method(hist, m, null_mask, bad_mask, eb_pars, None, cache)
-               for m in methods}
-        out.append(dict(sigma=sigma, phi=DRIFT_PHI,
-                        methods={m: dict(fwer=rec[m]["p_block"], mean_runs=rec[m]["mean_runs"])
-                                 for m in methods}))
+        rec = {
+            m: evaluate_method(hist, m, null_mask, bad_mask, eb_pars, None, cache)
+            for m in methods
+        }
+        out.append(
+            dict(
+                sigma=sigma,
+                phi=DRIFT_PHI,
+                methods={
+                    m: dict(fwer=rec[m]["p_block"], mean_runs=rec[m]["mean_runs"])
+                    for m in methods
+                },
+            )
+        )
         print(f"  drift sigma={sigma} done", flush=True)
     return out
 
 
-def run_burst_sweep(reps: int, methods=("OBF", "KD25", "KD15", "POC", "EB_OBF", "EB_ADAPT"),
-                    eb_pars: dict | None = None) -> list[dict]:
+def run_burst_sweep(
+    reps: int,
+    methods=("OBF", "KD25", "KD15", "POC", "EB_OBF", "EB_ADAPT"),
+    eb_pars: dict | None = None,
+) -> list[dict]:
     """기준 1.5 % 빌드에 버스트 λ — FWER %."""
     out = []
     seed = SEED_BASE + 2000
@@ -574,23 +688,39 @@ def run_burst_sweep(reps: int, methods=("OBF", "KD25", "KD15", "POC", "EB_OBF", 
     for lam in BURST_RATES:
         seed += 1
         groups = [(tuple(range(M_FULL)), BURST_BASE)]
-        hist, _ = OG.simulate_burst(groups, lam, BURST_LEN, BURST_P, reps,
-                                    np.random.default_rng(seed))
+        hist, _ = OG.simulate_burst(
+            groups, lam, BURST_LEN, BURST_P, reps, np.random.default_rng(seed)
+        )
         f = 1.0 - math.exp(-lam * BURST_LEN / 100.0)
         p_avg = BURST_BASE * (1.0 - f) + BURST_P * f
         cache: dict = {}
-        rec = {m: evaluate_method(hist, m, null_mask, bad_mask, eb_pars, None, cache)
-               for m in methods}
-        out.append(dict(rate=lam, burst_len=BURST_LEN, p_burst=BURST_P, base=BURST_BASE,
-                        burst_frac_pct=100.0 * f, p_avg_pct=100.0 * p_avg,
-                        methods={m: dict(fwer=rec[m]["p_block"], mean_runs=rec[m]["mean_runs"])
-                                 for m in methods}))
+        rec = {
+            m: evaluate_method(hist, m, null_mask, bad_mask, eb_pars, None, cache)
+            for m in methods
+        }
+        out.append(
+            dict(
+                rate=lam,
+                burst_len=BURST_LEN,
+                p_burst=BURST_P,
+                base=BURST_BASE,
+                burst_frac_pct=100.0 * f,
+                p_avg_pct=100.0 * p_avg,
+                methods={
+                    m: dict(fwer=rec[m]["p_block"], mean_runs=rec[m]["mean_runs"])
+                    for m in methods
+                },
+            )
+        )
         print(f"  burst rate={lam} done", flush=True)
     return out
 
 
-def run_ramp_sweep(reps: int, methods=("OBF", "KD15", "POC", "EB_OBF", "EB_ADAPT"),
-                   eb_pars: dict | None = None) -> list[dict]:
+def run_ramp_sweep(
+    reps: int,
+    methods=("OBF", "KD15", "POC", "EB_OBF", "EB_ADAPT"),
+    eb_pars: dict | None = None,
+) -> list[dict]:
     """점진 회귀 1개 지표(0.5 % → p_end) — 검출력 %."""
     out = []
     seed = SEED_BASE + 3000
@@ -599,14 +729,26 @@ def run_ramp_sweep(reps: int, methods=("OBF", "KD15", "POC", "EB_OBF", "EB_ADAPT
     bad_mask = ~null_mask
     for p_end in RAMP_ENDS:
         seed += 1
-        hist, _ = OG.simulate_ramp(0.005, 0.005, p_end, bad_idx, reps,
-                                   np.random.default_rng(seed))
+        hist, _ = OG.simulate_ramp(
+            0.005, 0.005, p_end, bad_idx, reps, np.random.default_rng(seed)
+        )
         cache: dict = {}
-        rec = {m: evaluate_method(hist, m, null_mask, bad_mask, eb_pars, None, cache)
-               for m in methods}
-        out.append(dict(p_end_pct=100.0 * p_end, p_start_pct=0.5,
-                        methods={m: dict(power_any=rec[m]["power_any"], mean_runs=rec[m]["mean_runs"])
-                                 for m in methods}))
+        rec = {
+            m: evaluate_method(hist, m, null_mask, bad_mask, eb_pars, None, cache)
+            for m in methods
+        }
+        out.append(
+            dict(
+                p_end_pct=100.0 * p_end,
+                p_start_pct=0.5,
+                methods={
+                    m: dict(
+                        power_any=rec[m]["power_any"], mean_runs=rec[m]["mean_runs"]
+                    )
+                    for m in methods
+                },
+            )
+        )
         print(f"  ramp p_end={100.0 * p_end:.1f}% done", flush=True)
     return out
 
@@ -632,7 +774,9 @@ def adaptive_profile(hists: dict, eb_pars: dict) -> dict:
                 p1_med=float(np.median(P1)),
                 stable_pct=100.0 * float(stable.mean()),
                 promising_pct=100.0 * float(prom.mean()),
-                switch_pct=100.0 * float((stable & prom).mean()) if i >= ADAPT_START else 0.0,
+                switch_pct=100.0 * float((stable & prom).mean())
+                if i >= ADAPT_START
+                else 0.0,
                 rho_med=float(np.median(rho)),
             )
         out[scn] = rec
@@ -656,38 +800,76 @@ def run(reps: int = REPS_DEFAULT) -> dict:
     ramp = run_ramp_sweep(reps, eb_pars=eb_pars)
     profile = adaptive_profile(hists, eb_pars)
     frontier = exact_frontier()
-    boundaries = {c: dict(hi=list(fixed_hi(c)),
-                          hi_rho002=list(bb_hi(c, 0.002)),
-                          hi_rho008=list(bb_hi(c, 0.008)),
-                          front_189=front_index(c, 5),
-                          front_380=front_index(c, 6),
-                          spend_pct=[round(100.0 * spend_frac(c, n / N_MAX), 4) for n in LOOKS])
-                  for c in CURVE_KEYS}
+    boundaries = {
+        c: dict(
+            hi=list(fixed_hi(c)),
+            hi_rho002=list(bb_hi(c, 0.002)),
+            hi_rho008=list(bb_hi(c, 0.008)),
+            front_189=front_index(c, 5),
+            front_380=front_index(c, 6),
+            spend_pct=[round(100.0 * spend_frac(c, n / N_MAX), 4) for n in LOOKS],
+        )
+        for c in CURVE_KEYS
+    }
 
-    env = dict(system=platform.system(), machine=platform.machine(),
-               release=platform.release(), cpu=os.cpu_count(),
-               python=platform.python_version(), numpy=np.__version__)
-    return dict(run_s=RUN_S, theta_ok=SG.THETA_OK, alpha_side=ALPHA_SIDE,
-                level=LEVEL, looks=list(LOOKS), n_max=N_MAX, reps=reps, seed_base=SEED_BASE,
-                rho_fine=[float(x) for x in RHO_FINE], rho_cap=RHO_CAP,
-                adapt_start=ADAPT_START, adapt_early_curve=ADAPT_EARLY_CURVE,
-                adapt_cp_lo=ADAPT_CP_LO, adapt_p1_lo=ADAPT_P1_LO,
-                fut_cp=FUT_CP, fut_zmax=FUT_ZMAX,
-                z_final=Z_FINAL,
-                curve_specs=[dict(key=k, family=CURVE_FAMILY[k], param=CURVE_PARAM[k],
-                                  label=CURVE_LABEL[k]) for k in CURVE_KEYS],
-                scenarios={k: dict(v) for k, v in SCENARIOS.items()},
-                scenario_order=SCENARIO_ORDER, good_scenarios=GOOD_SCENARIOS,
-                bad_scenarios=BAD_SCENARIOS,
-                methods=list(METHODS), extra_methods=list(EXTRA_METHODS),
-                all_methods=list(ALL_METHODS),
-                method_labels=METHOD_LABELS, method_curve=METHOD_CURVE,
-                method_kind=METHOD_KIND, method_error=METHOD_ERROR,
-                method_labels_extra=EXTRA_NOTE,
-                grid=grid, reliability=reliability, curve_sweep=curvemap,
-                drift_sweep=drift, burst_sweep=burst, ramp_sweep=ramp,
-                adaptive_profile=profile, frontier=frontier, boundaries=boundaries,
-                env=env)
+    env = dict(
+        system=platform.system(),
+        machine=platform.machine(),
+        release=platform.release(),
+        cpu=os.cpu_count(),
+        python=platform.python_version(),
+        numpy=np.__version__,
+    )
+    return dict(
+        run_s=RUN_S,
+        theta_ok=SG.THETA_OK,
+        alpha_side=ALPHA_SIDE,
+        level=LEVEL,
+        looks=list(LOOKS),
+        n_max=N_MAX,
+        reps=reps,
+        seed_base=SEED_BASE,
+        rho_fine=[float(x) for x in RHO_FINE],
+        rho_cap=RHO_CAP,
+        adapt_start=ADAPT_START,
+        adapt_early_curve=ADAPT_EARLY_CURVE,
+        adapt_cp_lo=ADAPT_CP_LO,
+        adapt_p1_lo=ADAPT_P1_LO,
+        fut_cp=FUT_CP,
+        fut_zmax=FUT_ZMAX,
+        z_final=Z_FINAL,
+        curve_specs=[
+            dict(
+                key=k,
+                family=CURVE_FAMILY[k],
+                param=CURVE_PARAM[k],
+                label=CURVE_LABEL[k],
+            )
+            for k in CURVE_KEYS
+        ],
+        scenarios={k: dict(v) for k, v in SCENARIOS.items()},
+        scenario_order=SCENARIO_ORDER,
+        good_scenarios=GOOD_SCENARIOS,
+        bad_scenarios=BAD_SCENARIOS,
+        methods=list(METHODS),
+        extra_methods=list(EXTRA_METHODS),
+        all_methods=list(ALL_METHODS),
+        method_labels=METHOD_LABELS,
+        method_curve=METHOD_CURVE,
+        method_kind=METHOD_KIND,
+        method_error=METHOD_ERROR,
+        method_labels_extra=EXTRA_NOTE,
+        grid=grid,
+        reliability=reliability,
+        curve_sweep=curvemap,
+        drift_sweep=drift,
+        burst_sweep=burst,
+        ramp_sweep=ramp,
+        adaptive_profile=profile,
+        frontier=frontier,
+        boundaries=boundaries,
+        env=env,
+    )
 
 
 def _summary(rep: dict) -> None:
@@ -703,13 +885,17 @@ def _summary(rep: dict) -> None:
     print("\n== 판정 신뢰도 ==")
     for m in ALL_METHODS:
         r = rep["reliability"][m]
-        print(f"  {m:<12} 오탐 {r['false_alarm']:5.2f}% · 검출 {r['detection']:5.1f}% · "
-              f"정확도 {r['accuracy']:5.1f}% · PPV {r['ppv']:5.1f}% · 절감 {r['savings']:5.1f}%")
+        print(
+            f"  {m:<12} 오탐 {r['false_alarm']:5.2f}% · 검출 {r['detection']:5.1f}% · "
+            f"정확도 {r['accuracy']:5.1f}% · PPV {r['ppv']:5.1f}% · 절감 {r['savings']:5.1f}%"
+        )
     print("\n== 정확 DP 전선 (단일 지표) — F(189) · FWER12 · B1 검출/런 · B4 검출 ==")
     for c in CURVE_KEYS:
         f = rep["frontier"][c]
-        print(f"  {c:<7} F189={f['front_189']:.4f}  FWER12={f['fwer12_pct']:5.3f}%  "
-              f"B1 {f['b1_det_pct']:5.2f}%/{f['b1_runs']:5.1f}런  B4 {f['b4_det_pct']:5.2f}%")
+        print(
+            f"  {c:<7} F189={f['front_189']:.4f}  FWER12={f['fwer12_pct']:5.3f}%  "
+            f"B1 {f['b1_det_pct']:5.2f}%/{f['b1_runs']:5.1f}런  B4 {f['b4_det_pct']:5.2f}%"
+        )
 
 
 def main() -> int:
@@ -722,8 +908,9 @@ def main() -> int:
     if args.json:
         p = Path(args.json)
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(rep, ensure_ascii=False, indent=1, default=str),
-                     encoding="utf-8")
+        p.write_text(
+            json.dumps(rep, ensure_ascii=False, indent=1, default=str), encoding="utf-8"
+        )
         print("wrote", p)
     return 0
 

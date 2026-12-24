@@ -20,7 +20,7 @@
       "ruff": "ruff 0.17.8"
     }
   },
-  "generated_at": "2026-12-24T08:43:34+00:00",
+  "generated_at": "2026-12-24T09:15:44+00:00",
   "policy": {
     "buckets": [
       "critical_security",
@@ -65,9 +65,9 @@
         "test:B603": 17,
         "test:B607": 8
       },
-      "excluded_total": 4321,
+      "excluded_total": 4323,
       "gated_total": 155,
-      "raw_total": 4476,
+      "raw_total": 4478,
       "source_by_id": {
         "B101": 10,
         "B105": 7,
@@ -81,7 +81,7 @@
         "B607": 1
       },
       "source_total": 98,
-      "test_all_total": 4378,
+      "test_all_total": 4380,
       "test_by_id": {
         "B108": 1,
         "B311": 20,
@@ -92,9 +92,9 @@
         "B607": 8
       },
       "test_idiom_by_id": {
-        "B101": 4321
+        "B101": 4323
       },
-      "test_idiom_total": 4321,
+      "test_idiom_total": 4323,
       "test_total": 57
     },
     "cppcheck": {
@@ -166,7 +166,7 @@
     "ruff": {
       "buckets": {
         "critical_security": 128,
-        "style": 3326,
+        "style": 2919,
         "type_bug": 300
       },
       "by_rule": {
@@ -174,12 +174,12 @@
         "source:B023": 9,
         "source:B905": 90,
         "source:E402": 10,
-        "source:E501": 2260,
+        "source:E501": 1854,
         "source:E741": 37,
         "source:F401": 41,
         "source:F541": 3,
         "source:F841": 29,
-        "source:I001": 10,
+        "source:I001": 9,
         "source:S101": 10,
         "source:S110": 8,
         "source:S311": 43,
@@ -216,20 +216,20 @@
         "test:UP037": 3,
         "test:UP045": 15
       },
-      "excluded_total": 4321,
-      "gated_total": 3754,
-      "raw_total": 8075,
+      "excluded_total": 4323,
+      "gated_total": 3347,
+      "raw_total": 7670,
       "source_by_id": {
         "B007": 58,
         "B023": 9,
         "B905": 90,
         "E402": 10,
-        "E501": 2260,
+        "E501": 1854,
         "E741": 37,
         "F401": 41,
         "F541": 3,
         "F841": 29,
-        "I001": 10,
+        "I001": 9,
         "S101": 10,
         "S110": 8,
         "S311": 43,
@@ -247,8 +247,8 @@
         "UP042": 1,
         "UP045": 10
       },
-      "source_total": 2750,
-      "test_all_total": 5325,
+      "source_total": 2343,
+      "test_all_total": 5327,
       "test_by_id": {
         "B007": 8,
         "B905": 38,
@@ -271,22 +271,22 @@
         "UP045": 15
       },
       "test_idiom_by_id": {
-        "S101": 4321
+        "S101": 4323
       },
-      "test_idiom_total": 4321,
+      "test_idiom_total": 4323,
       "test_total": 1004
     }
   },
   "totals": {
     "buckets": {
       "critical_security": 283,
-      "style": 3326,
+      "style": 2919,
       "type_bug": 758
     },
-    "gated_total": 4367,
-    "raw_total": 13009,
-    "source_total": 3306,
-    "test_idiom_total": 8642,
+    "gated_total": 3960,
+    "raw_total": 12606,
+    "source_total": 2899,
+    "test_idiom_total": 8646,
     "test_total": 1061
   }
 }

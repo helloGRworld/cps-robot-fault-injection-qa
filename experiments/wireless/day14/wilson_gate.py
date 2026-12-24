@@ -41,16 +41,16 @@ from pathlib import Path
 import numpy as np
 
 # ── the bench run, carried over from day 13 ──────────────────────────────────
-RUN_S = 6.4447                  # 1.5 relay + 0.8947 boot mean + 0.05 precheck + 4.0 test
+RUN_S = 6.4447  # 1.5 relay + 0.8947 boot mean + 0.05 precheck + 4.0 test
 
 # ── the gate ────────────────────────────────────────────────────────────────
 Z95 = 1.96
 Z90 = 1.6449
 Z99 = 2.5758
-THETA_OK = 2.0                  # release acceptance: per-run failure rate ≤ 2.0 %
-THETA_DET = 95.0                # "deterministic": failure rate ≥ 95 % (0 passes in 73)
+THETA_OK = 2.0  # release acceptance: per-run failure rate ≤ 2.0 %
+THETA_DET = 95.0  # "deterministic": failure rate ≥ 95 % (0 passes in 73)
 LADDER = (20, 73, 189, 765, 1917)
-PR_RUNS = 5                     # fast PR door: 5 repeats, block only on REFUTED
+PR_RUNS = 5  # fast PR door: 5 repeats, block only on REFUTED
 
 PROVEN = "PROVEN"
 UNDECIDED = "UNDECIDED"
@@ -109,8 +109,12 @@ def wilson_vec(k, n, z: float = Z95):
     p = np.where(n > 0, k / np.maximum(n, 1.0), 0.0)
     denom = 1.0 + z * z / np.maximum(n, 1.0)
     centre = (p + z * z / (2.0 * np.maximum(n, 1.0))) / denom
-    half = (z * np.sqrt(p * (1.0 - p) / np.maximum(n, 1.0)
-                        + z * z / (4.0 * np.maximum(n, 1.0) ** 2))) / denom
+    half = (
+        z
+        * np.sqrt(
+            p * (1.0 - p) / np.maximum(n, 1.0) + z * z / (4.0 * np.maximum(n, 1.0) ** 2)
+        )
+    ) / denom
     lo = 100.0 * np.maximum(0.0, centre - half)
     hi = 100.0 * np.minimum(1.0, centre + half)
     both_zero = n <= 0
@@ -183,8 +187,9 @@ def legacy_verdict(k: int, n: int) -> str:
     return LEGACY_FLAKY
 
 
-def release_path(k_by_n: dict, ladder=LADDER, theta: float = THETA_OK,
-                 theta_det: float = THETA_DET) -> dict:
+def release_path(
+    k_by_n: dict, ladder=LADDER, theta: float = THETA_OK, theta_det: float = THETA_DET
+) -> dict:
     """Walk the ladder and stop at the first rung that decides the build."""
     k = 0
     v = UNDECIDED
@@ -193,25 +198,35 @@ def release_path(k_by_n: dict, ladder=LADDER, theta: float = THETA_OK,
         k = k_by_n[n]
         lo, hi = wilson(k, n)
         if hi <= theta:
-            return dict(station=n, k=k, verdict=PROVEN, kind="PASS", decided=True,
-                        lo=lo, hi=hi)
+            return dict(
+                station=n, k=k, verdict=PROVEN, kind="PASS", decided=True, lo=lo, hi=hi
+            )
         if lo > theta:
             v = REFUTED
             kind = failure_kind(k, n, theta_det)
             if kind != KIND_PENDING:
-                return dict(station=n, k=k, verdict=REFUTED, kind=kind, decided=True,
-                            lo=lo, hi=hi)
+                return dict(
+                    station=n,
+                    k=k,
+                    verdict=REFUTED,
+                    kind=kind,
+                    decided=True,
+                    lo=lo,
+                    hi=hi,
+                )
         else:
             v = UNDECIDED
             kind = KIND_PENDING
     lo, hi = wilson(k, ladder[-1])
-    return dict(station=ladder[-1], k=k, verdict=v, kind=kind, decided=False,
-                lo=lo, hi=hi)
+    return dict(
+        station=ladder[-1], k=k, verdict=v, kind=kind, decided=False, lo=lo, hi=hi
+    )
 
 
 # ── Monte Carlo over one build ──────────────────────────────────────────────
-def simulate(p: float, seed: int = SEEDS[0], trials: int = TRIALS,
-             ladder=LADDER) -> dict:
+def simulate(
+    p: float, seed: int = SEEDS[0], trials: int = TRIALS, ladder=LADDER
+) -> dict:
     """Draw ``trials`` build runs (binomial per nested block) and score both gates."""
     rng = np.random.default_rng(seed)
     # the first PR_RUNS draws are the fast PR door; the ladder blocks extend that stream
@@ -227,8 +242,9 @@ def simulate(p: float, seed: int = SEEDS[0], trials: int = TRIALS,
         prev = n
 
     # legacy 5-repeat gate (day 13)
-    legacy = np.where(k5 == 0, LEGACY_GREEN,
-                      np.where(k5 == n5, LEGACY_RED, LEGACY_FLAKY))
+    legacy = np.where(
+        k5 == 0, LEGACY_GREEN, np.where(k5 == n5, LEGACY_RED, LEGACY_FLAKY)
+    )
     # PR door (n = 5, block only on REFUTED)
     lo5, hi5 = wilson_vec(k5, np.full(trials, n5))
     pr_blocked = lo5 > THETA_OK
@@ -242,8 +258,9 @@ def simulate(p: float, seed: int = SEEDS[0], trials: int = TRIALS,
         lo, hi = wilson_vec(kn, np.full(trials, n))
         proven = hi <= THETA_OK
         refuted = lo > THETA_OK
-        kk = np.where(lo >= THETA_DET, RED,
-                      np.where(hi < THETA_DET, FLAKY, KIND_PENDING))
+        kk = np.where(
+            lo >= THETA_DET, RED, np.where(hi < THETA_DET, FLAKY, KIND_PENDING)
+        )
         hit = (~done) & proven
         station[hit] = n
         verdict[hit] = PROVEN
@@ -290,25 +307,36 @@ def score_scenario(scn: str, seeds=SEEDS, trials: int = TRIALS) -> dict:
     def mean(key: str) -> float:
         return sum(r[key] for r in runs) / n
 
-    stations = {str(k): _pct(sum(r["station_counts"][k] for r in runs), t)
-                for k in LADDER}
+    stations = {
+        str(k): _pct(sum(r["station_counts"][k] for r in runs), t) for k in LADDER
+    }
     out = dict(
-        scn=scn, label=SCENARIOS[scn]["label"], p=p, p_pct=100.0 * p,
-        expected=SCENARIOS[scn]["expected"], truth=truth_of(scn),
+        scn=scn,
+        label=SCENARIOS[scn]["label"],
+        p=p,
+        p_pct=100.0 * p,
+        expected=SCENARIOS[scn]["expected"],
+        truth=truth_of(scn),
         trials=t,
-        legacy=dict(green=_pct(mean("legacy_green"), trials),
-                    flaky=_pct(mean("legacy_flaky"), trials),
-                    red=_pct(mean("legacy_red"), trials)),
-        pr=dict(blocked=_pct(mean("pr_blocked"), trials),
-                provisional=_pct(mean("pr_provisional"), trials)),
-        wilson=dict(proven=_pct(mean("proven"), trials),
-                    refuted_flaky=_pct(mean("refuted_flaky"), trials),
-                    refuted_red=_pct(mean("refuted_red"), trials),
-                    refuted_pending=_pct(mean("refuted_pending"), trials),
-                    unproven=_pct(mean("unproven"), trials),
-                    mean_runs=mean("runs_sum") / trials,
-                    mean_min=mean("runs_sum") / trials * RUN_S / 60.0,
-                    stations=stations),
+        legacy=dict(
+            green=_pct(mean("legacy_green"), trials),
+            flaky=_pct(mean("legacy_flaky"), trials),
+            red=_pct(mean("legacy_red"), trials),
+        ),
+        pr=dict(
+            blocked=_pct(mean("pr_blocked"), trials),
+            provisional=_pct(mean("pr_provisional"), trials),
+        ),
+        wilson=dict(
+            proven=_pct(mean("proven"), trials),
+            refuted_flaky=_pct(mean("refuted_flaky"), trials),
+            refuted_red=_pct(mean("refuted_red"), trials),
+            refuted_pending=_pct(mean("refuted_pending"), trials),
+            unproven=_pct(mean("unproven"), trials),
+            mean_runs=mean("runs_sum") / trials,
+            mean_min=mean("runs_sum") / trials * RUN_S / 60.0,
+            stations=stations,
+        ),
     )
     out["gate_legacy"] = evaluate(out, policy="legacy")
     out["gate_wilson"] = evaluate(out, policy="wilson")
@@ -325,12 +353,12 @@ GATE_LABELS = {
     "budget": "평균 실행 시간",
 }
 GATE_LIMITS = {
-    "decision": 95.0,       # %
-    "false_block": 1.0,     # %
-    "false_pass": 1.0,      # %
-    "kind": 95.0,           # %
-    "no_false_red": 1.0,    # %
-    "budget": 120.0,        # minutes
+    "decision": 95.0,  # %
+    "false_block": 1.0,  # %
+    "false_pass": 1.0,  # %
+    "kind": 95.0,  # %
+    "no_false_red": 1.0,  # %
+    "budget": 120.0,  # minutes
 }
 
 
@@ -340,18 +368,29 @@ def _policy_outcome(m: dict, policy: str) -> dict:
         blocked = 100.0 - m["legacy"]["green"]
         flaky_share = (m["legacy"]["flaky"] / blocked * 100.0) if blocked > 0 else 0.0
         red_share = (m["legacy"]["red"] / blocked * 100.0) if blocked > 0 else 0.0
-        return dict(pass_pct=m["legacy"]["green"], block_pct=blocked,
-                    flaky_share=flaky_share, red_share=red_share,
-                    red_pct=m["legacy"]["red"], mean_min=PR_RUNS * RUN_S / 60.0,
-                    mean_runs=float(PR_RUNS))
+        return dict(
+            pass_pct=m["legacy"]["green"],
+            block_pct=blocked,
+            flaky_share=flaky_share,
+            red_share=red_share,
+            red_pct=m["legacy"]["red"],
+            mean_min=PR_RUNS * RUN_S / 60.0,
+            mean_runs=float(PR_RUNS),
+        )
     w = m["wilson"]
     blocked = w["refuted_flaky"] + w["refuted_red"] + w["refuted_pending"]
     red_pct = w["refuted_red"] + (w["refuted_pending"] * 0.0)
     flaky_share = (w["refuted_flaky"] / blocked * 100.0) if blocked > 0 else 0.0
     red_share = (w["refuted_red"] / blocked * 100.0) if blocked > 0 else 0.0
-    return dict(pass_pct=w["proven"], block_pct=blocked, flaky_share=flaky_share,
-                red_share=red_share, red_pct=red_pct, mean_min=w["mean_min"],
-                mean_runs=w["mean_runs"])
+    return dict(
+        pass_pct=w["proven"],
+        block_pct=blocked,
+        flaky_share=flaky_share,
+        red_share=red_share,
+        red_pct=red_pct,
+        mean_min=w["mean_min"],
+        mean_runs=w["mean_runs"],
+    )
 
 
 def evaluate(m: dict, policy: str = "wilson") -> dict:
@@ -361,47 +400,100 @@ def evaluate(m: dict, policy: str = "wilson") -> dict:
     checks = []
 
     def add(key: str, ok: bool, value, unit: str, note: str) -> None:
-        checks.append(dict(key=key, label=GATE_LABELS[key], ok=bool(ok),
-                           value=value, limit=GATE_LIMITS[key], unit=unit, note=note))
+        checks.append(
+            dict(
+                key=key,
+                label=GATE_LABELS[key],
+                ok=bool(ok),
+                value=value,
+                limit=GATE_LIMITS[key],
+                unit=unit,
+                note=note,
+            )
+        )
 
     if truth["healthy"]:
         # the right verdict is PROVEN (pass); the dangerous error is blocking it
         dec = o["pass_pct"]
-        add("decision", dec >= GATE_LIMITS["decision"], round(dec, 1), "%",
-            f"통과(증명) {dec:.1f} % ≥ 95 %")
+        add(
+            "decision",
+            dec >= GATE_LIMITS["decision"],
+            round(dec, 1),
+            "%",
+            f"통과(증명) {dec:.1f} % ≥ 95 %",
+        )
         wrong = o["block_pct"]
-        add("false_block", wrong <= GATE_LIMITS["false_block"], round(wrong, 1), "%",
-            f"오탐 {wrong:.1f} % ≤ 1 %")
+        add(
+            "false_block",
+            wrong <= GATE_LIMITS["false_block"],
+            round(wrong, 1),
+            "%",
+            f"오탐 {wrong:.1f} % ≤ 1 %",
+        )
         add("false_pass", True, None, "", "해당 없음(건강 빌드)")
         add("kind", True, None, "", "해당 없음(건강 빌드)")
     else:
         dec = o["block_pct"]
-        add("decision", dec >= GATE_LIMITS["decision"], round(dec, 1), "%",
-            f"차단 {dec:.1f} % ≥ 95 %")
+        add(
+            "decision",
+            dec >= GATE_LIMITS["decision"],
+            round(dec, 1),
+            "%",
+            f"차단 {dec:.1f} % ≥ 95 %",
+        )
         add("false_block", True, None, "", "해당 없음(불량 빌드)")
         wrong = o["pass_pct"]
-        add("false_pass", wrong <= GATE_LIMITS["false_pass"], round(wrong, 1), "%",
-            f"미탐 {wrong:.1f} % ≤ 1 %")
+        add(
+            "false_pass",
+            wrong <= GATE_LIMITS["false_pass"],
+            round(wrong, 1),
+            "%",
+            f"미탐 {wrong:.1f} % ≤ 1 %",
+        )
         want_kind = truth["kind"]
         share = o["flaky_share"] if want_kind == FLAKY else o["red_share"]
-        add("kind", share >= GATE_LIMITS["kind"], round(share, 1), "%",
-            f"{want_kind} 분류 {share:.1f} % ≥ 95 %")
+        add(
+            "kind",
+            share >= GATE_LIMITS["kind"],
+            round(share, 1),
+            "%",
+            f"{want_kind} 분류 {share:.1f} % ≥ 95 %",
+        )
 
     if truth["kind"] == RED:
         ok = o["red_share"] >= 95.0
-        add("no_false_red", ok, round(o["red_share"], 1), "%",
-            f"RED 선언 {o['red_share']:.1f} % (사실) ≥ 95 %")
+        add(
+            "no_false_red",
+            ok,
+            round(o["red_share"], 1),
+            "%",
+            f"RED 선언 {o['red_share']:.1f} % (사실) ≥ 95 %",
+        )
     else:
         ok = o["red_pct"] <= GATE_LIMITS["no_false_red"]
-        add("no_false_red", ok, round(o["red_pct"], 1), "%",
-            f"RED 선언 {o['red_pct']:.1f} % ≤ 1 %")
+        add(
+            "no_false_red",
+            ok,
+            round(o["red_pct"], 1),
+            "%",
+            f"RED 선언 {o['red_pct']:.1f} % ≤ 1 %",
+        )
 
-    add("budget", o["mean_min"] <= GATE_LIMITS["budget"], round(o["mean_min"], 1), "min",
-        f"평균 {o['mean_runs']:.0f}런 · {o['mean_min']:.1f}분 ≤ 120분")
+    add(
+        "budget",
+        o["mean_min"] <= GATE_LIMITS["budget"],
+        round(o["mean_min"], 1),
+        "min",
+        f"평균 {o['mean_runs']:.0f}런 · {o['mean_min']:.1f}분 ≤ 120분",
+    )
 
     red = [c["key"] for c in checks if not c["ok"]]
-    return dict(checks=checks, passed=sum(1 for c in checks if c["ok"]),
-                total=len(checks), red=red)
+    return dict(
+        checks=checks,
+        passed=sum(1 for c in checks if c["ok"]),
+        total=len(checks),
+        red=red,
+    )
 
 
 # ── sweeps ──────────────────────────────────────────────────────────────────
@@ -411,8 +503,24 @@ def p_sweep(seeds=SEEDS, trials: int = TRIALS) -> list:
     Same seeds and trials as the scenario run, so p = 0.1/0.5/1/10/70/100 % rows equal
     the S0/S1/S2/S3/S4/S5 numbers.
     """
-    ps = [0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 20.0, 35.0, 50.0,
-          70.0, 85.0, 95.0, 100.0]
+    ps = [
+        0.05,
+        0.1,
+        0.2,
+        0.5,
+        1.0,
+        2.0,
+        3.0,
+        5.0,
+        10.0,
+        20.0,
+        35.0,
+        50.0,
+        70.0,
+        85.0,
+        95.0,
+        100.0,
+    ]
     out = []
     for pp in ps:
         rs = [simulate(pp / 100.0, seed=s, trials=trials) for s in seeds]
@@ -421,15 +529,21 @@ def p_sweep(seeds=SEEDS, trials: int = TRIALS) -> list:
         def m(key: str) -> float:
             return sum(r[key] for r in rs)
 
-        out.append(dict(
-            p_pct=pp,
-            legacy_green=_pct(m("legacy_green"), t), legacy_flaky=_pct(m("legacy_flaky"), t),
-            legacy_red=_pct(m("legacy_red"), t),
-            proven=_pct(m("proven"), t), flaky=_pct(m("refuted_flaky"), t),
-            red=_pct(m("refuted_red"), t), unproven=_pct(m("unproven"), t),
-            pending=_pct(m("refuted_pending"), t),
-            mean_runs=m("runs_sum") / t, mean_min=m("runs_sum") / t * RUN_S / 60.0,
-        ))
+        out.append(
+            dict(
+                p_pct=pp,
+                legacy_green=_pct(m("legacy_green"), t),
+                legacy_flaky=_pct(m("legacy_flaky"), t),
+                legacy_red=_pct(m("legacy_red"), t),
+                proven=_pct(m("proven"), t),
+                flaky=_pct(m("refuted_flaky"), t),
+                red=_pct(m("refuted_red"), t),
+                unproven=_pct(m("unproven"), t),
+                pending=_pct(m("refuted_pending"), t),
+                mean_runs=m("runs_sum") / t,
+                mean_min=m("runs_sum") / t * RUN_S / 60.0,
+            )
+        )
     return out
 
 
@@ -445,8 +559,13 @@ def _binom_pmf(n: int, p: float) -> np.ndarray:
         out[n] = 1.0
         return out
     lg = np.vectorize(math.lgamma)
-    logpmf = (math.lgamma(n + 1) - lg(k + 1.0) - lg(n - k + 1.0)
-              + k * math.log(p) + (n - k) * math.log1p(-p))
+    logpmf = (
+        math.lgamma(n + 1)
+        - lg(k + 1.0)
+        - lg(n - k + 1.0)
+        + k * math.log(p)
+        + (n - k) * math.log1p(-p)
+    )
     pmf = np.exp(logpmf)
     return pmf / pmf.sum()
 
@@ -473,8 +592,15 @@ def n_sweep(ns=LADDER, ps=(0.2, 0.5, 1.0, 2.0, 5.0, 10.0)) -> list:
                         red += w
                 else:
                     undecided += w
-            rows.append(dict(n=int(n), proven=100.0 * proven, flaky=100.0 * (refuted - red),
-                             red=100.0 * red, undecided=100.0 * undecided))
+            rows.append(
+                dict(
+                    n=int(n),
+                    proven=100.0 * proven,
+                    flaky=100.0 * (refuted - red),
+                    red=100.0 * red,
+                    undecided=100.0 * undecided,
+                )
+            )
         out.append(dict(p_pct=pp, rows=rows))
     return out
 
@@ -486,9 +612,17 @@ def threshold_sweep(thetas=(0.2, 0.5, 1.0, 2.0, 5.0, 10.0)) -> list:
         n95 = min_n_zero(th, Z95)
         n90 = min_n_zero(th, Z90)
         n99 = min_n_zero(th, Z99)
-        out.append(dict(theta_pct=th, n90=n90, n95=n95, n99=n99,
-                        min90=n90 * RUN_S / 60.0, min95=n95 * RUN_S / 60.0,
-                        min99=n99 * RUN_S / 60.0))
+        out.append(
+            dict(
+                theta_pct=th,
+                n90=n90,
+                n95=n95,
+                n99=n99,
+                min90=n90 * RUN_S / 60.0,
+                min95=n95 * RUN_S / 60.0,
+                min99=n99 * RUN_S / 60.0,
+            )
+        )
     return out
 
 
@@ -499,10 +633,12 @@ def kind_sweep() -> dict:
     rows = []
     for pp in ps:
         p = pp / 100.0
-        legacy5 = 100.0 * p ** 5
+        legacy5 = 100.0 * p**5
         # Wilson RED at each rung: P(all n fail)
-        by_n = {int(n): 100.0 * (p ** n) if wilson(n, n)[0] >= THETA_DET else 0.0
-                for n in LADDER}
+        by_n = {
+            int(n): 100.0 * (p**n) if wilson(n, n)[0] >= THETA_DET else 0.0
+            for n in LADDER
+        }
         rows.append(dict(p_pct=pp, legacy_red5=legacy5, red_by_n=by_n))
     det_table = [dict(theta_det_pct=d, n=min_n_deterministic(d)) for d in dets]
     return dict(rows=rows, deterministic=det_table)
@@ -511,34 +647,49 @@ def kind_sweep() -> dict:
 # ── the whole report ────────────────────────────────────────────────────────
 def run(seeds=SEEDS, trials: int = TRIALS) -> dict:
     per = {s: score_scenario(s, seeds=seeds, trials=trials) for s in SCENARIO_ORDER}
-    env = dict(system=platform.system(), machine=platform.machine(),
-               release=platform.release(), cpu=os.cpu_count(),
-               python=platform.python_version(), numpy=np.__version__)
+    env = dict(
+        system=platform.system(),
+        machine=platform.machine(),
+        release=platform.release(),
+        cpu=os.cpu_count(),
+        python=platform.python_version(),
+        numpy=np.__version__,
+    )
     return dict(
-        trials=trials, seeds=list(seeds), run_s=RUN_S, z95=Z95,
-        theta_ok=THETA_OK, theta_det=THETA_DET, ladder=list(LADDER),
+        trials=trials,
+        seeds=list(seeds),
+        run_s=RUN_S,
+        z95=Z95,
+        theta_ok=THETA_OK,
+        theta_det=THETA_DET,
+        ladder=list(LADDER),
         ladder_bounds={str(n): round(wilson(0, n)[1], 1) for n in LADDER},
         min_n_zero={str(t): min_n_zero(t) for t in (0.2, 0.5, 1.0, 2.0, 5.0)},
         min_n_det_95=min_n_deterministic(95.0),
         min_n_det_90=min_n_deterministic(90.0),
         scenarios=per,
-        sweeps=dict(p=p_sweep(), n=n_sweep(), threshold=threshold_sweep(),
-                    kind=kind_sweep()),
+        sweeps=dict(
+            p=p_sweep(), n=n_sweep(), threshold=threshold_sweep(), kind=kind_sweep()
+        ),
         env=env,
     )
 
 
 def _summary(rep: dict) -> None:
-    print("scenario  p %     legacy G/F/R            wilson P/F/R/U        mean runs  min  gate(W)")
+    print(
+        "scenario  p %     legacy G/F/R            wilson P/F/R/U        mean runs  min  gate(W)"
+    )
     for s in SCENARIO_ORDER:
         m = rep["scenarios"][s]
         lg, wi = m["legacy"], m["wilson"]
         g = m["gate_wilson"]
-        print(f"{s} {m['p_pct']:>7.2f}   "
-              f"{lg['green']:5.1f}/{lg['flaky']:5.1f}/{lg['red']:5.1f}   "
-              f"{wi['proven']:5.1f}/{wi['refuted_flaky']:5.1f}/{wi['refuted_red']:5.1f}/"
-              f"{wi['unproven']:5.1f}   {wi['mean_runs']:8.1f}  {wi['mean_min']:5.1f}  "
-              f"{g['passed']}/{g['total']}  (legacy {m['gate_legacy']['passed']}/{m['gate_legacy']['total']})")
+        print(
+            f"{s} {m['p_pct']:>7.2f}   "
+            f"{lg['green']:5.1f}/{lg['flaky']:5.1f}/{lg['red']:5.1f}   "
+            f"{wi['proven']:5.1f}/{wi['refuted_flaky']:5.1f}/{wi['refuted_red']:5.1f}/"
+            f"{wi['unproven']:5.1f}   {wi['mean_runs']:8.1f}  {wi['mean_min']:5.1f}  "
+            f"{g['passed']}/{g['total']}  (legacy {m['gate_legacy']['passed']}/{m['gate_legacy']['total']})"
+        )
 
 
 def main() -> int:
@@ -547,7 +698,7 @@ def main() -> int:
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--trials", type=int, default=TRIALS)
     args = ap.parse_args()
-    rep = run(seeds=SEEDS[:args.seeds], trials=args.trials)
+    rep = run(seeds=SEEDS[: args.seeds], trials=args.trials)
     _summary(rep)
     if args.json:
         p = Path(args.json)

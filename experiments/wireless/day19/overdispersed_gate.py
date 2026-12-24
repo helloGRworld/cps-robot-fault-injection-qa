@@ -55,32 +55,50 @@ if str(Path(__file__).resolve().parents[3]) not in sys.path:
 from experiments.wireless.day17 import multi_sequential_gate as SG
 
 # ── #17/#18 에서 그대로 이어받는 기준 ────────────────────────────────────────
-RUN_S = SG.RUN_S                       # 1런 6.4447초 (#13 HIL 벤치)
-THETA_OK = SG.THETA_OK                 # 합격 기준 θ = 2.0 %
-ALPHA_SIDE = SG.ALPHA_SIDE             # 한쪽 꼬리 α = 2.5 %
-LOOKS = SG.LOOKS                       # 10·20·40·80·120·189·380·765
-N_MAX = SG.N_MAX                       # 765런 = 82.2분
-M_FULL = SG.M_FULL                     # 지표 12개
-NORMAL_P = SG.NORMAL_P                 # 정상 지표 0.5 %
-INTERVALS = tuple(b - a for a, b in zip((0,) + LOOKS[:-1], LOOKS))   # (10,10,20,40,40,69,191,385)
+RUN_S = SG.RUN_S  # 1런 6.4447초 (#13 HIL 벤치)
+THETA_OK = SG.THETA_OK  # 합격 기준 θ = 2.0 %
+ALPHA_SIDE = SG.ALPHA_SIDE  # 한쪽 꼬리 α = 2.5 %
+LOOKS = SG.LOOKS  # 10·20·40·80·120·189·380·765
+N_MAX = SG.N_MAX  # 765런 = 82.2분
+M_FULL = SG.M_FULL  # 지표 12개
+NORMAL_P = SG.NORMAL_P  # 정상 지표 0.5 %
+INTERVALS = tuple(
+    b - a for a, b in zip((0,) + LOOKS[:-1], LOOKS)
+)  # (10,10,20,40,40,69,191,385)
 REPS_DEFAULT = 30000
 SEED_BASE = 20261223
 
 # ── #19 가 얹는 세 가지의 설정 ───────────────────────────────────────────────
-PILOT_IDX = 4                          # 파일럿 마지막 열람 n=120
-PILOT = LOOKS[PILOT_IDX]               # 120런 = 12.9분
-PILOT_INTERVALS = INTERVALS[: PILOT_IDX + 1]       # (10,10,20,40,40)
+PILOT_IDX = 4  # 파일럿 마지막 열람 n=120
+PILOT = LOOKS[PILOT_IDX]  # 120런 = 12.9분
+PILOT_INTERVALS = INTERVALS[: PILOT_IDX + 1]  # (10,10,20,40,40)
 
-RHO_GRID = (0.0, 0.0005, 0.001, 0.002, 0.004, 0.008, 0.016)   # 플러그인 ρ̂ 를 올림으로 스냅
-RHO_STATIC = 0.002                     # 고정 ρ0 — 정적 베타-이항 경계
+RHO_GRID = (
+    0.0,
+    0.0005,
+    0.001,
+    0.002,
+    0.004,
+    0.008,
+    0.016,
+)  # 플러그인 ρ̂ 를 올림으로 스냅
+RHO_STATIC = 0.002  # 고정 ρ0 — 정적 베타-이항 경계
 RHO_CAP = RHO_GRID[-1]
-ALPHA2 = 0.01                          # 2단 확인 한쪽 유의수준 (후보 수로 Bonferroni)
-MIN_RUNS_FAILS = 8                     # 런 테스트는 파일럿 실패가 이만큼은 있어야 본다
-VR_THRESH = 1.5                        # 분산비 임계
-RUNS_Z_THRESH = -2.0                   # 런 테스트 z 임계 (몰림 = 음수)
-ACF_THRESH = 0.20                      # 간격 잔차 1차 자기상관 임계
+ALPHA2 = 0.01  # 2단 확인 한쪽 유의수준 (후보 수로 Bonferroni)
+MIN_RUNS_FAILS = 8  # 런 테스트는 파일럿 실패가 이만큼은 있어야 본다
+VR_THRESH = 1.5  # 분산비 임계
+RUNS_Z_THRESH = -2.0  # 런 테스트 z 임계 (몰림 = 음수)
+ACF_THRESH = 0.20  # 간격 잔차 1차 자기상관 임계
 
-METHODS = ("FIXED", "BB_STATIC", "BB_PLUGIN", "STAB", "FIXED_2S", "BB_PLUGIN_2S", "STAB_2S")
+METHODS = (
+    "FIXED",
+    "BB_STATIC",
+    "BB_PLUGIN",
+    "STAB",
+    "FIXED_2S",
+    "BB_PLUGIN_2S",
+    "STAB_2S",
+)
 ALL_METHODS = METHODS
 METHOD_LABELS = {
     "FIXED": "고정 이항 경계 (BONF×OBF, #18 기준선)",
@@ -93,33 +111,110 @@ METHOD_LABELS = {
 }
 METHOD_TWO_STAGE = {m: m.endswith("_2S") for m in METHODS}
 METHOD_BB = {
-    "FIXED": "none", "BB_STATIC": "static", "BB_PLUGIN": "plugin", "STAB": "stab",
-    "FIXED_2S": "none", "BB_PLUGIN_2S": "plugin", "STAB_2S": "stab",
+    "FIXED": "none",
+    "BB_STATIC": "static",
+    "BB_PLUGIN": "plugin",
+    "STAB": "stab",
+    "FIXED_2S": "none",
+    "BB_PLUGIN_2S": "plugin",
+    "STAB_2S": "stab",
 }
 METHOD_ERROR = {m: "FWER" for m in METHODS}
 
 # ── #18 의 9개 릴리스 회귀 시나리오 (참 = good / 불량 = bad) ──────────────────
 SCENARIOS = {
-    "G0": dict(label="정상 빌드 0.5 % (i.i.d.)", short="정상 0.5 %", good=True,
-               kind="iid", p_good=0.005, p_bad=None, n_bad=0),
-    "G1": dict(label="경계 빌드 θ=2.0 % (i.i.d.)", short="경계 2.0 %", good=True,
-               kind="iid", p_good=0.020, p_bad=None, n_bad=0),
-    "G2": dict(label="경계 아래 1.5 % 빌드 + 환경 드리프트 σ=0.6", short="경계아래+드리프트", good=True,
-               kind="drift", p_good=0.015, p_bad=None, n_bad=0, sigma=0.6, phi=0.7),
-    "G3": dict(label="정상 빌드 + 간헐 버스트", short="정상+버스트", good=True,
-               kind="burst", p_good=0.005, p_bad=None, n_bad=0,
-               burst_rate=0.30, burst_len=12, p_burst=0.35),
-    "B1": dict(label="1개 지표 회귀 5 % (급성)", short="회귀 1개 5 %", good=False,
-               kind="iid", p_good=0.005, p_bad=0.05, n_bad=1),
-    "B2": dict(label="1개 지표 회귀 5 % + 환경 드리프트 σ=0.6", short="회귀+드리프트", good=False,
-               kind="drift", p_good=0.005, p_bad=0.05, n_bad=1, sigma=0.6, phi=0.7),
-    "B3": dict(label="1개 지표 회귀 5 % + 버스트", short="회귀+버스트", good=False,
-               kind="burst", p_good=0.005, p_bad=0.05, n_bad=1,
-               burst_rate=0.30, burst_len=12, p_burst=0.35),
-    "B4": dict(label="점진 회귀 (0.5 → 8 % 램프)", short="점진 회귀", good=False,
-               kind="ramp", p_good=0.005, p_start=0.005, p_end=0.08, n_bad=1),
-    "B5": dict(label="3개 지표 회귀 5 % (급성)", short="회귀 3개 5 %", good=False,
-               kind="iid", p_good=0.005, p_bad=0.05, n_bad=3),
+    "G0": dict(
+        label="정상 빌드 0.5 % (i.i.d.)",
+        short="정상 0.5 %",
+        good=True,
+        kind="iid",
+        p_good=0.005,
+        p_bad=None,
+        n_bad=0,
+    ),
+    "G1": dict(
+        label="경계 빌드 θ=2.0 % (i.i.d.)",
+        short="경계 2.0 %",
+        good=True,
+        kind="iid",
+        p_good=0.020,
+        p_bad=None,
+        n_bad=0,
+    ),
+    "G2": dict(
+        label="경계 아래 1.5 % 빌드 + 환경 드리프트 σ=0.6",
+        short="경계아래+드리프트",
+        good=True,
+        kind="drift",
+        p_good=0.015,
+        p_bad=None,
+        n_bad=0,
+        sigma=0.6,
+        phi=0.7,
+    ),
+    "G3": dict(
+        label="정상 빌드 + 간헐 버스트",
+        short="정상+버스트",
+        good=True,
+        kind="burst",
+        p_good=0.005,
+        p_bad=None,
+        n_bad=0,
+        burst_rate=0.30,
+        burst_len=12,
+        p_burst=0.35,
+    ),
+    "B1": dict(
+        label="1개 지표 회귀 5 % (급성)",
+        short="회귀 1개 5 %",
+        good=False,
+        kind="iid",
+        p_good=0.005,
+        p_bad=0.05,
+        n_bad=1,
+    ),
+    "B2": dict(
+        label="1개 지표 회귀 5 % + 환경 드리프트 σ=0.6",
+        short="회귀+드리프트",
+        good=False,
+        kind="drift",
+        p_good=0.005,
+        p_bad=0.05,
+        n_bad=1,
+        sigma=0.6,
+        phi=0.7,
+    ),
+    "B3": dict(
+        label="1개 지표 회귀 5 % + 버스트",
+        short="회귀+버스트",
+        good=False,
+        kind="burst",
+        p_good=0.005,
+        p_bad=0.05,
+        n_bad=1,
+        burst_rate=0.30,
+        burst_len=12,
+        p_burst=0.35,
+    ),
+    "B4": dict(
+        label="점진 회귀 (0.5 → 8 % 램프)",
+        short="점진 회귀",
+        good=False,
+        kind="ramp",
+        p_good=0.005,
+        p_start=0.005,
+        p_end=0.08,
+        n_bad=1,
+    ),
+    "B5": dict(
+        label="3개 지표 회귀 5 % (급성)",
+        short="회귀 3개 5 %",
+        good=False,
+        kind="iid",
+        p_good=0.005,
+        p_bad=0.05,
+        n_bad=3,
+    ),
 }
 SCENARIO_ORDER = list(SCENARIOS)
 GOOD_SCENARIOS = [k for k in SCENARIO_ORDER if SCENARIOS[k]["good"]]
@@ -150,7 +245,7 @@ def _beta_quadrature(rho: float, theta: float = THETA_OK / 100.0, npts: int = 24
     ds = s[1] - s[0]
     logpdf = (a - 1.0) * np.log(p) + (b - 1.0) * np.log1p(-p)
     logpdf -= math.lgamma(a) + math.lgamma(b) - math.lgamma(a + b)
-    w = np.exp(logpdf) * p * ds          # dp = p ds
+    w = np.exp(logpdf) * p * ds  # dp = p ds
     w[0] *= 0.5
     w[-1] *= 0.5
     w /= w.sum()
@@ -161,7 +256,9 @@ _BB_HI_CACHE: dict = {}
 _BB_CROSS_CACHE: dict = {}
 
 
-def bb_boundary_table(rho: float, level: float = ALPHA_SIDE / M_FULL, kind: str = "obf"):
+def bb_boundary_table(
+    rho: float, level: float = ALPHA_SIDE / M_FULL, kind: str = "obf"
+):
     """베타-이항 혼합 위 O'Brien-Fleming 소비 곡선의 상단 정수 경계 hi_i(ρ).
 
     ρ=0 이면 #17 의 고정 이항 경계표를 그대로 돌려준다. ρ>0 이면 구적 노드
@@ -252,11 +349,13 @@ def _hist_from_pilot(bits: list, K0: int = 0) -> tuple[list[np.ndarray], np.ndar
 def simulate_iid(groups, reps: int, rng):
     """정상(i.i.d.) 스트림 — 파일럿은 이진, 나머지는 구간 이항 누적."""
     pvec = _p_vector(groups)
-    bits = [rng.random((reps, M_FULL, d), dtype=np.float32) < pvec[None, :, None]
-            for d in PILOT_INTERVALS]
+    bits = [
+        rng.random((reps, M_FULL, d), dtype=np.float32) < pvec[None, :, None]
+        for d in PILOT_INTERVALS
+    ]
     hist, pilot = _hist_from_pilot(bits)
     K = hist[-1].copy()
-    for d in INTERVALS[PILOT_IDX + 1:]:
+    for d in INTERVALS[PILOT_IDX + 1 :]:
         K = K + rng.binomial(d, pvec[None, :], size=(reps, M_FULL)).astype(np.int32)
         hist.append(K.copy())
     return hist, pilot
@@ -291,8 +390,15 @@ def simulate_drift(groups, sigma: float, phi: float, reps: int, rng):
     return hist, pilot
 
 
-def _burst_bits(d: int, pvec: np.ndarray, burst_rate: float, burst_len: float,
-                p_burst: float, reps: int, rng):
+def _burst_bits(
+    d: int,
+    pvec: np.ndarray,
+    burst_rate: float,
+    burst_len: float,
+    p_burst: float,
+    reps: int,
+    rng,
+):
     """버스트 구간의 이진 결과열 — 버스트 덮인 B 런을 연속 블록(임의 시작점)으로 놓는다."""
     if burst_rate <= 0.0:
         return rng.random((reps, M_FULL, d), dtype=np.float32) < pvec[None, :, None]
@@ -313,8 +419,9 @@ def _burst_bits(d: int, pvec: np.ndarray, burst_rate: float, burst_len: float,
     return np.where(inb, u < p_burst, u < pvec[None, :, None])
 
 
-def simulate_burst(groups, burst_rate: float, burst_len: float, p_burst: float,
-                   reps: int, rng):
+def simulate_burst(
+    groups, burst_rate: float, burst_len: float, p_burst: float, reps: int, rng
+):
     """버스트 스트림 — 구간 d 마다 시작 E ~ Poisson(λ·d/100), 길이 L ~ Geom(평균 burst_len).
 
     버스트가 덮은 B 런은 실패율 p_burst, 나머지 d−B 런은 p_base. (#18 과 같은 모형;
@@ -339,7 +446,9 @@ def simulate_burst(groups, burst_rate: float, burst_len: float, p_burst: float,
         E = rng.poisson(lam, size=(reps, M_FULL))
         emax = int(E.max())
         if emax > 0:
-            G = rng.geometric(1.0 / burst_len, size=(reps, M_FULL, emax)).astype(np.int32)
+            G = rng.geometric(1.0 / burst_len, size=(reps, M_FULL, emax)).astype(
+                np.int32
+            )
             idx = np.arange(emax)[None, None, :]
             B = np.where(idx < E[:, :, None], G, 0).sum(axis=2).astype(np.int32)
             B = np.minimum(B, d)
@@ -352,8 +461,14 @@ def simulate_burst(groups, burst_rate: float, burst_len: float, p_burst: float,
     return hist, pilot
 
 
-def simulate_ramp(p_good: float, p_start: float, p_end: float, bad_idx: tuple[int, ...],
-                  reps: int, rng):
+def simulate_ramp(
+    p_good: float,
+    p_start: float,
+    p_end: float,
+    bad_idx: tuple[int, ...],
+    reps: int,
+    rng,
+):
     """점진 회귀 스트림 — 불량 지표 p(t) = p_start + (p_end − p_start)·t, t = n/765."""
     pvec = np.full(M_FULL, p_good, dtype=float)
     K = np.zeros((reps, M_FULL), dtype=np.int32)
@@ -387,10 +502,13 @@ def simulate_scenario(scn: str, reps: int, rng):
     if kind == "drift":
         return simulate_drift(groups, s["sigma"], s["phi"], reps, rng)
     if kind == "burst":
-        return simulate_burst(groups, s["burst_rate"], s["burst_len"], s["p_burst"], reps, rng)
+        return simulate_burst(
+            groups, s["burst_rate"], s["burst_len"], s["p_burst"], reps, rng
+        )
     if kind == "ramp":
-        return simulate_ramp(s["p_good"], s["p_start"], s["p_end"],
-                             SG.BAD_INDEX[s["n_bad"]], reps, rng)
+        return simulate_ramp(
+            s["p_good"], s["p_start"], s["p_end"], SG.BAD_INDEX[s["n_bad"]], reps, rng
+        )
     raise ValueError(kind)
 
 
@@ -483,9 +601,9 @@ def interval_acf1(hist, i: int) -> np.ndarray:
         d = INTERVALS[j]
         k = incs[j].astype(float)
         R.append((k - d * p_hat) / np.sqrt(d * p_hat * (1.0 - p_hat)))
-    R = np.stack(R, axis=-1)                 # (reps, M, i+1)
+    R = np.stack(R, axis=-1)  # (reps, M, i+1)
     num = (R[..., 1:] * R[..., :-1]).sum(axis=-1).sum(axis=-1)
-    den = (R ** 2).sum(axis=-1).sum(axis=-1)
+    den = (R**2).sum(axis=-1).sum(axis=-1)
     return np.where(den > 0, num / np.maximum(den, 1e-12), 0.0)
 
 
@@ -506,7 +624,6 @@ def runs_test_z(pilot: np.ndarray) -> dict:
     den = np.sqrt(np.where(valid, Var, 0.0).sum(axis=-1))
     z = np.where(den > 0, num / np.maximum(den, 1e-12), 0.0)
     return dict(z=z, n_fail=n1.sum(axis=-1), n_valid=valid.sum(axis=-1))
-
 
 
 def pilot_diagnostics(hist, pilot: np.ndarray) -> dict:
@@ -532,9 +649,18 @@ def precheck_at(hist, rt: dict, i: int) -> dict | None:
     runs_flag = (rt["n_fail"] >= MIN_RUNS_FAILS) & (rt["z"] < RUNS_Z_THRESH)
     vr_flag = vr > VR_THRESH
     acf_flag = acf1 > ACF_THRESH
-    return dict(look=i, n=LOOKS[i], vr=vr, acf1=acf1, runs_z=rt["z"], n_fail=rt["n_fail"],
-                vr_flag=vr_flag, acf_flag=acf_flag, runs_flag=runs_flag,
-                unstable=vr_flag | acf_flag | runs_flag)
+    return dict(
+        look=i,
+        n=LOOKS[i],
+        vr=vr,
+        acf1=acf1,
+        runs_z=rt["z"],
+        n_fail=rt["n_fail"],
+        vr_flag=vr_flag,
+        acf_flag=acf_flag,
+        runs_flag=runs_flag,
+        unstable=vr_flag | acf_flag | runs_flag,
+    )
 
 
 def precheck_series(hist, pilot: np.ndarray) -> list:
@@ -577,10 +703,17 @@ def phi_combined(hist, i: int) -> np.ndarray:
     return np.maximum(dispersion_phi(hist, i), cross_dispersion(hist, i))
 
 
-def reject_at_look(method: str, i: int, n: int, K: np.ndarray,
-                   phi: np.ndarray | None, unstable_i: np.ndarray | None,
-                   tables: dict, fixed_hi: tuple,
-                   static_rho: float = RHO_STATIC) -> np.ndarray:
+def reject_at_look(
+    method: str,
+    i: int,
+    n: int,
+    K: np.ndarray,
+    phi: np.ndarray | None,
+    unstable_i: np.ndarray | None,
+    tables: dict,
+    fixed_hi: tuple,
+    static_rho: float = RHO_STATIC,
+) -> np.ndarray:
     """열람 i(누적 n)의 지표별 1차 기각 마스크 (reps × M)."""
     reps = K.shape[0]
     mode = METHOD_BB[method]
@@ -592,7 +725,7 @@ def reject_at_look(method: str, i: int, n: int, K: np.ndarray,
         rho = _rho_hat(phi, n)
         gi = rho_to_grid_index(rho)
         if mode == "stab":
-            gi = np.where(unstable_i, gi, 0)      # 안정 구간은 고정 이항 경계(ρ=0)
+            gi = np.where(unstable_i, gi, 0)  # 안정 구간은 고정 이항 경계(ρ=0)
         hi = HI_GRID[gi, i].astype(np.int32)
     return K >= hi[:, None]
 
@@ -608,7 +741,9 @@ def binom_tail_table(n: int) -> np.ndarray:
     return _BINOM_TAIL_CACHE[n]
 
 
-def confirm_loo(hi_inc: list, i: int, n: int, K: np.ndarray, cand: np.ndarray) -> np.ndarray:
+def confirm_loo(
+    hi_inc: list, i: int, n: int, K: np.ndarray, cand: np.ndarray
+) -> np.ndarray:
     """2단 확인 — 최대 기여 구간 하나를 뺀 잔여 데이터에서도 θ 위인가.
 
     구간 j=0..i 의 초과분 k_j − d_j·θ 가 가장 큰 구간 j* 를 뺀 나머지
@@ -619,9 +754,11 @@ def confirm_loo(hi_inc: list, i: int, n: int, K: np.ndarray, cand: np.ndarray) -
     """
     k_int = i + 1
     d = np.array(INTERVALS[:k_int], dtype=float)
-    stack_k = np.stack([hi_inc[j] for j in range(k_int)], axis=-1).astype(float)   # (r, M, k)
+    stack_k = np.stack([hi_inc[j] for j in range(k_int)], axis=-1).astype(
+        float
+    )  # (r, M, k)
     excess = stack_k - d[None, None, :] * (THETA_OK / 100.0)
-    jstar = np.argmax(excess, axis=-1)                                            # (r, M)
+    jstar = np.argmax(excess, axis=-1)  # (r, M)
     kstar = np.take_along_axis(stack_k, jstar[..., None], axis=-1)[..., 0]
     dstar = d[jstar]
     K_loo = K - kstar.astype(int)
@@ -637,10 +774,17 @@ def confirm_loo(hi_inc: list, i: int, n: int, K: np.ndarray, cand: np.ndarray) -
     return cand & (p2 <= (ALPHA2 / np.maximum(c, 1))[:, None])
 
 
-def evaluate_method(hist, method: str, null_mask: np.ndarray, bad_mask: np.ndarray,
-                    phi_by_look: dict | None = None, unstable_by_look: list | None = None,
-                    tables: dict | None = None, fixed_hi: tuple | None = None,
-                    static_rho: float = RHO_STATIC) -> dict:
+def evaluate_method(
+    hist,
+    method: str,
+    null_mask: np.ndarray,
+    bad_mask: np.ndarray,
+    phi_by_look: dict | None = None,
+    unstable_by_look: list | None = None,
+    tables: dict | None = None,
+    fixed_hi: tuple | None = None,
+    static_rho: float = RHO_STATIC,
+) -> dict:
     """한 규칙을 스트림 묶음에 적용 — 차단(REFUTED)이면 그 자리에서 정지, 아니면 765런.
 
     2단 확인(_2S) 규칙은 1차 기각이 나온 열람에서 최대 기여 구간 하나를 뺀 잔여
@@ -677,7 +821,9 @@ def evaluate_method(hist, method: str, null_mask: np.ndarray, bad_mask: np.ndarr
             inc_alive = [incs_all[j][alive][anyr] for j in range(i + 1)]
             conf = confirm_loo(inc_alive, i, n, Ka[anyr], cand)
             if conditional:
-                uns_a = uns[anyr] if uns is not None else np.zeros(int(anyr.sum()), bool)
+                uns_a = (
+                    uns[anyr] if uns is not None else np.zeros(int(anyr.sum()), bool)
+                )
                 conf = np.where(uns_a[:, None], conf, cand)
             stop_local = conf.any(axis=1)
             rj = conf[stop_local]
@@ -697,11 +843,14 @@ def evaluate_method(hist, method: str, null_mask: np.ndarray, bad_mask: np.ndarr
         p_block=100.0 * float(stopped.mean()),
         fwer=100.0 * float((Vc > 0).mean()),
         fdr=100.0 * float(fdp.mean()),
-        mean_fdp_when_reject=100.0 * float(fdp[stopped].mean()) if stopped.any() else 0.0,
+        mean_fdp_when_reject=100.0 * float(fdp[stopped].mean())
+        if stopped.any()
+        else 0.0,
         mean_rejected=float(Rc[stopped].mean()) if stopped.any() else 0.0,
         mean_runs=float(runs.mean()),
         mean_min=float(runs.mean()) * RUN_S / 60.0,
-        mc_se=100.0 * math.sqrt(float(stopped.mean()) * (1.0 - float(stopped.mean())) / reps),
+        mc_se=100.0
+        * math.sqrt(float(stopped.mean()) * (1.0 - float(stopped.mean())) / reps),
     )
     if n_bad:
         out["power_any"] = 100.0 * float((Bc > 0).mean())
@@ -727,7 +876,7 @@ def _masks(scn: str) -> tuple[np.ndarray, np.ndarray]:
 # ── 공통 준비물(경계표) ─────────────────────────────────────────────────────
 BB_TABLES = bb_tables()
 FIXED_HI = tuple(SG.boundary_table("obf", ALPHA_SIDE / M_FULL)["hi"])
-HI_GRID = np.array([BB_TABLES[r] for r in RHO_GRID], dtype=np.int32)     # (7, 8)
+HI_GRID = np.array([BB_TABLES[r] for r in RHO_GRID], dtype=np.int32)  # (7, 8)
 if HI_GRID.shape != (len(RHO_GRID), len(LOOKS)):
     raise RuntimeError(f"HI_GRID shape {HI_GRID.shape}")
 
@@ -741,17 +890,25 @@ def evaluate_all(hist, pilot, null_mask, bad_mask) -> tuple[dict, dict]:
     phi_by_look = phi_by_look_for(hist)
     series = precheck_series(hist, pilot)
     unstable = [None if pc is None else pc["unstable"] for pc in series]
-    res = {m: evaluate_method(hist, m, null_mask, bad_mask, phi_by_look, unstable,
-                              BB_TABLES, FIXED_HI) for m in ALL_METHODS}
+    res = {
+        m: evaluate_method(
+            hist, m, null_mask, bad_mask, phi_by_look, unstable, BB_TABLES, FIXED_HI
+        )
+        for m in ALL_METHODS
+    }
     info = dict(precheck=precheck_summary(series), phi=phi_by_look_summary(phi_by_look))
     return res, info
 
 
 def phi_by_look_summary(phi_by_look: dict) -> dict:
-    return {str(i): dict(mean=float(phi_by_look[i].mean()),
-                         median=float(np.median(phi_by_look[i])),
-                         p90=float(np.percentile(phi_by_look[i], 90)))
-            for i in range(1, len(LOOKS))}
+    return {
+        str(i): dict(
+            mean=float(phi_by_look[i].mean()),
+            median=float(np.median(phi_by_look[i])),
+            p90=float(np.percentile(phi_by_look[i], 90)),
+        )
+        for i in range(1, len(LOOKS))
+    }
 
 
 # ── 시나리오 그리드 · 스윕 ───────────────────────────────────────────────────
@@ -765,12 +922,18 @@ def run_scenarios(reps: int) -> tuple[dict, dict, dict]:
         hist, pilot = simulate_scenario(scn, reps, np.random.default_rng(seed))
         null_mask, bad_mask = _masks(scn)
         methods, info = evaluate_all(hist, pilot, null_mask, bad_mask)
-        grid[scn] = dict(scn=scn, good=bool(SCENARIOS[scn]["good"]),
-                         n_bad=int(bad_mask.sum()), methods=methods)
+        grid[scn] = dict(
+            scn=scn,
+            good=bool(SCENARIOS[scn]["good"]),
+            n_bad=int(bad_mask.sum()),
+            methods=methods,
+        )
         diag[scn] = dict(seed=seed, **info["precheck"])
         phi_sum[scn] = info["phi"]
-        print(f"  scenario {scn} done (seed {seed}) unstable@765={info['precheck']['last']['any']:.1f}%",
-              flush=True)
+        print(
+            f"  scenario {scn} done (seed {seed}) unstable@765={info['precheck']['last']['any']:.1f}%",
+            flush=True,
+        )
     return grid, diag, phi_sum
 
 
@@ -783,10 +946,19 @@ def run_drift_sweep(reps: int) -> list[dict]:
     bad_mask = np.zeros(M_FULL, dtype=bool)
     for sigma in DRIFT_SIGMAS:
         seed += 1
-        hist, pilot = simulate_drift(groups, sigma, DRIFT_PHI, reps, np.random.default_rng(seed))
+        hist, pilot = simulate_drift(
+            groups, sigma, DRIFT_PHI, reps, np.random.default_rng(seed)
+        )
         methods, info = evaluate_all(hist, pilot, null_mask, bad_mask)
-        out.append(dict(sigma=sigma, phi=DRIFT_PHI, overdispersion=describe_overdispersion(hist),
-                        precheck=info["precheck"], methods=methods))
+        out.append(
+            dict(
+                sigma=sigma,
+                phi=DRIFT_PHI,
+                overdispersion=describe_overdispersion(hist),
+                precheck=info["precheck"],
+                methods=methods,
+            )
+        )
         print(f"  drift sigma={sigma} done", flush=True)
     return out
 
@@ -800,20 +972,34 @@ def run_burst_sweep(reps: int) -> list[dict]:
     for lam in BURST_RATES:
         seed += 1
         groups = [(tuple(range(M_FULL)), BURST_BASE)]
-        hist, pilot = simulate_burst(groups, lam, BURST_LEN, BURST_P, reps,
-                                     np.random.default_rng(seed))
+        hist, pilot = simulate_burst(
+            groups, lam, BURST_LEN, BURST_P, reps, np.random.default_rng(seed)
+        )
         f = 1.0 - math.exp(-lam * BURST_LEN / 100.0)
         p_avg = BURST_BASE * (1.0 - f) + BURST_P * f
         seed += 1
-        ref_hist, ref_pilot = simulate_iid(groups=[(tuple(range(M_FULL)), p_avg)], reps=reps,
-                                           rng=np.random.default_rng(seed))
+        ref_hist, ref_pilot = simulate_iid(
+            groups=[(tuple(range(M_FULL)), p_avg)],
+            reps=reps,
+            rng=np.random.default_rng(seed),
+        )
         methods, info = evaluate_all(hist, pilot, null_mask, bad_mask)
         ref_methods, ref_info = evaluate_all(ref_hist, ref_pilot, null_mask, bad_mask)
-        out.append(dict(rate=lam, burst_len=BURST_LEN, p_burst=BURST_P, base=BURST_BASE,
-                        burst_frac_pct=100.0 * f, p_avg_pct=100.0 * p_avg,
-                        overdispersion=describe_overdispersion(hist),
-                        precheck=info["precheck"], methods=methods,
-                        iid_ref=ref_methods, iid_ref_precheck=ref_info["precheck"]))
+        out.append(
+            dict(
+                rate=lam,
+                burst_len=BURST_LEN,
+                p_burst=BURST_P,
+                base=BURST_BASE,
+                burst_frac_pct=100.0 * f,
+                p_avg_pct=100.0 * p_avg,
+                overdispersion=describe_overdispersion(hist),
+                precheck=info["precheck"],
+                methods=methods,
+                iid_ref=ref_methods,
+                iid_ref_precheck=ref_info["precheck"],
+            )
+        )
         print(f"  burst rate={lam} (avg {100 * p_avg:.2f} %) done", flush=True)
     return out
 
@@ -827,11 +1013,18 @@ def run_ramp_sweep(reps: int) -> list[dict]:
     bad_mask = ~null_mask
     for p_end in RAMP_ENDS:
         seed += 1
-        hist, pilot = simulate_ramp(0.005, 0.005, p_end, bad_idx, reps,
-                                    np.random.default_rng(seed))
+        hist, pilot = simulate_ramp(
+            0.005, 0.005, p_end, bad_idx, reps, np.random.default_rng(seed)
+        )
         methods, info = evaluate_all(hist, pilot, null_mask, bad_mask)
-        out.append(dict(p_end_pct=100.0 * p_end, p_start_pct=0.5, precheck=info["precheck"],
-                        methods=methods))
+        out.append(
+            dict(
+                p_end_pct=100.0 * p_end,
+                p_start_pct=0.5,
+                precheck=info["precheck"],
+                methods=methods,
+            )
+        )
         print(f"  ramp p_end={100 * p_end:.1f} % done", flush=True)
     return out
 
@@ -854,8 +1047,17 @@ def run_rho_static_sweep(reps: int) -> list[dict]:
             hist, pilot, null_mask, bad_mask = streams[scn]
             null_mask = null_mask.copy()
             phi_by_look = {i: np.zeros(hist[0].shape[0]) for i in range(len(LOOKS))}
-            r = evaluate_method(hist, "BB_STATIC", null_mask, bad_mask,
-                                phi_by_look, None, tables, FIXED_HI, static_rho=rho)
+            r = evaluate_method(
+                hist,
+                "BB_STATIC",
+                null_mask,
+                bad_mask,
+                phi_by_look,
+                None,
+                tables,
+                FIXED_HI,
+                static_rho=rho,
+            )
             row["results"][scn] = r
         out.append(row)
         print(f"  rho_static={rho} done", flush=True)
@@ -867,8 +1069,10 @@ def describe_overdispersion(hist) -> dict:
     p_hat = K.mean() / N_MAX
     var_obs = float(K.var(ddof=1))
     var_bin = N_MAX * p_hat * (1.0 - p_hat)
-    return dict(p_hat_pct=100.0 * float(p_hat),
-                var_ratio=var_obs / var_bin if var_bin > 0 else 0.0)
+    return dict(
+        p_hat_pct=100.0 * float(p_hat),
+        var_ratio=var_obs / var_bin if var_bin > 0 else 0.0,
+    )
 
 
 def pooled_reliability(grid: dict, m: str) -> dict:
@@ -879,13 +1083,26 @@ def pooled_reliability(grid: dict, m: str) -> dict:
     acc = 0.5 * ((100.0 - fa) + det)
     ppv = 100.0 * det / (det + fa) if (det + fa) > 0 else 0.0
     f1 = 2.0 * det / (2.0 * det + fa + miss) if (2.0 * det + fa + miss) > 0 else 0.0
-    wrong = float(np.mean([grid[s]["methods"][m]["wrong_reason"] for s in BAD_SCENARIOS]))
-    all_runs = float(np.mean([grid[s]["methods"][m]["mean_runs"] for s in SCENARIO_ORDER]))
+    wrong = float(
+        np.mean([grid[s]["methods"][m]["wrong_reason"] for s in BAD_SCENARIOS])
+    )
+    all_runs = float(
+        np.mean([grid[s]["methods"][m]["mean_runs"] for s in SCENARIO_ORDER])
+    )
     bad_min = max(grid[s]["methods"][m]["mean_min"] for s in BAD_SCENARIOS)
     good_max = max(grid[s]["methods"][m]["p_block"] for s in GOOD_SCENARIOS)
-    return dict(false_alarm=fa, detection=det, miss=miss, accuracy=acc, ppv=ppv, f1=f1,
-                wrong_reason=wrong, savings=100.0 * (1.0 - all_runs / N_MAX),
-                bad_max_min=bad_min, good_max_fwer=good_max)
+    return dict(
+        false_alarm=fa,
+        detection=det,
+        miss=miss,
+        accuracy=acc,
+        ppv=ppv,
+        f1=f1,
+        wrong_reason=wrong,
+        savings=100.0 * (1.0 - all_runs / N_MAX),
+        bad_max_min=bad_min,
+        good_max_fwer=good_max,
+    )
 
 
 def run(reps: int = REPS_DEFAULT) -> dict:
@@ -896,31 +1113,60 @@ def run(reps: int = REPS_DEFAULT) -> dict:
     ramp = run_ramp_sweep(reps)
     rho_sweep = run_rho_static_sweep(reps)
     reliability = {m: pooled_reliability(grid, m) for m in ALL_METHODS}
-    env = dict(system=platform.system(), machine=platform.machine(),
-               release=platform.release(), cpu=os.cpu_count(),
-               python=platform.python_version(), numpy=np.__version__)
-    return dict(run_s=RUN_S, theta_ok=THETA_OK, alpha_side=ALPHA_SIDE, looks=list(LOOKS),
-                n_max=N_MAX, reps=reps, seed_base=SEED_BASE,
-                metrics=list(SG.METRIC_NAMES),
-                pilot=PILOT, pilot_idx=PILOT_IDX, rho_grid=list(RHO_GRID),
-                rho_static=RHO_STATIC, alpha2=ALPHA2,
-                vr_thresh=VR_THRESH, runs_z_thresh=RUNS_Z_THRESH, acf_thresh=ACF_THRESH,
-                min_runs_fails=MIN_RUNS_FAILS,
-                drift_sweep_sigmas=list(DRIFT_SIGMAS), drift_phi=DRIFT_PHI,
-                burst_len=BURST_LEN, burst_p_burst=BURST_P, burst_base=BURST_BASE,
-                ramp_ends_pct=[100.0 * x for x in RAMP_ENDS],
-                rho_static_grid=list(RHO_STATIC_SWEEP),
-                scenarios={k: dict(v) for k, v in SCENARIOS.items()},
-                scenario_order=SCENARIO_ORDER, good_scenarios=GOOD_SCENARIOS,
-                bad_scenarios=BAD_SCENARIOS,
-                methods=list(ALL_METHODS), method_labels=METHOD_LABELS,
-                method_two_stage=METHOD_TWO_STAGE, method_bb=METHOD_BB,
-                method_error=METHOD_ERROR,
-                bb_hi={str(r): list(BB_TABLES[r]) for r in RHO_GRID},
-                fixed_hi=list(FIXED_HI),
-                grid=grid, diag=diag, phi_summary=phi_sum, reliability=reliability,
-                drift_sweep=drift, burst_sweep=burst, ramp_sweep=ramp,
-                rho_static_sweep=rho_sweep, env=env)
+    env = dict(
+        system=platform.system(),
+        machine=platform.machine(),
+        release=platform.release(),
+        cpu=os.cpu_count(),
+        python=platform.python_version(),
+        numpy=np.__version__,
+    )
+    return dict(
+        run_s=RUN_S,
+        theta_ok=THETA_OK,
+        alpha_side=ALPHA_SIDE,
+        looks=list(LOOKS),
+        n_max=N_MAX,
+        reps=reps,
+        seed_base=SEED_BASE,
+        metrics=list(SG.METRIC_NAMES),
+        pilot=PILOT,
+        pilot_idx=PILOT_IDX,
+        rho_grid=list(RHO_GRID),
+        rho_static=RHO_STATIC,
+        alpha2=ALPHA2,
+        vr_thresh=VR_THRESH,
+        runs_z_thresh=RUNS_Z_THRESH,
+        acf_thresh=ACF_THRESH,
+        min_runs_fails=MIN_RUNS_FAILS,
+        drift_sweep_sigmas=list(DRIFT_SIGMAS),
+        drift_phi=DRIFT_PHI,
+        burst_len=BURST_LEN,
+        burst_p_burst=BURST_P,
+        burst_base=BURST_BASE,
+        ramp_ends_pct=[100.0 * x for x in RAMP_ENDS],
+        rho_static_grid=list(RHO_STATIC_SWEEP),
+        scenarios={k: dict(v) for k, v in SCENARIOS.items()},
+        scenario_order=SCENARIO_ORDER,
+        good_scenarios=GOOD_SCENARIOS,
+        bad_scenarios=BAD_SCENARIOS,
+        methods=list(ALL_METHODS),
+        method_labels=METHOD_LABELS,
+        method_two_stage=METHOD_TWO_STAGE,
+        method_bb=METHOD_BB,
+        method_error=METHOD_ERROR,
+        bb_hi={str(r): list(BB_TABLES[r]) for r in RHO_GRID},
+        fixed_hi=list(FIXED_HI),
+        grid=grid,
+        diag=diag,
+        phi_summary=phi_sum,
+        reliability=reliability,
+        drift_sweep=drift,
+        burst_sweep=burst,
+        ramp_sweep=ramp,
+        rho_static_sweep=rho_sweep,
+        env=env,
+    )
 
 
 def _summary(rep: dict) -> None:
@@ -939,8 +1185,10 @@ def _summary(rep: dict) -> None:
     print("\n== 판정 신뢰도 (정상 4 · 불량 5 동일 가중) ==")
     for m in ALL_METHODS:
         r = rep["reliability"][m]
-        print(f"  {m:<13} 오탐 {r['false_alarm']:5.2f}% · 검출 {r['detection']:5.1f}% · "
-              f"정확도 {r['accuracy']:5.1f}% · PPV {r['ppv']:5.1f}% · 절감 {r['savings']:5.1f}%")
+        print(
+            f"  {m:<13} 오탐 {r['false_alarm']:5.2f}% · 검출 {r['detection']:5.1f}% · "
+            f"정확도 {r['accuracy']:5.1f}% · PPV {r['ppv']:5.1f}% · 절감 {r['savings']:5.1f}%"
+        )
     print("\n== 사전 점검 분리율 (열람별: VR / ACF / RUNS / any %) ==")
     for s in SCENARIO_ORDER:
         d = rep["diag"][s]["by_look"]

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "title": "정적 분석 래칫 버킷별 예산 정책 — 정적 분석 QA #14",
+  "title": "정적 분석 래칫 버킷별 예산 정책 — 정적 분석 QA #15",
   "baseline_commit": "b9b95db",
-  "baseline_gated_total": 4367,
+  "baseline_gated_total": 3960,
   "policy_note": "버킷마다 다른 규칙을 둔다. critical_security 는 zero_growth(증가 0 허용), type_bug 는 capped(총량·도구·폴더·규칙별 상한), style 은 budget(허용치 cap 이하이면 PASS, 감축 목표 target 초과는 WARN 비차단). 상한 목록에 없는 폴더·규칙·도구가 1건이라도 생기면 상한 0으로 보고 FAIL 한다.",
   "buckets": {
     "critical_security": {
@@ -65,28 +65,28 @@
         "mypy:call-arg": 2,
         "ruff:F821": 1
       },
-      "note": "타입·논리 결함은 총량과 도구·폴더·규칙별 상한을 모두 지켜야 한다. 새 규칙은 상한 0으로 간주한다. 이번 편에서도 mypy 458(arg-type 84·index 143)·type_bug 758을 그대로 유지했다 — ruff format 이 줄바꿈을 나눠 day11/rf_congestion.py 의 index 1건이 새로 드러나 label 줄에 `# type: ignore[index]` 를 달아 되돌렸다."
+      "note": "타입·논리 결함은 총량과 도구·폴더·규칙별 상한을 모두 지켜야 한다. 새 규칙은 상한 0으로 간주한다. 이번 편에서도 mypy 458(arg-type 84·index 143)·type_bug 758을 그대로 유지했다 — wireless 후반부 22파일 ruff format 뒤에도 mypy 지적 458건과 코드별 분포가 전후 동일해 type: ignore 보정은 필요 없었다."
     },
     "style": {
       "mode": "budget",
-      "baseline": 3326,
-      "cap": 3326,
-      "target": 3326,
+      "baseline": 2919,
+      "cap": 2919,
+      "target": 2919,
       "per_tool_cap": {
         "bandit": 0,
         "cppcheck": 0,
         "mypy": 0,
-        "ruff": 3326
+        "ruff": 2919
       },
       "per_folder_cap": {
-        "experiments": 2219,
+        "experiments": 1812,
         "tests": 889,
         "fault_injector": 129,
         "sim": 38,
         "reports": 45,
         "docker": 6
       },
-      "note": "허용치(cap 3,326) 이하이면 통과. 이번 편에서 experiments/wireless 전반부(day1~13) 30파일의 E501 486건(672→186)과 I001 7건(9→2)을 ruff format 으로 줄여 기준선·상한·목표를 3,819 → 3,326으로 내렸다(E501 3,539 → 3,053 · 폴더 experiments 2,712 → 2,219). 모듈·함수 독스트링 들여쓰기 정규화 9파일은 원문 복원으로 ast.dump 30/30 동일을 지켰고, 줄바꿈이 나눠 드러난 mypy index 1건은 type: ignore 1곳으로 되돌려 mypy 458·type_bug 758을 유지했다. 목표를 넘으면 WARN(비차단)으로 알린다. 규칙별 상한은 두지 않는다 — 총량 예산 안에서 규칙 간 이동(리팩토링)을 허용한다."
+      "note": "허용치(cap 2,919) 이하이면 통과. 이번 편에서 experiments/wireless 후반부(day14~25) 22파일의 E501 406건(720→314)과 I001 1건(1→0)을 ruff format 으로 줄여 기준선·상한·목표를 3,326 → 2,919로 내렸다(style 2,919 · E501 2,647 · gated 3,960 · 폴더 experiments 2,219 → 1,812 — 3,000선·4,000선 돌파). day19/overdispersed_gate.py 함수 독스트링 들여쓰기 정규화 1파일은 원문 복원으로 ast.dump 22/22 동일을 지켰고, mypy 458·type_bug 758은 그대로 유지했다. 목표를 넘으면 WARN(비차단)으로 알린다. 규칙별 상한은 두지 않는다 — 총량 예산 안에서 규칙 간 이동(리팩토링)을 허용한다."
     }
   }
 }

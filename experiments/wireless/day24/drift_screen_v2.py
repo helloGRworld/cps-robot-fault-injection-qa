@@ -63,18 +63,18 @@ RUN_S = SP22.RUN_S
 THETA_OK = SP22.THETA_OK
 THETA = SP22.THETA
 ALPHA_SIDE = SP22.ALPHA_SIDE
-LOOKS = SP22.LOOKS                     # 10·20·40·80·120·189·380·765
+LOOKS = SP22.LOOKS  # 10·20·40·80·120·189·380·765
 N_MAX = SP22.N_MAX
-M_FULL = SP22.M_FULL                   # 지표 12개
-INTERVALS = SP22.INTERVALS             # (10,10,20,40,40,69,191,385)
+M_FULL = SP22.M_FULL  # 지표 12개
+INTERVALS = SP22.INTERVALS  # (10,10,20,40,40,69,191,385)
 LEVEL = SP22.LEVEL
-REPS_DEFAULT = SP22.REPS_DEFAULT       # 30,000
-SEED_BASE = SP22.SEED_BASE             # 20261223 (#18~#23 과 같은 9개 시나리오 스트림)
-RHO_FINE = SP22.RHO_FINE               # 45칸
+REPS_DEFAULT = SP22.REPS_DEFAULT  # 30,000
+SEED_BASE = SP22.SEED_BASE  # 20261223 (#18~#23 과 같은 9개 시나리오 스트림)
+RHO_FINE = SP22.RHO_FINE  # 45칸
 RHO_CAP = SP22.RHO_CAP
 CROSS_TRIM = SP22.CROSS_TRIM
 CROSS_FLOOR = SP22.CROSS_FLOOR
-ADAPT_START = SP22.ADAPT_START         # 열람 5(n=189)
+ADAPT_START = SP22.ADAPT_START  # 열람 5(n=189)
 ADAPT_START_LATE = SP22.ADAPT_START_LATE
 ADAPT_EARLY_CURVE = SP22.ADAPT_EARLY_CURVE
 ADAPT_CP_LO = SP22.ADAPT_CP_LO
@@ -100,31 +100,46 @@ _HI_FIXED = SP22._HI_FIXED
 _HI_KD15 = SP22._HI_KD15
 
 # ── #24 조건부 스크린 설정 ──────────────────────────────────────────────────
-SCREEN_MIN_LOOK = 2                    # n=40(열람 2)부터 — 구간이 3개 이상
-COND_ROUNDS = 4000                     # (열람, K) 칸마다 조건부 다항 표본 수
-COND_K_MAX = 60                        # 이 위의 K 는 조건부 정확 분산의 정규 꼬리
+SCREEN_MIN_LOOK = 2  # n=40(열람 2)부터 — 구간이 3개 이상
+COND_ROUNDS = 4000  # (열람, K) 칸마다 조건부 다항 표본 수
+COND_K_MAX = 60  # 이 위의 K 는 조건부 정확 분산의 정규 꼬리
 COND_SEED = 20261224
-MIN_INFO = 6                           # K≥1 지표가 이만큼은 있어야 중앙값을 본다
-SCREEN_Q2 = 0.05                       # #24 기준 운영점 — 열람당 영가설 의심률 5 %
-OLD_SCREEN_Q = D23.SCREEN_Q            # 0.80 (#23)
+MIN_INFO = 6  # K≥1 지표가 이만큼은 있어야 중앙값을 본다
+SCREEN_Q2 = 0.05  # #24 기준 운영점 — 열람당 영가설 의심률 5 %
+OLD_SCREEN_Q = D23.SCREEN_Q  # 0.80 (#23)
 Q_SWEEP = (0.05, 0.10, 0.15, 0.18, 0.20, 0.25)
-Q_SWEEP_ALT = 0.18                     # 참고 행 EB_X_DS_CK_Q18 의 운영점
+Q_SWEEP_ALT = 0.18  # 참고 행 EB_X_DS_CK_Q18 의 운영점
 BASELINES = (0.005, 0.010, 0.015, 0.020, 0.040)
 BASELINE_REPS = 6000
 BASELINE_SEED = 202612240
-DRIFT_MARGIN = 0.001                   # 드리프트 여유 ρ_d — #23 과 같은 값
+DRIFT_MARGIN = 0.001  # 드리프트 여유 ρ_d — #23 과 같은 값
 STICKY = True
 
 # ── 규칙 표 — 8규칙(주) + 참고 4행 ──────────────────────────────────────────
-METHODS = ("OBF", "KD15", "EB_OBF", "EB_X", "EB_X_BA", "EB_X_DS",
-           "EB_X_DS_CK", "EB_X_BA_GATE")
+METHODS = (
+    "OBF",
+    "KD15",
+    "EB_OBF",
+    "EB_X",
+    "EB_X_BA",
+    "EB_X_DS",
+    "EB_X_DS_CK",
+    "EB_X_BA_GATE",
+)
 EXTRA_METHODS = ("EB_X_BA_DS", "EB_X_BA_GATE0", "EB_X_DS_CK_Q18", "EB_2S")
 ALL_METHODS = METHODS + EXTRA_METHODS
 METHOD_KIND = {
-    "OBF": "fixed_obf", "KD15": "fixed_kd15", "EB_OBF": "eb_obf", "EB_X": "eb_x",
-    "EB_X_BA": "eb_x_ba", "EB_X_DS": "eb_x_ds", "EB_X_DS_CK": "eb_x_ds_ck",
-    "EB_X_BA_GATE": "eb_x_ba_gate", "EB_X_BA_DS": "eb_x_ba_ds",
-    "EB_X_BA_GATE0": "eb_x_ba_gate0", "EB_X_DS_CK_Q18": "eb_x_ds_ck18",
+    "OBF": "fixed_obf",
+    "KD15": "fixed_kd15",
+    "EB_OBF": "eb_obf",
+    "EB_X": "eb_x",
+    "EB_X_BA": "eb_x_ba",
+    "EB_X_DS": "eb_x_ds",
+    "EB_X_DS_CK": "eb_x_ds_ck",
+    "EB_X_BA_GATE": "eb_x_ba_gate",
+    "EB_X_BA_DS": "eb_x_ba_ds",
+    "EB_X_BA_GATE0": "eb_x_ba_gate0",
+    "EB_X_DS_CK_Q18": "eb_x_ds_ck18",
     "EB_2S": "day20_2s",
 }
 METHOD_LABELS = {
@@ -151,22 +166,45 @@ def norm_cdf(x):
     x = np.asarray(x, dtype=float)
     z = x / math.sqrt(2.0)
     t = 1.0 / (1.0 + 0.3275911 * np.abs(z))
-    y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t
-                - 0.284496736) * t + 0.254829592) * t * np.exp(-z * z)
+    y = 1.0 - (
+        ((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t
+        + 0.254829592
+    ) * t * np.exp(-z * z)
     return 0.5 * (1.0 + np.sign(z) * y)
 
 
 def norm_ppf(p):
     """표준정규 분위수 — Acklam 근사(최대 오차 ~1e-9), 벡터 입력."""
     p = np.asarray(p, dtype=float)
-    a = (-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02,
-         1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00)
-    b = (-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02,
-         6.680131188771972e+01, -1.328068155288572e+01)
-    c = (-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00,
-         -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00)
-    d = (7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00,
-         3.754408661907416e+00)
+    a = (
+        -3.969683028665376e01,
+        2.209460984245205e02,
+        -2.759285104469687e02,
+        1.383577518672690e02,
+        -3.066479806614716e01,
+        2.506628277459239e00,
+    )
+    b = (
+        -5.447609879822406e01,
+        1.615858368580409e02,
+        -1.556989798598866e02,
+        6.680131188771972e01,
+        -1.328068155288572e01,
+    )
+    c = (
+        -7.784894002430293e-03,
+        -3.223964580411365e-01,
+        -2.400758277161838e00,
+        -2.549732539343734e00,
+        4.374664141464968e00,
+        2.938163982698783e00,
+    )
+    d = (
+        7.784695709041462e-03,
+        3.224671290700398e-01,
+        2.445134137142996e00,
+        3.754408661907416e00,
+    )
     plow, phigh = 0.02425, 1.0 - 0.02425
     out = np.zeros_like(p)
     lo = p < plow
@@ -174,17 +212,22 @@ def norm_ppf(p):
     mid = ~(lo | hi)
     if lo.any():
         q = np.sqrt(-2.0 * np.log(np.maximum(p[lo], 1e-300)))
-        out[lo] = (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / \
-                  ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1.0)
+        out[lo] = (
+            ((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]
+        ) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1.0)
     if hi.any():
         q = np.sqrt(-2.0 * np.log(np.maximum(1.0 - p[hi], 1e-300)))
-        out[hi] = -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / \
-                   ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1.0)
+        out[hi] = -(
+            ((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]
+        ) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1.0)
     if mid.any():
         q = p[mid] - 0.5
         r = q * q
-        out[mid] = (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / \
-                   (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1.0)
+        out[mid] = (
+            (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5])
+            * q
+            / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1.0)
+        )
     return out
 
 
@@ -200,8 +243,9 @@ def look_geometry(i: int) -> tuple[int, np.ndarray, np.ndarray, np.ndarray]:
     return n, d, q, c
 
 
-def cond_null_table(rounds: int = COND_ROUNDS, seed: int = COND_SEED,
-                    k_max: int = COND_K_MAX) -> dict:
+def cond_null_table(
+    rounds: int = COND_ROUNDS, seed: int = COND_SEED, k_max: int = COND_K_MAX
+) -> dict:
     """(열람 i, K) 조건부 다항 영가설 아래 T=Σ c_j k_j 의 정렬된 표본 표.
 
     상수 기저율 영가설에서 K 를 고정하면 구간 분할은 Multinomial(K; d_j/n) 이다.
@@ -214,8 +258,13 @@ def cond_null_table(rounds: int = COND_ROUNDS, seed: int = COND_SEED,
         for K in range(1, k_max + 1):
             draws = rng.multinomial(K, q, size=rounds).astype(float)
             tab[K] = np.sort(draws @ c)
-        table[i] = dict(tab=tab, V=float((q * c ** 2).sum()), n=n,
-                        rounds=int(rounds), k_max=int(k_max))
+        table[i] = dict(
+            tab=tab,
+            V=float((q * c**2).sum()),
+            n=n,
+            rounds=int(rounds),
+            k_max=int(k_max),
+        )
     return table
 
 
@@ -285,23 +334,30 @@ def cond_screen_stat(hist, i: int, table: dict | None = None) -> np.ndarray:
     return out
 
 
-def calibrate_cond_screen(cal: list, n_stable: int, q: float = SCREEN_Q2,
-                          table: dict | None = None) -> dict:
+def calibrate_cond_screen(
+    cal: list, n_stable: int, q: float = SCREEN_Q2, table: dict | None = None
+) -> dict:
     """안정(θ=2 %) 구간에서 열람별 문턱 = 경험적 분위수 (1−q) (유한 S 만)."""
     table = table if table is not None else get_cond_table()
     thr: dict = {}
     for i in range(SCREEN_MIN_LOOK, len(LOOKS)):
         s = cond_screen_stat(cal, i, table)[:n_stable]
         f = s[np.isfinite(s)]
-        thr[i] = dict(thr=float(np.quantile(f, 1.0 - q)),
-                      q50=float(np.median(f)), q90=float(np.quantile(f, 0.90)),
-                      q95=float(np.quantile(f, 0.95)),
-                      n_finite=int(len(f)), n_stable=int(n_stable), q=float(q))
+        thr[i] = dict(
+            thr=float(np.quantile(f, 1.0 - q)),
+            q50=float(np.median(f)),
+            q90=float(np.quantile(f, 0.90)),
+            q95=float(np.quantile(f, 0.95)),
+            n_finite=int(len(f)),
+            n_stable=int(n_stable),
+            q=float(q),
+        )
     return thr
 
 
-def cond_screen_flags(hist, i: int, thr: dict, q: float = SCREEN_Q2,
-                      table: dict | None = None) -> np.ndarray:
+def cond_screen_flags(
+    hist, i: int, thr: dict, q: float = SCREEN_Q2, table: dict | None = None
+) -> np.ndarray:
     """열람 i 의 스트림별 드리프트 의심 (reps,). NaN(정보 부족)은 의심 아님."""
     if i < SCREEN_MIN_LOOK:
         return np.zeros(hist[0].shape[0], dtype=bool)
@@ -311,10 +367,18 @@ def cond_screen_flags(hist, i: int, thr: dict, q: float = SCREEN_Q2,
 
 
 # ── 규칙 평가 ────────────────────────────────────────────────────────────────
-def evaluate_method(hist, method: str, null_mask: np.ndarray, bad_mask: np.ndarray,
-                    eb20: dict, ebx: dict, table: dict | None = None,
-                    thr_old: dict | None = None, thr_cond: dict | None = None,
-                    cache: dict | None = None) -> dict:
+def evaluate_method(
+    hist,
+    method: str,
+    null_mask: np.ndarray,
+    bad_mask: np.ndarray,
+    eb20: dict,
+    ebx: dict,
+    table: dict | None = None,
+    thr_old: dict | None = None,
+    thr_cond: dict | None = None,
+    cache: dict | None = None,
+) -> dict:
     """게이트 규칙 하나를 스트림 묶음(hist)에 적용 — 결과 요약 dict."""
     kind = METHOD_KIND[method]
     if kind == "day20_2s":
@@ -331,13 +395,23 @@ def evaluate_method(hist, method: str, null_mask: np.ndarray, bad_mask: np.ndarr
         thr_cond = get_cond_thresholds()
     if cache is None:
         cache = {}
-    return _evaluate(hist, kind, null_mask, bad_mask, eb20, ebx, table,
-                     thr_old, thr_cond, cache)
+    return _evaluate(
+        hist, kind, null_mask, bad_mask, eb20, ebx, table, thr_old, thr_cond, cache
+    )
 
 
-def _evaluate(hist, kind: str, null_mask: np.ndarray, bad_mask: np.ndarray,
-              eb20: dict | None, ebx: dict | None, table: dict,
-              thr_old: dict, thr_cond: dict, cache: dict) -> dict:
+def _evaluate(
+    hist,
+    kind: str,
+    null_mask: np.ndarray,
+    bad_mask: np.ndarray,
+    eb20: dict | None,
+    ebx: dict | None,
+    table: dict,
+    thr_old: dict,
+    thr_cond: dict,
+    cache: dict,
+) -> dict:
     reps = hist[0].shape[0]
     stopped = np.zeros(reps, bool)
     runs = np.full(reps, float(N_MAX))
@@ -366,7 +440,9 @@ def _evaluate(hist, kind: str, null_mask: np.ndarray, bad_mask: np.ndarray,
             hi = np.full(Ka.shape, _HI_FIXED[0], dtype=np.int32)
         elif kind == "eb_obf":
             rho20, _ = eb20_arrays(hist, i, eb20, cache)
-            hi = _HI_OBF[SP22.snap_rho(rho20[alive]), i][:, None] + np.zeros_like(Ka, dtype=np.int32)
+            hi = _HI_OBF[SP22.snap_rho(rho20[alive]), i][:, None] + np.zeros_like(
+                Ka, dtype=np.int32
+            )
         else:
             post = ebx_arrays(hist, i, ebx, cache)
             rho_x = post["rho"][alive]
@@ -377,7 +453,9 @@ def _evaluate(hist, kind: str, null_mask: np.ndarray, bad_mask: np.ndarray,
             else:
                 rho20, _ = eb20_arrays(hist, i, eb20, cache)
                 r_eb = rho20[alive]
-                hi_full = _HI_OBF[SP22.snap_rho(r_eb), i][:, None] + np.zeros_like(Ka, dtype=np.int32)
+                hi_full = _HI_OBF[SP22.snap_rho(r_eb), i][:, None] + np.zeros_like(
+                    Ka, dtype=np.int32
+                )
                 bf = burst_arrays(hist, i, table, cache)[alive]
                 stream_flag = bf.any(axis=1)
                 hi = np.where(stream_flag[:, None], hi_full, hi)
@@ -386,9 +464,13 @@ def _evaluate(hist, kind: str, null_mask: np.ndarray, bad_mask: np.ndarray,
                     if kind in old_kinds:
                         raw = old_flag_arrays(hist, i, thr_old, cache)[alive]
                     elif kind == "eb_x_ds_ck18":
-                        raw = cond_flag_arrays(hist, i, Q_SWEEP_ALT, thr_cond, cache)[alive]
+                        raw = cond_flag_arrays(hist, i, Q_SWEEP_ALT, thr_cond, cache)[
+                            alive
+                        ]
                     else:
-                        raw = cond_flag_arrays(hist, i, SCREEN_Q2, thr_cond, cache)[alive]
+                        raw = cond_flag_arrays(hist, i, SCREEN_Q2, thr_cond, cache)[
+                            alive
+                        ]
                     if STICKY:
                         sticky[alive_idx] |= raw
                         ds = sticky[alive_idx]
@@ -396,14 +478,21 @@ def _evaluate(hist, kind: str, null_mask: np.ndarray, bad_mask: np.ndarray,
                         ds = raw
                     if kind != "eb_x_ba_gate0":
                         r_floor = np.clip(r_eb + DRIFT_MARGIN, 0.0, RHO_CAP)
-                        hi_floor = _HI_OBF[SP22.snap_rho(r_floor), i][:, None] + np.zeros_like(Ka, dtype=np.int32)
+                        hi_floor = _HI_OBF[SP22.snap_rho(r_floor), i][
+                            :, None
+                        ] + np.zeros_like(Ka, dtype=np.int32)
                         hi = np.where(ds[:, None], np.maximum(hi, hi_floor), hi)
                     guarded[alive_idx[ds]] = True
                     drift_guarded[alive_idx[ds]] = True
                 if kind in ("eb_x_ba", "eb_x_ba_ds", "eb_x_ba_gate", "eb_x_ba_gate0"):
                     if i >= ADAPT_START:
                         cp = np.take(SP21.cp_table(n), np.clip(Ka, 0, n))
-                        ok = (P1_x < ADAPT_P1_LO) & (cp >= ADAPT_CP_LO) & (~bf) & (~stream_flag)[:, None]
+                        ok = (
+                            (P1_x < ADAPT_P1_LO)
+                            & (cp >= ADAPT_CP_LO)
+                            & (~bf)
+                            & (~stream_flag)[:, None]
+                        )
                         if kind != "eb_x_ba":
                             ok = ok & (~ds)[:, None]
                         hi = np.where(ok, _HI_KD15[i], hi)
@@ -430,7 +519,8 @@ def _evaluate(hist, kind: str, null_mask: np.ndarray, bad_mask: np.ndarray,
         fdr=100.0 * float(fdp.mean()),
         mean_runs=float(runs.mean()),
         mean_min=float(runs.mean()) * RUN_S / 60.0,
-        mc_se=100.0 * math.sqrt(float(stopped.mean()) * (1.0 - float(stopped.mean())) / reps),
+        mc_se=100.0
+        * math.sqrt(float(stopped.mean()) * (1.0 - float(stopped.mean())) / reps),
     )
     if n_bad:
         out["power_any"] = 100.0 * float((Bc > 0).mean())
@@ -474,7 +564,9 @@ def old_flag_arrays(hist, i: int, thr_old: dict, cache: dict) -> np.ndarray:
     return cache[key]
 
 
-def cond_stat_arrays(hist, i: int, cache: dict, table: dict | None = None) -> np.ndarray:
+def cond_stat_arrays(
+    hist, i: int, cache: dict, table: dict | None = None
+) -> np.ndarray:
     key = ("condstat", i)
     if key not in cache:
         cache[key] = cond_screen_stat(hist, i, table)
@@ -523,16 +615,22 @@ def get_cond_thresholds(cal: list | None = None) -> dict:
     return _THR_CACHE["cond"]
 
 
-def calibrate_q_grid(cal: list, n_stable: int, qs=Q_SWEEP, table: dict | None = None) -> dict:
+def calibrate_q_grid(
+    cal: list, n_stable: int, qs=Q_SWEEP, table: dict | None = None
+) -> dict:
     """운영점 격자 q 마다 열람별 문턱을 한 번의 통계 계산으로 채운다."""
     table = table if table is not None else get_cond_table()
     base: dict = {i: {} for i in range(SCREEN_MIN_LOOK, len(LOOKS))}
     for i in range(SCREEN_MIN_LOOK, len(LOOKS)):
         s = cond_screen_stat(cal, i, table)[:n_stable]
         f = s[np.isfinite(s)]
-        base[i] = dict(q50=float(np.median(f)), q90=float(np.quantile(f, 0.90)),
-                       q95=float(np.quantile(f, 0.95)), n_finite=int(len(f)),
-                       n_stable=int(n_stable))
+        base[i] = dict(
+            q50=float(np.median(f)),
+            q90=float(np.quantile(f, 0.90)),
+            q95=float(np.quantile(f, 0.95)),
+            n_finite=int(len(f)),
+            n_stable=int(n_stable),
+        )
         for q in qs:
             base[i]["thr_{}".format(q)] = float(np.quantile(f, 1.0 - q))
         if SCREEN_Q2 in qs:
@@ -548,10 +646,21 @@ def pooled_reliability(grid: dict, m: str) -> dict:
     miss = 100.0 - det
     acc = 0.5 * ((100.0 - fa) + det)
     ppv = 100.0 * det / (det + fa) if (det + fa) > 0 else 0.0
-    wrong = float(np.mean([grid[s]["methods"][m]["wrong_reason"] for s in BAD_SCENARIOS]))
-    all_runs = float(np.mean([grid[s]["methods"][m]["mean_runs"] for s in SCENARIO_ORDER]))
-    return dict(false_alarm=fa, detection=det, miss=miss, accuracy=acc, ppv=ppv,
-                wrong_reason=wrong, savings=100.0 * (1.0 - all_runs / N_MAX))
+    wrong = float(
+        np.mean([grid[s]["methods"][m]["wrong_reason"] for s in BAD_SCENARIOS])
+    )
+    all_runs = float(
+        np.mean([grid[s]["methods"][m]["mean_runs"] for s in SCENARIO_ORDER])
+    )
+    return dict(
+        false_alarm=fa,
+        detection=det,
+        miss=miss,
+        accuracy=acc,
+        ppv=ppv,
+        wrong_reason=wrong,
+        savings=100.0 * (1.0 - all_runs / N_MAX),
+    )
 
 
 # ── 시나리오·스윕 ────────────────────────────────────────────────────────────
@@ -565,17 +674,32 @@ def simulate_scenarios(reps: int) -> dict:
     return hists
 
 
-def run_scenarios(reps: int, hists: dict, eb20: dict, ebx: dict, table: dict,
-                  thr_old: dict, thr_cond: dict):
+def run_scenarios(
+    reps: int,
+    hists: dict,
+    eb20: dict,
+    ebx: dict,
+    table: dict,
+    thr_old: dict,
+    thr_cond: dict,
+):
     grid = {}
     for scn in SCENARIO_ORDER:
         hist = hists[scn]
         null_mask, bad_mask = OG._masks(scn)
         cache: dict = {}
-        res = {m: evaluate_method(hist, m, null_mask, bad_mask, eb20, ebx, table,
-                                  thr_old, thr_cond, cache) for m in ALL_METHODS}
-        grid[scn] = dict(scn=scn, good=bool(SCENARIOS[scn]["good"]),
-                         n_bad=int(bad_mask.sum()), methods=res)
+        res = {
+            m: evaluate_method(
+                hist, m, null_mask, bad_mask, eb20, ebx, table, thr_old, thr_cond, cache
+            )
+            for m in ALL_METHODS
+        }
+        grid[scn] = dict(
+            scn=scn,
+            good=bool(SCENARIOS[scn]["good"]),
+            n_bad=int(bad_mask.sum()),
+            methods=res,
+        )
         print(f"  scenario {scn} done", flush=True)
     reliability = {m: pooled_reliability(grid, m) for m in ALL_METHODS}
     return grid, reliability
@@ -614,14 +738,20 @@ def screen_profile(hists: dict, thr_old: dict, thr_cond: dict, table: dict) -> d
     return out
 
 
-def baseline_sweep(thr_old: dict, thr_cond: dict, table: dict,
-                   reps: int = BASELINE_REPS, seed: int = BASELINE_SEED) -> list[dict]:
+def baseline_sweep(
+    thr_old: dict,
+    thr_cond: dict,
+    table: dict,
+    reps: int = BASELINE_REPS,
+    seed: int = BASELINE_SEED,
+) -> list[dict]:
     """기저율 무관성 진단 — i.i.d. θ ∈ BASELINES 에서 구·신 스크린 의심률 (열람 2..7)."""
     out = []
     groups_theta = [(tuple(range(M_FULL)), float(th)) for th in BASELINES]
     for k, th in enumerate(BASELINES):
-        hist, _ = OG.simulate_iid([(tuple(range(M_FULL)), th)], reps,
-                                  np.random.default_rng(seed + k))
+        hist, _ = OG.simulate_iid(
+            [(tuple(range(M_FULL)), th)], reps, np.random.default_rng(seed + k)
+        )
         new_f, new_s, old_f, old_s = [], [], [], []
         acc_n = np.zeros(reps, bool)
         acc_o = np.zeros(reps, bool)
@@ -635,20 +765,39 @@ def baseline_sweep(thr_old: dict, thr_cond: dict, table: dict,
             old_f.append(100.0 * float(fo.mean()))
             new_s.append(100.0 * float(acc_n.mean()))
             old_s.append(100.0 * float(acc_o.mean()))
-        out.append(dict(theta_pct=100.0 * th, new_flag=new_f, new_sticky=new_s,
-                        old_flag=old_f, old_sticky=old_s))
+        out.append(
+            dict(
+                theta_pct=100.0 * th,
+                new_flag=new_f,
+                new_sticky=new_s,
+                old_flag=old_f,
+                old_sticky=old_s,
+            )
+        )
         print(f"  baseline theta={100.0 * th:.1f}% done", flush=True)
     return out
 
 
-def run_q_sweep(hists: dict, eb20: dict, ebx: dict, table: dict, thr_old: dict,
-            thr_cond: dict, qs=Q_SWEEP) -> list[dict]:
+def run_q_sweep(
+    hists: dict,
+    eb20: dict,
+    ebx: dict,
+    table: dict,
+    thr_old: dict,
+    thr_cond: dict,
+    qs=Q_SWEEP,
+) -> list[dict]:
     """운영점 q 별 EB_X_DS_CK(조건부 스크린 가드) — α drift vs 미탐 맞바꿈."""
     out = []
     for q in qs:
-        rec = dict(q=float(q), thr={str(i): float(thr_cond[i]["thr_{}".format(q)])
-                                    for i in range(SCREEN_MIN_LOOK, len(LOOKS))},
-                   methods={})
+        rec = dict(
+            q=float(q),
+            thr={
+                str(i): float(thr_cond[i]["thr_{}".format(q)])
+                for i in range(SCREEN_MIN_LOOK, len(LOOKS))
+            },
+            methods={},
+        )
         for scn in ("G0", "G1", "G2", "G3", "B1", "B3", "B4"):
             hist = hists[scn]
             null_mask, bad_mask = OG._masks(scn)
@@ -658,24 +807,51 @@ def run_q_sweep(hists: dict, eb20: dict, ebx: dict, table: dict, thr_old: dict,
             try:
                 for i in thr_cond:
                     thr_cond[i]["thr"] = thr_cond[i]["thr_{}".format(q)]
-                r = _evaluate(hist, "eb_x_ds_ck", null_mask, bad_mask, eb20, ebx, table,
-                              thr_old, thr_cond, cache)
+                r = _evaluate(
+                    hist,
+                    "eb_x_ds_ck",
+                    null_mask,
+                    bad_mask,
+                    eb20,
+                    ebx,
+                    table,
+                    thr_old,
+                    thr_cond,
+                    cache,
+                )
             finally:
                 for i in thr_cond:
                     thr_cond[i]["thr"] = saved[i]
-            rec["methods"][scn] = dict(p_block=r["p_block"], power_any=r["power_any"],
-                                       miss_pct=r["miss_pct"], wrong_reason=r["wrong_reason"],
-                                       guard_pct=r["drift_guard_stream_pct"],
-                                       mean_runs=r["mean_runs"])
+            rec["methods"][scn] = dict(
+                p_block=r["p_block"],
+                power_any=r["power_any"],
+                miss_pct=r["miss_pct"],
+                wrong_reason=r["wrong_reason"],
+                guard_pct=r["drift_guard_stream_pct"],
+                mean_runs=r["mean_runs"],
+            )
         out.append(rec)
         print(f"  q={q} done", flush=True)
     return out
 
 
-def run_drift_sweep(reps: int, eb20: dict, ebx: dict, table: dict,
-                    thr_old: dict, thr_cond: dict,
-                    methods=("OBF", "KD15", "EB_OBF", "EB_X_BA", "EB_X_DS",
-                             "EB_X_DS_CK", "EB_X_BA_GATE")) -> list[dict]:
+def run_drift_sweep(
+    reps: int,
+    eb20: dict,
+    ebx: dict,
+    table: dict,
+    thr_old: dict,
+    thr_cond: dict,
+    methods=(
+        "OBF",
+        "KD15",
+        "EB_OBF",
+        "EB_X_BA",
+        "EB_X_DS",
+        "EB_X_DS_CK",
+        "EB_X_BA_GATE",
+    ),
+) -> list[dict]:
     """경계 빌드(전 지표 2.0 %)에 드리프트 σ — FWER %."""
     out = []
     seed = SEED_BASE + 1000
@@ -684,23 +860,53 @@ def run_drift_sweep(reps: int, eb20: dict, ebx: dict, table: dict,
     bad_mask = np.zeros(M_FULL, dtype=bool)
     for sigma in DRIFT_SIGMAS:
         seed += 1
-        hist, _ = OG.simulate_drift(groups, sigma, DRIFT_PHI, reps, np.random.default_rng(seed))
+        hist, _ = OG.simulate_drift(
+            groups, sigma, DRIFT_PHI, reps, np.random.default_rng(seed)
+        )
         cache: dict = {}
-        rec = {m: evaluate_method(hist, m, null_mask, bad_mask, eb20, ebx, table,
-                                  thr_old, thr_cond, cache) for m in methods}
-        out.append(dict(sigma=sigma, phi=DRIFT_PHI,
-                        methods={m: dict(fwer=rec[m]["p_block"], mean_runs=rec[m]["mean_runs"],
-                                         guard_pct=rec[m]["guard_stream_pct"],
-                                         drift_guard_pct=rec[m]["drift_guard_stream_pct"],
-                                         switch_pct=rec[m]["switch_stream_pct"]) for m in methods}))
+        rec = {
+            m: evaluate_method(
+                hist, m, null_mask, bad_mask, eb20, ebx, table, thr_old, thr_cond, cache
+            )
+            for m in methods
+        }
+        out.append(
+            dict(
+                sigma=sigma,
+                phi=DRIFT_PHI,
+                methods={
+                    m: dict(
+                        fwer=rec[m]["p_block"],
+                        mean_runs=rec[m]["mean_runs"],
+                        guard_pct=rec[m]["guard_stream_pct"],
+                        drift_guard_pct=rec[m]["drift_guard_stream_pct"],
+                        switch_pct=rec[m]["switch_stream_pct"],
+                    )
+                    for m in methods
+                },
+            )
+        )
         print(f"  drift sigma={sigma} done", flush=True)
     return out
 
 
-def run_burst_sweep(reps: int, eb20: dict, ebx: dict, table: dict,
-                    thr_old: dict, thr_cond: dict,
-                    methods=("OBF", "KD15", "EB_OBF", "EB_X_BA", "EB_X_DS",
-                             "EB_X_DS_CK", "EB_X_BA_GATE")) -> list[dict]:
+def run_burst_sweep(
+    reps: int,
+    eb20: dict,
+    ebx: dict,
+    table: dict,
+    thr_old: dict,
+    thr_cond: dict,
+    methods=(
+        "OBF",
+        "KD15",
+        "EB_OBF",
+        "EB_X_BA",
+        "EB_X_DS",
+        "EB_X_DS_CK",
+        "EB_X_BA_GATE",
+    ),
+) -> list[dict]:
     """기준 1.5 % 빌드에 버스트 λ — FWER %."""
     out = []
     seed = SEED_BASE + 2000
@@ -709,25 +915,57 @@ def run_burst_sweep(reps: int, eb20: dict, ebx: dict, table: dict,
     for lam in BURST_RATES:
         seed += 1
         groups = [(tuple(range(M_FULL)), BURST_BASE)]
-        hist, _ = OG.simulate_burst(groups, lam, BURST_LEN, BURST_P, reps,
-                                    np.random.default_rng(seed))
+        hist, _ = OG.simulate_burst(
+            groups, lam, BURST_LEN, BURST_P, reps, np.random.default_rng(seed)
+        )
         f = 1.0 - math.exp(-lam * BURST_LEN / 100.0)
         p_avg = BURST_BASE * (1.0 - f) + BURST_P * f
         cache: dict = {}
-        rec = {m: evaluate_method(hist, m, null_mask, bad_mask, eb20, ebx, table,
-                                  thr_old, thr_cond, cache) for m in methods}
-        out.append(dict(rate=lam, burst_len=BURST_LEN, p_burst=BURST_P, base=BURST_BASE,
-                        burst_frac_pct=100.0 * f, p_avg_pct=100.0 * p_avg,
-                        methods={m: dict(fwer=rec[m]["p_block"], mean_runs=rec[m]["mean_runs"],
-                                         guard_pct=rec[m]["guard_stream_pct"]) for m in methods}))
+        rec = {
+            m: evaluate_method(
+                hist, m, null_mask, bad_mask, eb20, ebx, table, thr_old, thr_cond, cache
+            )
+            for m in methods
+        }
+        out.append(
+            dict(
+                rate=lam,
+                burst_len=BURST_LEN,
+                p_burst=BURST_P,
+                base=BURST_BASE,
+                burst_frac_pct=100.0 * f,
+                p_avg_pct=100.0 * p_avg,
+                methods={
+                    m: dict(
+                        fwer=rec[m]["p_block"],
+                        mean_runs=rec[m]["mean_runs"],
+                        guard_pct=rec[m]["guard_stream_pct"],
+                    )
+                    for m in methods
+                },
+            )
+        )
         print(f"  burst rate={lam} done", flush=True)
     return out
 
 
-def run_ramp_sweep(reps: int, eb20: dict, ebx: dict, table: dict,
-                   thr_old: dict, thr_cond: dict,
-                   methods=("OBF", "KD15", "EB_OBF", "EB_X_BA", "EB_X_DS",
-                            "EB_X_DS_CK", "EB_X_BA_GATE")) -> list[dict]:
+def run_ramp_sweep(
+    reps: int,
+    eb20: dict,
+    ebx: dict,
+    table: dict,
+    thr_old: dict,
+    thr_cond: dict,
+    methods=(
+        "OBF",
+        "KD15",
+        "EB_OBF",
+        "EB_X_BA",
+        "EB_X_DS",
+        "EB_X_DS_CK",
+        "EB_X_BA_GATE",
+    ),
+) -> list[dict]:
     """점진 회귀 1개 지표(0.5 % → p_end) — 검출력 %."""
     out = []
     seed = SEED_BASE + 3000
@@ -736,14 +974,30 @@ def run_ramp_sweep(reps: int, eb20: dict, ebx: dict, table: dict,
     bad_mask = ~null_mask
     for p_end in RAMP_ENDS:
         seed += 1
-        hist, _ = OG.simulate_ramp(0.005, 0.005, p_end, bad_idx, reps,
-                                   np.random.default_rng(seed))
+        hist, _ = OG.simulate_ramp(
+            0.005, 0.005, p_end, bad_idx, reps, np.random.default_rng(seed)
+        )
         cache: dict = {}
-        rec = {m: evaluate_method(hist, m, null_mask, bad_mask, eb20, ebx, table,
-                                  thr_old, thr_cond, cache) for m in methods}
-        out.append(dict(p_end_pct=100.0 * p_end, p_start_pct=0.5,
-                        methods={m: dict(power_any=rec[m]["power_any"], mean_runs=rec[m]["mean_runs"],
-                                         switch_pct=rec[m]["switch_stream_pct"]) for m in methods}))
+        rec = {
+            m: evaluate_method(
+                hist, m, null_mask, bad_mask, eb20, ebx, table, thr_old, thr_cond, cache
+            )
+            for m in methods
+        }
+        out.append(
+            dict(
+                p_end_pct=100.0 * p_end,
+                p_start_pct=0.5,
+                methods={
+                    m: dict(
+                        power_any=rec[m]["power_any"],
+                        mean_runs=rec[m]["mean_runs"],
+                        switch_pct=rec[m]["switch_stream_pct"],
+                    )
+                    for m in methods
+                },
+            )
+        )
         print(f"  ramp p_end={100.0 * p_end:.1f}% done", flush=True)
     return out
 
@@ -761,9 +1015,14 @@ def run(reps: int = REPS_DEFAULT) -> dict:
     ebx = SP22.fit_eb_prior_x(cal, n_stable, CROSS_TRIM)
     thr_old = D23.calibrate_drift_screen(cal, n_stable, OLD_SCREEN_Q)
     thr_cond = calibrate_q_grid(cal, n_stable, Q_SWEEP, cond_table)
-    print("  EB prior (#20) + EB-X prior + old/conditional screen thresholds fitted", flush=True)
+    print(
+        "  EB prior (#20) + EB-X prior + old/conditional screen thresholds fitted",
+        flush=True,
+    )
 
-    grid, reliability = run_scenarios(reps, hists, eb20, ebx, table_burst, thr_old, thr_cond)
+    grid, reliability = run_scenarios(
+        reps, hists, eb20, ebx, table_burst, thr_old, thr_cond
+    )
     drift = run_drift_sweep(reps, eb20, ebx, table_burst, thr_old, thr_cond)
     burst = run_burst_sweep(reps, eb20, ebx, table_burst, thr_old, thr_cond)
     ramp = run_ramp_sweep(reps, eb20, ebx, table_burst, thr_old, thr_cond)
@@ -771,38 +1030,86 @@ def run(reps: int = REPS_DEFAULT) -> dict:
     base = baseline_sweep(thr_old, thr_cond, cond_table)
     qsw = run_q_sweep(hists, eb20, ebx, table_burst, thr_old, thr_cond)
 
-    env = dict(system=platform.system(), machine=platform.machine(),
-               release=platform.release(), cpu=os.cpu_count(),
-               python=platform.python_version(), numpy=np.__version__)
-    return dict(run_s=RUN_S, theta_ok=THETA_OK, alpha_side=ALPHA_SIDE,
-                level=LEVEL, looks=list(LOOKS), intervals=list(INTERVALS),
-                n_max=N_MAX, m_full=M_FULL, reps=reps, seed_base=SEED_BASE,
-                rho_fine=[float(x) for x in RHO_FINE], rho_cap=RHO_CAP,
-                cross_trim=CROSS_TRIM, adapt_start=ADAPT_START,
-                adapt_start_late=ADAPT_START_LATE, adapt_early_curve=ADAPT_EARLY_CURVE,
-                adapt_cp_lo=ADAPT_CP_LO, adapt_p1_lo=ADAPT_P1_LO,
-                burst_alpha=BURST_ALPHA, burst_rounds=BURST_ROUNDS, burst_seed=BURST_SEED,
-                screen_min_look=SCREEN_MIN_LOOK, cond_rounds=COND_ROUNDS,
-                cond_k_max=COND_K_MAX, cond_seed=COND_SEED, min_info=MIN_INFO,
-                screen_q2=SCREEN_Q2, old_screen_q=OLD_SCREEN_Q,
-                screen_q_grid=list(Q_SWEEP), q_sweep_alt=Q_SWEEP_ALT,
-                baselines=list(BASELINES), baseline_reps=BASELINE_REPS,
-                baseline_seed=BASELINE_SEED, drift_margin=DRIFT_MARGIN, sticky=STICKY,
-                hi_fixed=list(_HI_FIXED), hi_kd15=list(_HI_KD15),
-                thr_old={str(k): {kk: float(vv) for kk, vv in v.items()} for k, v in thr_old.items()},
-                thr_cond={str(k): {kk: (float(vv) if isinstance(vv, (int, float)) else vv)
-                                   for kk, vv in v.items()} for k, v in thr_cond.items()},
-                eb20_prior={str(k): {kk: float(vv) for kk, vv in v.items()} for k, v in eb20.items()},
-                scenarios={k: dict(v) for k, v in SCENARIOS.items()},
-                scenario_order=SCENARIO_ORDER, good_scenarios=GOOD_SCENARIOS,
-                bad_scenarios=BAD_SCENARIOS,
-                methods=list(METHODS), extra_methods=list(EXTRA_METHODS),
-                all_methods=list(ALL_METHODS),
-                method_labels=METHOD_LABELS, method_kind=METHOD_KIND,
-                method_error=METHOD_ERROR, method_labels_extra=EXTRA_NOTE,
-                grid=grid, reliability=reliability,
-                drift_sweep=drift, burst_sweep=burst, ramp_sweep=ramp,
-                screen_profile=prof, baseline_sweep=base, q_sweep=qsw, env=env)
+    env = dict(
+        system=platform.system(),
+        machine=platform.machine(),
+        release=platform.release(),
+        cpu=os.cpu_count(),
+        python=platform.python_version(),
+        numpy=np.__version__,
+    )
+    return dict(
+        run_s=RUN_S,
+        theta_ok=THETA_OK,
+        alpha_side=ALPHA_SIDE,
+        level=LEVEL,
+        looks=list(LOOKS),
+        intervals=list(INTERVALS),
+        n_max=N_MAX,
+        m_full=M_FULL,
+        reps=reps,
+        seed_base=SEED_BASE,
+        rho_fine=[float(x) for x in RHO_FINE],
+        rho_cap=RHO_CAP,
+        cross_trim=CROSS_TRIM,
+        adapt_start=ADAPT_START,
+        adapt_start_late=ADAPT_START_LATE,
+        adapt_early_curve=ADAPT_EARLY_CURVE,
+        adapt_cp_lo=ADAPT_CP_LO,
+        adapt_p1_lo=ADAPT_P1_LO,
+        burst_alpha=BURST_ALPHA,
+        burst_rounds=BURST_ROUNDS,
+        burst_seed=BURST_SEED,
+        screen_min_look=SCREEN_MIN_LOOK,
+        cond_rounds=COND_ROUNDS,
+        cond_k_max=COND_K_MAX,
+        cond_seed=COND_SEED,
+        min_info=MIN_INFO,
+        screen_q2=SCREEN_Q2,
+        old_screen_q=OLD_SCREEN_Q,
+        screen_q_grid=list(Q_SWEEP),
+        q_sweep_alt=Q_SWEEP_ALT,
+        baselines=list(BASELINES),
+        baseline_reps=BASELINE_REPS,
+        baseline_seed=BASELINE_SEED,
+        drift_margin=DRIFT_MARGIN,
+        sticky=STICKY,
+        hi_fixed=list(_HI_FIXED),
+        hi_kd15=list(_HI_KD15),
+        thr_old={
+            str(k): {kk: float(vv) for kk, vv in v.items()} for k, v in thr_old.items()
+        },
+        thr_cond={
+            str(k): {
+                kk: (float(vv) if isinstance(vv, (int, float)) else vv)
+                for kk, vv in v.items()
+            }
+            for k, v in thr_cond.items()
+        },
+        eb20_prior={
+            str(k): {kk: float(vv) for kk, vv in v.items()} for k, v in eb20.items()
+        },
+        scenarios={k: dict(v) for k, v in SCENARIOS.items()},
+        scenario_order=SCENARIO_ORDER,
+        good_scenarios=GOOD_SCENARIOS,
+        bad_scenarios=BAD_SCENARIOS,
+        methods=list(METHODS),
+        extra_methods=list(EXTRA_METHODS),
+        all_methods=list(ALL_METHODS),
+        method_labels=METHOD_LABELS,
+        method_kind=METHOD_KIND,
+        method_error=METHOD_ERROR,
+        method_labels_extra=EXTRA_NOTE,
+        grid=grid,
+        reliability=reliability,
+        drift_sweep=drift,
+        burst_sweep=burst,
+        ramp_sweep=ramp,
+        screen_profile=prof,
+        baseline_sweep=base,
+        q_sweep=qsw,
+        env=env,
+    )
 
 
 def _summary(rep: dict) -> None:
@@ -818,19 +1125,25 @@ def _summary(rep: dict) -> None:
     print("\n== 판정 신뢰도 ==")
     for m in ALL_METHODS:
         r = rep["reliability"][m]
-        print(f"  {m:<15} 오탐 {r['false_alarm']:5.2f}% · 검출 {r['detection']:5.1f}% · "
-              f"정확도 {r['accuracy']:5.1f}% · PPV {r['ppv']:5.1f}% · 절감 {r['savings']:5.1f}%")
+        print(
+            f"  {m:<15} 오탐 {r['false_alarm']:5.2f}% · 검출 {r['detection']:5.1f}% · "
+            f"정확도 {r['accuracy']:5.1f}% · PPV {r['ppv']:5.1f}% · 절감 {r['savings']:5.1f}%"
+        )
     print("\n== 기저율별 스크린 의심률 (i.i.d.) ==")
     for row in rep["baseline_sweep"]:
-        print(f"  θ={row['theta_pct']:4.1f}% NEW flag {[round(x, 1) for x in row['new_flag']]} "
-              f"sticky {[round(x, 1) for x in row['new_sticky']]} | "
-              f"OLD flag {[round(x, 1) for x in row['old_flag']]} sticky {[round(x, 1) for x in row['old_sticky']]}")
+        print(
+            f"  θ={row['theta_pct']:4.1f}% NEW flag {[round(x, 1) for x in row['new_flag']]} "
+            f"sticky {[round(x, 1) for x in row['new_sticky']]} | "
+            f"OLD flag {[round(x, 1) for x in row['old_flag']]} sticky {[round(x, 1) for x in row['old_sticky']]}"
+        )
     print("\n== 운영점 q 격자 (EB_X_DS_CK) ==")
     for row in rep["q_sweep"]:
         mm = row["methods"]
-        print(f"  q={row['q']:.2f}  G1 {mm['G1']['p_block']:5.2f} G2 {mm['G2']['p_block']:5.2f} "
-              f"G3 {mm['G3']['p_block']:5.2f} · B1 {mm['B1']['power_any']:5.1f} B4 {mm['B4']['power_any']:5.1f} "
-              f"B3wrong {mm['B3']['wrong_reason']:4.1f} · dgG2 {mm['G2']['guard_pct']:5.1f}")
+        print(
+            f"  q={row['q']:.2f}  G1 {mm['G1']['p_block']:5.2f} G2 {mm['G2']['p_block']:5.2f} "
+            f"G3 {mm['G3']['p_block']:5.2f} · B1 {mm['B1']['power_any']:5.1f} B4 {mm['B4']['power_any']:5.1f} "
+            f"B3wrong {mm['B3']['wrong_reason']:4.1f} · dgG2 {mm['G2']['guard_pct']:5.1f}"
+        )
 
 
 def main() -> int:
@@ -843,8 +1156,9 @@ def main() -> int:
     if args.json:
         p = Path(args.json)
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(rep, ensure_ascii=False, indent=1, default=str),
-                     encoding="utf-8")
+        p.write_text(
+            json.dumps(rep, ensure_ascii=False, indent=1, default=str), encoding="utf-8"
+        )
         print("wrote", p)
     return 0
 

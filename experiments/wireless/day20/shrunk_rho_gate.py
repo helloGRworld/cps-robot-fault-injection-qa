@@ -99,16 +99,24 @@ CAL_DRIFT_SIGMA = 0.6
 CAL_BURST_RATE = 0.30
 
 # 교차(지표 방향) 통계량 절사: 양끝 k개씩 제거
-CROSS_TRIM_DEFAULT = 1          # EB: 양끝 1개 (11개 지표 평균)
-CROSS_TRIM_ROBUST = 3           # EB_ROB: 양끝 3개 (동시 다중 회귀에 강건)
+CROSS_TRIM_DEFAULT = 1  # EB: 양끝 1개 (11개 지표 평균)
+CROSS_TRIM_ROBUST = 3  # EB_ROB: 양끝 3개 (동시 다중 회귀에 강건)
 CROSS_FLOOR = 1e-3
 
 # 조건부 2단 확인의 버스트 의심 판정
-COND_H_THRESH = 0.5             # 가장 뜨거운 구간의 z² 몫 ≥ 1/2
-COND_REST_THRESH = 1.0          # 나머지 구간 평균 실패율 ≤ 1.0·θ  (버스트 의심)
+COND_H_THRESH = 0.5  # 가장 뜨거운 구간의 z² 몫 ≥ 1/2
+COND_REST_THRESH = 1.0  # 나머지 구간 평균 실패율 ≤ 1.0·θ  (버스트 의심)
 
-METHODS = ("FIXED", "BB_PLUGIN", "BB_PLUGIN_2S", "BB_PLUGIN_COND",
-           "EB", "EB_2S", "EB_COND", "EB_ROB_COND")
+METHODS = (
+    "FIXED",
+    "BB_PLUGIN",
+    "BB_PLUGIN_2S",
+    "BB_PLUGIN_COND",
+    "EB",
+    "EB_2S",
+    "EB_COND",
+    "EB_ROB_COND",
+)
 METHOD_LABELS = {
     "FIXED": "고정 이항 경계 (BONF×OBF, #18 기준선)",
     "BB_PLUGIN": "#19 베타-이항 경계 (플러그인 ρ̂, 격자 올림)",
@@ -121,13 +129,23 @@ METHOD_LABELS = {
 }
 METHOD_EST = {
     "FIXED": "none",
-    "BB_PLUGIN": "plugin", "BB_PLUGIN_2S": "plugin", "BB_PLUGIN_COND": "plugin",
-    "EB": "eb", "EB_2S": "eb", "EB_COND": "eb", "EB_ROB_COND": "eb_rob",
+    "BB_PLUGIN": "plugin",
+    "BB_PLUGIN_2S": "plugin",
+    "BB_PLUGIN_COND": "plugin",
+    "EB": "eb",
+    "EB_2S": "eb",
+    "EB_COND": "eb",
+    "EB_ROB_COND": "eb_rob",
 }
 METHOD_CONFIRM = {
     "FIXED": "none",
-    "BB_PLUGIN": "none", "BB_PLUGIN_2S": "loo", "BB_PLUGIN_COND": "cond",
-    "EB": "none", "EB_2S": "loo", "EB_COND": "cond", "EB_ROB_COND": "cond",
+    "BB_PLUGIN": "none",
+    "BB_PLUGIN_2S": "loo",
+    "BB_PLUGIN_COND": "cond",
+    "EB": "none",
+    "EB_2S": "loo",
+    "EB_COND": "cond",
+    "EB_ROB_COND": "cond",
 }
 METHOD_ERROR = {m: "FWER" for m in METHODS}
 
@@ -139,7 +157,9 @@ def snap_rho(rho: np.ndarray) -> np.ndarray:
 
 
 # ── 두 증거원: 시간 방향(X²) · 지표 방향(교차) ──────────────────────────────
-def cross_dispersion_trimmed(hist, i: int, trim: int = CROSS_TRIM_DEFAULT) -> np.ndarray:
+def cross_dispersion_trimmed(
+    hist, i: int, trim: int = CROSS_TRIM_DEFAULT
+) -> np.ndarray:
     """같은 열람 i 에서 12지표가 중앙값 주변에 흩어진 정도(절사 평균 z²).
 
         z²_m = (K_m − n·p_med)² / (n·p_med(1 − p_med)),  p_med = median(K)/n
@@ -157,7 +177,7 @@ def cross_dispersion_trimmed(hist, i: int, trim: int = CROSS_TRIM_DEFAULT) -> np
     z2 = (K - n * pp[:, None]) ** 2 / (n * pp[:, None] * (1.0 - pp[:, None]))
     srt = np.sort(z2, axis=1)
     k = int(trim)
-    return np.maximum(srt[:, k: srt.shape[1] - k].mean(axis=1), CROSS_FLOOR)
+    return np.maximum(srt[:, k : srt.shape[1] - k].mean(axis=1), CROSS_FLOOR)
 
 
 def raw_log_stats(hist, i: int, trim: int = CROSS_TRIM_DEFAULT):
@@ -168,8 +188,9 @@ def raw_log_stats(hist, i: int, trim: int = CROSS_TRIM_DEFAULT):
 
 
 # ── EB 사전분포 캘리브레이션 · EM 적합 ──────────────────────────────────────
-def build_calibration(n: int = CAL_REPS, seed: int = CAL_SEED,
-                      mix: tuple[float, float, float] = CAL_MIX):
+def build_calibration(
+    n: int = CAL_REPS, seed: int = CAL_SEED, mix: tuple[float, float, float] = CAL_MIX
+):
     """운영 이력 가정 앙상블 — 안정(θ) / 드리프트 σ=0.6 / 버스트 λ=0.30."""
     rng = np.random.default_rng(seed)
     groups = [(tuple(range(M_FULL)), THETA_OK / 100.0)]
@@ -182,8 +203,9 @@ def build_calibration(n: int = CAL_REPS, seed: int = CAL_SEED,
     return [np.concatenate([h1[i], h2[i], h3[i]]) for i in range(len(LOOKS))], n_stable
 
 
-def fit_eb_prior(cal: list, n_stable: int, trim: int = CROSS_TRIM_DEFAULT,
-                 max_iter: int = 400) -> dict:
+def fit_eb_prior(
+    cal: list, n_stable: int, trim: int = CROSS_TRIM_DEFAULT, max_iter: int = 400
+) -> dict:
     """열람 i 마다 두 집단 EB 사전분포를 EM 으로 적합.
 
     영가설(점질량)  u ~ N(mu0, vu0)  — 캘리브레이션 안정 스트림의 경험적 분포
@@ -210,9 +232,23 @@ def fit_eb_prior(cal: list, n_stable: int, trim: int = CROSS_TRIM_DEFAULT,
             r = 1.0 / (1.0 + np.exp(np.clip(a - b, -50.0, 50.0)))
             pi1 = float(r.mean())
             mu1 = float((r * u).sum() / max(float(r.sum()), 1e-9))
-            tau2 = float(max(1e-4, (r * ((u - mu1) ** 2 - vu0)).sum() / max(float(r.sum()), 1e-9)))
-        pars[i] = dict(mt=mt, st=st, mc=mc, sc=sc, mu0=mu0, vu0=vu0,
-                       pi1=pi1, mu1=mu1, tau2=tau2, trim=int(trim))
+            tau2 = float(
+                max(
+                    1e-4, (r * ((u - mu1) ** 2 - vu0)).sum() / max(float(r.sum()), 1e-9)
+                )
+            )
+        pars[i] = dict(
+            mt=mt,
+            st=st,
+            mc=mc,
+            sc=sc,
+            mu0=mu0,
+            vu0=vu0,
+            pi1=pi1,
+            mu1=mu1,
+            tau2=tau2,
+            trim=int(trim),
+        )
     return pars
 
 
@@ -231,8 +267,8 @@ def eb_posterior(hist, i: int, pars: dict, u: np.ndarray | None = None) -> dict:
     w = tau2 / (tau2 + vu0)
     m = mu1 + w * (u - mu1)
     s2 = tau2 * vu0 / (tau2 + vu0)
-    ephi = np.exp(m + 0.5 * s2)                       # E[φ | u, 슬랩]
-    excess = P1 * np.maximum(ephi - 1.0, 0.0)         # E[φ − 1 | u]
+    ephi = np.exp(m + 0.5 * s2)  # E[φ | u, 슬랩]
+    excess = P1 * np.maximum(ephi - 1.0, 0.0)  # E[φ − 1 | u]
     rho = np.clip(excess / (LOOKS[i] - 1.0), 0.0, RHO_CAP)
     return dict(u=u, P1=P1, excess=excess, rho=rho)
 
@@ -256,15 +292,25 @@ def shrinkage_curve(pars_look: dict, u_grid: np.ndarray) -> dict:
     m = mu1 + w * (u - mu1)
     s2 = tau2 * vu0 / (tau2 + vu0)
     excess = P1 * np.maximum(np.exp(m + 0.5 * s2) - 1.0, 0.0)
-    return dict(u=[float(x) for x in u], P1=[float(x) for x in P1],
-                excess=[float(x) for x in excess])
+    return dict(
+        u=[float(x) for x in u],
+        P1=[float(x) for x in P1],
+        excess=[float(x) for x in excess],
+    )
 
 
 # ── 조건부 2단 확인 ──────────────────────────────────────────────────────────
-def confirm_two_stage(hist, i: int, n: int, K: np.ndarray, cand: np.ndarray,
-                      rows: np.ndarray, mode: str,
-                      h_thresh: float = COND_H_THRESH,
-                      rest_thresh: float = COND_REST_THRESH) -> tuple[np.ndarray, np.ndarray]:
+def confirm_two_stage(
+    hist,
+    i: int,
+    n: int,
+    K: np.ndarray,
+    cand: np.ndarray,
+    rows: np.ndarray,
+    mode: str,
+    h_thresh: float = COND_H_THRESH,
+    rest_thresh: float = COND_REST_THRESH,
+) -> tuple[np.ndarray, np.ndarray]:
     """1차 기각 cand (c × M) 를 2단 확인 — mode='loo' 는 무조건, 'cond' 는 버스트 의심만.
 
     버스트 의심(suspect) = (a) 가장 뜨거운 구간(z² 최대)이 열람 i 의 전체 양의
@@ -274,10 +320,14 @@ def confirm_two_stage(hist, i: int, n: int, K: np.ndarray, cand: np.ndarray,
     """
     incs_all = OG.interval_counts(hist, i)
     d = np.array(INTERVALS[: i + 1], dtype=float)
-    ks = np.stack([incs_all[j][rows] for j in range(i + 1)], axis=-1).astype(float)  # (c, M, i+1)
+    ks = np.stack([incs_all[j][rows] for j in range(i + 1)], axis=-1).astype(
+        float
+    )  # (c, M, i+1)
     exc = ks - d[None, None, :] * (THETA_OK / 100.0)
-    z2 = exc ** 2 / np.maximum(d[None, None, :] * (THETA_OK / 100.0) * (1 - THETA_OK / 100.0), 1e-12)
-    jstar = z2.argmax(axis=-1)                                            # (c, M)
+    z2 = exc**2 / np.maximum(
+        d[None, None, :] * (THETA_OK / 100.0) * (1 - THETA_OK / 100.0), 1e-12
+    )
+    jstar = z2.argmax(axis=-1)  # (c, M)
     kk = ks.sum(axis=-1)
     kstar = np.take_along_axis(ks, jstar[..., None], axis=-1)[..., 0]
     dstar = d[jstar]
@@ -304,8 +354,16 @@ def confirm_two_stage(hist, i: int, n: int, K: np.ndarray, cand: np.ndarray,
 
 
 # ── 한 규칙 적용 — 차단이면 정지, 아니면 765런 ──────────────────────────────
-def _thresholds(method: str, i: int, n: int, hist, alive: np.ndarray,
-                eb_pars: dict, eb_rob_pars: dict, cache: dict) -> np.ndarray:
+def _thresholds(
+    method: str,
+    i: int,
+    n: int,
+    hist,
+    alive: np.ndarray,
+    eb_pars: dict,
+    eb_rob_pars: dict,
+    cache: dict,
+) -> np.ndarray:
     mode = METHOD_EST[method]
     if mode == "none" or i == 0:
         return np.full(int(alive.sum()), FIXED_HI[i], dtype=np.int32)
@@ -323,8 +381,15 @@ def _thresholds(method: str, i: int, n: int, hist, alive: np.ndarray,
     return HI_FINE[snap_rho(cache[key][alive]), i].astype(np.int32)
 
 
-def evaluate_method(hist, method: str, null_mask: np.ndarray, bad_mask: np.ndarray,
-                    eb_pars: dict, eb_rob_pars: dict, cache: dict | None = None) -> dict:
+def evaluate_method(
+    hist,
+    method: str,
+    null_mask: np.ndarray,
+    bad_mask: np.ndarray,
+    eb_pars: dict,
+    eb_rob_pars: dict,
+    cache: dict | None = None,
+) -> dict:
     """한 규칙을 스트림 묶음에 적용 — 결과 요약 dict."""
     reps = hist[0].shape[0]
     if cache is None:
@@ -373,7 +438,8 @@ def evaluate_method(hist, method: str, null_mask: np.ndarray, bad_mask: np.ndarr
         mean_rejected=float(Rc[stopped].mean()) if stopped.any() else 0.0,
         mean_runs=float(runs.mean()),
         mean_min=float(runs.mean()) * RUN_S / 60.0,
-        mc_se=100.0 * math.sqrt(float(stopped.mean()) * (1.0 - float(stopped.mean())) / reps),
+        mc_se=100.0
+        * math.sqrt(float(stopped.mean()) * (1.0 - float(stopped.mean())) / reps),
         n_alarms=n_alarms,
         n_suspect=n_suspect,
     )
@@ -403,14 +469,20 @@ def rho_profile(hist, i: int, eb_pars: dict) -> dict:
     rho_eb = post["rho"]
     hi_plug = OG.HI_GRID[gi, i]
     hi_eb = HI_FINE[snap_rho(rho_eb), i]
-    return dict(n=int(n),
-                rho_plug_med=float(np.median(rho_plug)), rho_plug_p90=float(np.percentile(rho_plug, 90)),
-                rho_eb_med=float(np.median(rho_eb)), rho_eb_p90=float(np.percentile(rho_eb, 90)),
-                eb_zero_pct=100.0 * float(np.mean(rho_eb <= 0.0)),
-                hi_plug_med=float(np.median(hi_plug)), hi_plug_p90=float(np.percentile(hi_plug, 90)),
-                hi_eb_med=float(np.median(hi_eb)), hi_eb_p90=float(np.percentile(hi_eb, 90)),
-                hi_fixed=int(FIXED_HI[i]),
-                P1_med=float(np.median(post["P1"])))
+    return dict(
+        n=int(n),
+        rho_plug_med=float(np.median(rho_plug)),
+        rho_plug_p90=float(np.percentile(rho_plug, 90)),
+        rho_eb_med=float(np.median(rho_eb)),
+        rho_eb_p90=float(np.percentile(rho_eb, 90)),
+        eb_zero_pct=100.0 * float(np.mean(rho_eb <= 0.0)),
+        hi_plug_med=float(np.median(hi_plug)),
+        hi_plug_p90=float(np.percentile(hi_plug, 90)),
+        hi_eb_med=float(np.median(hi_eb)),
+        hi_eb_p90=float(np.percentile(hi_eb, 90)),
+        hi_fixed=int(FIXED_HI[i]),
+        P1_med=float(np.median(post["P1"])),
+    )
 
 
 # ── 시나리오 · 스윕 ──────────────────────────────────────────────────────────
@@ -422,12 +494,22 @@ def run_scenarios(reps: int, eb_pars: dict, eb_rob_pars: dict):
         hist, _ = OG.simulate_scenario(scn, reps, np.random.default_rng(seed))
         null_mask, bad_mask = _masks(scn)
         cache: dict = {}
-        res = {m: evaluate_method(hist, m, null_mask, bad_mask, eb_pars, eb_rob_pars, cache)
-               for m in METHODS}
-        grid[scn] = dict(scn=scn, good=bool(SCENARIOS[scn]["good"]),
-                         n_bad=int(bad_mask.sum()), methods=res)
+        res = {
+            m: evaluate_method(
+                hist, m, null_mask, bad_mask, eb_pars, eb_rob_pars, cache
+            )
+            for m in METHODS
+        }
+        grid[scn] = dict(
+            scn=scn,
+            good=bool(SCENARIOS[scn]["good"]),
+            n_bad=int(bad_mask.sum()),
+            methods=res,
+        )
         prof[scn] = {str(i): rho_profile(hist, i, eb_pars) for i in (4, 6, 7)}
-        eb_sum[scn] = {str(i): eb_posterior(hist, i, eb_pars)["P1"].mean() for i in (4, 6, 7)}
+        eb_sum[scn] = {
+            str(i): eb_posterior(hist, i, eb_pars)["P1"].mean() for i in (4, 6, 7)
+        }
         print(f"  scenario {scn} done (seed {seed})", flush=True)
     return grid, prof, eb_sum
 
@@ -441,12 +523,24 @@ def run_drift_sweep(reps: int, eb_pars: dict, eb_rob_pars: dict) -> list[dict]:
     bad_mask = np.zeros(M_FULL, dtype=bool)
     for sigma in DRIFT_SIGMAS:
         seed += 1
-        hist, _ = OG.simulate_drift(groups, sigma, DRIFT_PHI, reps, np.random.default_rng(seed))
+        hist, _ = OG.simulate_drift(
+            groups, sigma, DRIFT_PHI, reps, np.random.default_rng(seed)
+        )
         cache: dict = {}
-        methods = {m: evaluate_method(hist, m, null_mask, bad_mask, eb_pars, eb_rob_pars, cache)
-                   for m in METHODS}
-        out.append(dict(sigma=sigma, phi=DRIFT_PHI, methods=methods,
-                        profile={str(i): rho_profile(hist, i, eb_pars) for i in (4, 7)}))
+        methods = {
+            m: evaluate_method(
+                hist, m, null_mask, bad_mask, eb_pars, eb_rob_pars, cache
+            )
+            for m in METHODS
+        }
+        out.append(
+            dict(
+                sigma=sigma,
+                phi=DRIFT_PHI,
+                methods=methods,
+                profile={str(i): rho_profile(hist, i, eb_pars) for i in (4, 7)},
+            )
+        )
         print(f"  drift sigma={sigma} done", flush=True)
     return out
 
@@ -460,16 +554,30 @@ def run_burst_sweep(reps: int, eb_pars: dict, eb_rob_pars: dict) -> list[dict]:
     for lam in BURST_RATES:
         seed += 1
         groups = [(tuple(range(M_FULL)), BURST_BASE)]
-        hist, _ = OG.simulate_burst(groups, lam, BURST_LEN, BURST_P, reps, np.random.default_rng(seed))
+        hist, _ = OG.simulate_burst(
+            groups, lam, BURST_LEN, BURST_P, reps, np.random.default_rng(seed)
+        )
         f = 1.0 - math.exp(-lam * BURST_LEN / 100.0)
         p_avg = BURST_BASE * (1.0 - f) + BURST_P * f
         cache: dict = {}
-        methods = {m: evaluate_method(hist, m, null_mask, bad_mask, eb_pars, eb_rob_pars, cache)
-                   for m in METHODS}
-        out.append(dict(rate=lam, burst_len=BURST_LEN, p_burst=BURST_P, base=BURST_BASE,
-                        burst_frac_pct=100.0 * f, p_avg_pct=100.0 * p_avg,
-                        profile={str(i): rho_profile(hist, i, eb_pars) for i in (7,)},
-                        methods=methods))
+        methods = {
+            m: evaluate_method(
+                hist, m, null_mask, bad_mask, eb_pars, eb_rob_pars, cache
+            )
+            for m in METHODS
+        }
+        out.append(
+            dict(
+                rate=lam,
+                burst_len=BURST_LEN,
+                p_burst=BURST_P,
+                base=BURST_BASE,
+                burst_frac_pct=100.0 * f,
+                p_avg_pct=100.0 * p_avg,
+                profile={str(i): rho_profile(hist, i, eb_pars) for i in (7,)},
+                methods=methods,
+            )
+        )
         print(f"  burst rate={lam} done", flush=True)
     return out
 
@@ -483,10 +591,16 @@ def run_ramp_sweep(reps: int, eb_pars: dict, eb_rob_pars: dict) -> list[dict]:
     bad_mask = ~null_mask
     for p_end in RAMP_ENDS:
         seed += 1
-        hist, _ = OG.simulate_ramp(0.005, 0.005, p_end, bad_idx, reps, np.random.default_rng(seed))
+        hist, _ = OG.simulate_ramp(
+            0.005, 0.005, p_end, bad_idx, reps, np.random.default_rng(seed)
+        )
         cache: dict = {}
-        methods = {m: evaluate_method(hist, m, null_mask, bad_mask, eb_pars, eb_rob_pars, cache)
-                   for m in METHODS}
+        methods = {
+            m: evaluate_method(
+                hist, m, null_mask, bad_mask, eb_pars, eb_rob_pars, cache
+            )
+            for m in METHODS
+        }
         out.append(dict(p_end_pct=100.0 * p_end, p_start_pct=0.5, methods=methods))
         print(f"  ramp p_end={100.0 * p_end:.1f}% done", flush=True)
     return out
@@ -500,10 +614,22 @@ def pooled_reliability(grid: dict, m: str) -> dict:
     acc = 0.5 * ((100.0 - fa) + det)
     ppv = 100.0 * det / (det + fa) if (det + fa) > 0 else 0.0
     f1 = 2.0 * det / (2.0 * det + fa + miss) if (2.0 * det + fa + miss) > 0 else 0.0
-    wrong = float(np.mean([grid[s]["methods"][m]["wrong_reason"] for s in BAD_SCENARIOS]))
-    all_runs = float(np.mean([grid[s]["methods"][m]["mean_runs"] for s in SCENARIO_ORDER]))
-    return dict(false_alarm=fa, detection=det, miss=miss, accuracy=acc, ppv=ppv, f1=f1,
-                wrong_reason=wrong, savings=100.0 * (1.0 - all_runs / N_MAX))
+    wrong = float(
+        np.mean([grid[s]["methods"][m]["wrong_reason"] for s in BAD_SCENARIOS])
+    )
+    all_runs = float(
+        np.mean([grid[s]["methods"][m]["mean_runs"] for s in SCENARIO_ORDER])
+    )
+    return dict(
+        false_alarm=fa,
+        detection=det,
+        miss=miss,
+        accuracy=acc,
+        ppv=ppv,
+        f1=f1,
+        wrong_reason=wrong,
+        savings=100.0 * (1.0 - all_runs / N_MAX),
+    )
 
 
 def run(reps: int = REPS_DEFAULT) -> dict:
@@ -519,33 +645,66 @@ def run(reps: int = REPS_DEFAULT) -> dict:
     reliability = {m: pooled_reliability(grid, m) for m in METHODS}
     u_grid = np.round(np.arange(-1.0, 4.01, 0.1), 2)
     curves = {str(i): shrinkage_curve(eb_pars[i], u_grid) for i in (4, 6, 7)}
-    env = dict(system=platform.system(), machine=platform.machine(),
-               release=platform.release(), cpu=os.cpu_count(),
-               python=platform.python_version(), numpy=np.__version__)
-    return dict(run_s=RUN_S, theta_ok=THETA_OK, alpha_side=ALPHA_SIDE, looks=list(LOOKS),
-                n_max=N_MAX, reps=reps, seed_base=SEED_BASE,
-                rho_fine=[float(x) for x in RHO_FINE],
-                hi_fine=[[int(v) for v in row] for row in HI_FINE],
-                cal=dict(reps=CAL_REPS, seed=CAL_SEED, mix=list(CAL_MIX),
-                         drift_sigma=CAL_DRIFT_SIGMA, burst_rate=CAL_BURST_RATE,
-                         n_stable=n_stable),
-                cross_trim_default=CROSS_TRIM_DEFAULT, cross_trim_robust=CROSS_TRIM_ROBUST,
-                cond_h_thresh=COND_H_THRESH, cond_rest_thresh=COND_REST_THRESH,
-                alpha2=ALPHA2, rho_cap=RHO_CAP,
-                eb_pars={str(k): v for k, v in eb_pars.items()},
-                eb_pars_robust={str(k): v for k, v in eb_rob_pars.items()},
-                drift_sweep_sigmas=list(DRIFT_SIGMAS), drift_phi=DRIFT_PHI,
-                burst_len=BURST_LEN, burst_p_burst=BURST_P, burst_base=BURST_BASE,
-                ramp_ends_pct=[100.0 * x for x in RAMP_ENDS],
-                scenarios={k: dict(v) for k, v in SCENARIOS.items()},
-                scenario_order=SCENARIO_ORDER, good_scenarios=GOOD_SCENARIOS,
-                bad_scenarios=BAD_SCENARIOS,
-                methods=list(METHODS), method_labels=METHOD_LABELS,
-                method_est=METHOD_EST, method_confirm=METHOD_CONFIRM,
-                method_error=METHOD_ERROR, fixed_hi=list(FIXED_HI),
-                grid=grid, profile=prof, eb_p1=eb_p1, shrink_curves=curves,
-                reliability=reliability, drift_sweep=drift, burst_sweep=burst,
-                ramp_sweep=ramp, env=env)
+    env = dict(
+        system=platform.system(),
+        machine=platform.machine(),
+        release=platform.release(),
+        cpu=os.cpu_count(),
+        python=platform.python_version(),
+        numpy=np.__version__,
+    )
+    return dict(
+        run_s=RUN_S,
+        theta_ok=THETA_OK,
+        alpha_side=ALPHA_SIDE,
+        looks=list(LOOKS),
+        n_max=N_MAX,
+        reps=reps,
+        seed_base=SEED_BASE,
+        rho_fine=[float(x) for x in RHO_FINE],
+        hi_fine=[[int(v) for v in row] for row in HI_FINE],
+        cal=dict(
+            reps=CAL_REPS,
+            seed=CAL_SEED,
+            mix=list(CAL_MIX),
+            drift_sigma=CAL_DRIFT_SIGMA,
+            burst_rate=CAL_BURST_RATE,
+            n_stable=n_stable,
+        ),
+        cross_trim_default=CROSS_TRIM_DEFAULT,
+        cross_trim_robust=CROSS_TRIM_ROBUST,
+        cond_h_thresh=COND_H_THRESH,
+        cond_rest_thresh=COND_REST_THRESH,
+        alpha2=ALPHA2,
+        rho_cap=RHO_CAP,
+        eb_pars={str(k): v for k, v in eb_pars.items()},
+        eb_pars_robust={str(k): v for k, v in eb_rob_pars.items()},
+        drift_sweep_sigmas=list(DRIFT_SIGMAS),
+        drift_phi=DRIFT_PHI,
+        burst_len=BURST_LEN,
+        burst_p_burst=BURST_P,
+        burst_base=BURST_BASE,
+        ramp_ends_pct=[100.0 * x for x in RAMP_ENDS],
+        scenarios={k: dict(v) for k, v in SCENARIOS.items()},
+        scenario_order=SCENARIO_ORDER,
+        good_scenarios=GOOD_SCENARIOS,
+        bad_scenarios=BAD_SCENARIOS,
+        methods=list(METHODS),
+        method_labels=METHOD_LABELS,
+        method_est=METHOD_EST,
+        method_confirm=METHOD_CONFIRM,
+        method_error=METHOD_ERROR,
+        fixed_hi=list(FIXED_HI),
+        grid=grid,
+        profile=prof,
+        eb_p1=eb_p1,
+        shrink_curves=curves,
+        reliability=reliability,
+        drift_sweep=drift,
+        burst_sweep=burst,
+        ramp_sweep=ramp,
+        env=env,
+    )
 
 
 def _summary(rep: dict) -> None:
@@ -560,8 +719,10 @@ def _summary(rep: dict) -> None:
     print("\n== 판정 신뢰도 (정상 4 · 불량 5 동일 가중) ==")
     for m in METHODS:
         r = rep["reliability"][m]
-        print(f"  {m:<15} 오탐 {r['false_alarm']:5.2f}% · 검출 {r['detection']:5.1f}% · "
-              f"정확도 {r['accuracy']:5.1f}% · PPV {r['ppv']:5.1f}% · 절감 {r['savings']:5.1f}%")
+        print(
+            f"  {m:<15} 오탐 {r['false_alarm']:5.2f}% · 검출 {r['detection']:5.1f}% · "
+            f"정확도 {r['accuracy']:5.1f}% · PPV {r['ppv']:5.1f}% · 절감 {r['savings']:5.1f}%"
+        )
 
 
 def main() -> int:

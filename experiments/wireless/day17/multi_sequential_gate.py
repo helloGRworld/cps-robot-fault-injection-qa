@@ -40,38 +40,88 @@ from statistics import NormalDist
 import numpy as np
 
 # ── #13 벤치 런과 #16 에서 이어지는 기준 ─────────────────────────────────────
-RUN_S = 6.4447                 # 1.5 relay + 0.8947 boot + 0.05 precheck + 4.0 test
-THETA_OK = 2.0                 # 합격 기준: 지표당 실패율 ≤ 2.0 %
-ALPHA_SIDE = 0.025             # 한쪽 꼬리 α (95 % 구간)
-LOOKS = (10, 20, 40, 80, 120, 189, 380, 765)   # #16과 같은 8개 배치
-N_MAX = LOOKS[-1]              # 765런 = 82.2분
+RUN_S = 6.4447  # 1.5 relay + 0.8947 boot + 0.05 precheck + 4.0 test
+THETA_OK = 2.0  # 합격 기준: 지표당 실패율 ≤ 2.0 %
+ALPHA_SIDE = 0.025  # 한쪽 꼬리 α (95 % 구간)
+LOOKS = (10, 20, 40, 80, 120, 189, 380, 765)  # #16과 같은 8개 배치
+N_MAX = LOOKS[-1]  # 765런 = 82.2분
 M_SWEEP = (1, 4, 6, 8, 12)
 M_FULL = 12
 RHOS = (0.0, 0.5)
-NORMAL_P = 0.005               # 정상 지표의 실제 실패율 (0.5 %)
+NORMAL_P = 0.005  # 정상 지표의 실제 실패율 (0.5 %)
 REPS_DEFAULT = 60000
 SEED_BASE = 20261221
 
 # 12개 릴리스 게이트 지표 (일반 명칭 — 사내 정보 아님)
 METRIC_NAMES = (
-    "CRC 오류율", "지터", "드롭률", "재전송률", "전원 복귀 실패", "로그 손실",
-    "HIL 유출", "힙 누수", "OTA 롤백 실패", "키 교환 실패", "상태 전이 이탈", "응답 타임아웃",
+    "CRC 오류율",
+    "지터",
+    "드롭률",
+    "재전송률",
+    "전원 복귀 실패",
+    "로그 손실",
+    "HIL 유출",
+    "힙 누수",
+    "OTA 롤백 실패",
+    "키 교환 실패",
+    "상태 전이 이탈",
+    "응답 타임아웃",
 )
-BAD_INDEX = {0: (), 1: (3,), 3: (1, 2, 3)}    # 불량으로 심는 지표: 재전송률 / 재전송·지터·드롭
+BAD_INDEX = {
+    0: (),
+    1: (3,),
+    3: (1, 2, 3),
+}  # 불량으로 심는 지표: 재전송률 / 재전송·지터·드롭
 
 SCENARIOS = {
-    "S0": dict(label="전부 정상 (Global Null)", short="전부 정상 0.5 %",
-               p_good=0.005, p_bad=None, n_bad=0, expected="null"),
-    "S1": dict(label="경계 θ=2.0 % (Global Null)", short="경계 2.0 %",
-               p_good=0.020, p_bad=None, n_bad=0, expected="null"),
-    "S2": dict(label="1개 지표 불량 5 %", short="1개 불량 5 %",
-               p_good=0.005, p_bad=0.05, n_bad=1, expected="bad"),
-    "S3": dict(label="1개 지표 불량 10 %", short="1개 불량 10 %",
-               p_good=0.005, p_bad=0.10, n_bad=1, expected="bad"),
-    "S4": dict(label="3개 지표 복합 불량 5 % (상관)", short="3개 불량 5 %",
-               p_good=0.005, p_bad=0.05, n_bad=3, expected="bad"),
-    "S5": dict(label="3개 지표 복합 불량 10 % (상관)", short="3개 불량 10 %",
-               p_good=0.005, p_bad=0.10, n_bad=3, expected="bad"),
+    "S0": dict(
+        label="전부 정상 (Global Null)",
+        short="전부 정상 0.5 %",
+        p_good=0.005,
+        p_bad=None,
+        n_bad=0,
+        expected="null",
+    ),
+    "S1": dict(
+        label="경계 θ=2.0 % (Global Null)",
+        short="경계 2.0 %",
+        p_good=0.020,
+        p_bad=None,
+        n_bad=0,
+        expected="null",
+    ),
+    "S2": dict(
+        label="1개 지표 불량 5 %",
+        short="1개 불량 5 %",
+        p_good=0.005,
+        p_bad=0.05,
+        n_bad=1,
+        expected="bad",
+    ),
+    "S3": dict(
+        label="1개 지표 불량 10 %",
+        short="1개 불량 10 %",
+        p_good=0.005,
+        p_bad=0.10,
+        n_bad=1,
+        expected="bad",
+    ),
+    "S4": dict(
+        label="3개 지표 복합 불량 5 % (상관)",
+        short="3개 불량 5 %",
+        p_good=0.005,
+        p_bad=0.05,
+        n_bad=3,
+        expected="bad",
+    ),
+    "S5": dict(
+        label="3개 지표 복합 불량 10 % (상관)",
+        short="3개 불량 10 %",
+        p_good=0.005,
+        p_bad=0.10,
+        n_bad=3,
+        expected="bad",
+    ),
 }
 SCENARIO_ORDER = list(SCENARIOS)
 
@@ -89,9 +139,16 @@ METHOD_LABELS = {
     "BH_OBF": "Benjamini-Hochberg (FDR) × O'Brien-Fleming",
 }
 # gate 에서 방법의 오류율 계약: FWER(family-wise) 또는 FDR
-METHOD_ERROR = {"SINGLE": "FWER", "NAIVE": "FWER", "BONF_OBF": "FWER", "HOLM_OBF": "FWER",
-                "BH_POCOCK": "FDR", "BONF_POCOCK": "FWER", "HOLM_POCOCK": "FWER",
-                "BH_OBF": "FDR"}
+METHOD_ERROR = {
+    "SINGLE": "FWER",
+    "NAIVE": "FWER",
+    "BONF_OBF": "FWER",
+    "HOLM_OBF": "FWER",
+    "BH_POCOCK": "FDR",
+    "BONF_POCOCK": "FWER",
+    "HOLM_POCOCK": "FWER",
+    "BH_OBF": "FDR",
+}
 
 # ── 이항 pmf 꼬리표 ──────────────────────────────────────────────────────────
 _MAXN = max(max(LOOKS), 2000)
@@ -138,10 +195,10 @@ def spending_cum(kind: str, t: float, level: float = ALPHA_SIDE) -> float:
     if t <= 0.0:
         return 0.0
     t = min(t, 1.0)
-    if kind == "obf":           # Lan-DeMets O'Brien-Fleming-like
+    if kind == "obf":  # Lan-DeMets O'Brien-Fleming-like
         z = NormalDist().inv_cdf(1.0 - level)
         return 1.0 - NormalDist().cdf(z / math.sqrt(t))
-    if kind == "pocock":        # Lan-DeMets Pocock-like
+    if kind == "pocock":  # Lan-DeMets Pocock-like
         return level * math.log(1.0 + (math.e - 1.0) * t)
     raise ValueError(kind)
 
@@ -177,8 +234,14 @@ def boundary_table(kind: str, level: float, looks=LOOKS) -> dict:
         spent.append(100.0 * cum)
         target.append(100.0 * tgt)
         n_prev = n
-    out = dict(kind=kind, level=float(level), hi=his, spent=spent, target=target,
-               exact_cross=100.0 * cum)
+    out = dict(
+        kind=kind,
+        level=float(level),
+        hi=his,
+        spent=spent,
+        target=target,
+        exact_cross=100.0 * cum,
+    )
     _BOUND_CACHE[key] = out
     return out
 
@@ -283,15 +346,16 @@ def reject_mask(method: str, M: int, i: int, n: int, K: np.ndarray) -> np.ndarra
     raise ValueError(method)
 
 
-def evaluate_method(hist, M: int, method: str, null_mask: np.ndarray,
-                    bad_mask: np.ndarray) -> dict:
+def evaluate_method(
+    hist, M: int, method: str, null_mask: np.ndarray, bad_mask: np.ndarray
+) -> dict:
     """한 규칙의 판정 지표 — 첫 기각에서 정지(REFUTED), 끝까지 없으면 765런 PROVEN."""
     reps = hist[0].shape[0]
     stopped = np.zeros(reps, dtype=bool)
     runs = np.full(reps, float(N_MAX))
-    Rc = np.zeros(reps, dtype=np.int32)     # 그 시점 총 기각 수
-    Vc = np.zeros(reps, dtype=np.int32)     # 정상(null) 지표 기각 수 = 가짜 발견
-    Bc = np.zeros(reps, dtype=np.int32)     # 불량 지표 기각 수 = 진짜 발견
+    Rc = np.zeros(reps, dtype=np.int32)  # 그 시점 총 기각 수
+    Vc = np.zeros(reps, dtype=np.int32)  # 정상(null) 지표 기각 수 = 가짜 발견
+    Bc = np.zeros(reps, dtype=np.int32)  # 불량 지표 기각 수 = 진짜 발견
     for i, n in enumerate(LOOKS):
         alive = ~stopped
         if not alive.any():
@@ -313,11 +377,14 @@ def evaluate_method(hist, M: int, method: str, null_mask: np.ndarray,
         p_any=100.0 * float(stopped.mean()),
         fwer=100.0 * float((Vc > 0).mean()),
         fdr=100.0 * float(fdp.mean()),
-        mean_fdp_when_reject=100.0 * float(fdp[stopped].mean()) if stopped.any() else 0.0,
+        mean_fdp_when_reject=100.0 * float(fdp[stopped].mean())
+        if stopped.any()
+        else 0.0,
         mean_rejected=float(Rc[stopped].mean()) if stopped.any() else 0.0,
         mean_runs=float(runs.mean()),
         mean_min=float(runs.mean()) * RUN_S / 60.0,
-        mc_se=100.0 * math.sqrt(float(stopped.mean()) * (1.0 - float(stopped.mean())) / reps),
+        mc_se=100.0
+        * math.sqrt(float(stopped.mean()) * (1.0 - float(stopped.mean())) / reps),
     )
     if n_bad:
         out["power_any"] = 100.0 * float((Bc > 0).mean())
@@ -368,8 +435,11 @@ def exact_dp_single(method: str, p: float) -> dict:
         dist = dist * (~rej)
         n_prev = n
     runs += N_MAX * float(dist.sum())
-    return dict(p_any=100.0 * stopped, mean_runs=float(runs),
-                mean_min=float(runs) * RUN_S / 60.0)
+    return dict(
+        p_any=100.0 * stopped,
+        mean_runs=float(runs),
+        mean_min=float(runs) * RUN_S / 60.0,
+    )
 
 
 # ── 실행 ────────────────────────────────────────────────────────────────────
@@ -392,8 +462,9 @@ def run_grid(reps: int) -> tuple[dict, dict]:
             for idxs, p in groups:
                 if len(idxs) > 1:
                     corr[f"{p:g}"] = round(empirical_corr(hist[-1], idxs), 3)
-            diag[f"{scn}_rho{rho:g}"] = dict(seed=seed, emp_corr=corr,
-                                             groups=[[list(g), p] for g, p in groups])
+            diag[f"{scn}_rho{rho:g}"] = dict(
+                seed=seed, emp_corr=corr, groups=[[list(g), p] for g, p in groups]
+            )
             for M in M_SWEEP:
                 idx = subset_indices(M, scn)
                 if idx is None:
@@ -403,11 +474,17 @@ def run_grid(reps: int) -> tuple[dict, dict]:
                 sub = [h[:, cols] for h in hist]
                 key = f"M{M}_rho{rho:g}"
                 grid.setdefault(key, {})
-                grid[key][scn] = {"M": M, "rho": rho, "scn": scn,
-                                  "n_bad": int(bad_mask.sum()), "methods": {}}
+                grid[key][scn] = {
+                    "M": M,
+                    "rho": rho,
+                    "scn": scn,
+                    "n_bad": int(bad_mask.sum()),
+                    "methods": {},
+                }
                 for m in ALL_METHODS:
                     grid[key][scn]["methods"][m] = evaluate_method(
-                        sub, M, m, null_mask, bad_mask)
+                        sub, M, m, null_mask, bad_mask
+                    )
     return grid, diag
 
 
@@ -461,15 +538,19 @@ def boundary_dump(M: int) -> dict:
         for k in range(1, M + 1):
             b = boundary_table(kind, ALPHA_SIDE / k)
             d["levels_alpha_over_k"][str(k)] = dict(
-                level_pct=round(ALPHA_SIDE / k * 100.0, 4), hi=b["hi"],
+                level_pct=round(ALPHA_SIDE / k * 100.0, 4),
+                hi=b["hi"],
                 spent=[round(x, 3) for x in b["spent"]],
                 target=[round(x, 3) for x in b["target"]],
-                exact_cross=round(b["exact_cross"], 4))
+                exact_cross=round(b["exact_cross"], 4),
+            )
         for j in range(1, M + 1):
             b = boundary_table(kind, ALPHA_SIDE * j / M)
             d["levels_j_alpha_over_M"][str(j)] = dict(
-                level_pct=round(ALPHA_SIDE * j / M * 100.0, 4), hi=b["hi"],
-                exact_cross=round(b["exact_cross"], 4))
+                level_pct=round(ALPHA_SIDE * j / M * 100.0, 4),
+                hi=b["hi"],
+                exact_cross=round(b["exact_cross"], 4),
+            )
         out[kind] = d
     return out
 
@@ -479,8 +560,10 @@ def analytic_checks() -> dict:
     out = {}
     for name, method in (("SINGLE", "SINGLE"), ("NAIVE", "NAIVE")):
         q = exact_dp_single(method, _THETA)["p_any"] / 100.0
-        out[name] = dict(q_pct=100.0 * q,
-                         fwer_by_M={str(M): 100.0 * (1.0 - (1.0 - q) ** M) for M in M_SWEEP})
+        out[name] = dict(
+            q_pct=100.0 * q,
+            fwer_by_M={str(M): 100.0 * (1.0 - (1.0 - q) ** M) for M in M_SWEEP},
+        )
     # Bonferroni × OBF: 지표 하나가 레벨 α/M 경계를 넘을 확률 q(M) 은 경계표에서 정확히 나온다
     out["BONF_OBF"] = dict(q_pct_by_M={}, fwer_by_M={})
     for M in M_SWEEP:
@@ -494,37 +577,67 @@ def run(reps: int = REPS_DEFAULT) -> dict:
     grid, diag = run_grid(reps)
     exact = {}
     for scn in ("S0", "S1", "S2", "S3"):
-        p = SCENARIOS[scn]["p_good"] if SCENARIOS[scn]["n_bad"] == 0 else SCENARIOS[scn]["p_bad"]
-        exact[scn] = {m: exact_dp_single(m, p) for m in ("SINGLE", "NAIVE", "BONF_OBF",
-                                                         "HOLM_OBF", "BH_POCOCK")}
-    env = dict(system=platform.system(), machine=platform.machine(),
-               release=platform.release(), cpu=os.cpu_count(),
-               python=platform.python_version(), numpy=np.__version__)
-    rep = dict(run_s=RUN_S, theta_ok=THETA_OK, alpha_side=ALPHA_SIDE, looks=list(LOOKS),
-               n_max=N_MAX, m_sweep=list(M_SWEEP), rhos=list(RHOS), reps=reps,
-               seed_base=SEED_BASE, metrics=list(METRIC_NAMES),
-               bad_index={str(k): list(v) for k, v in BAD_INDEX.items()},
-               scenarios={k: dict(v) for k, v in SCENARIOS.items()},
-               methods=list(ALL_METHODS), primary_methods=list(METHODS),
-               method_labels=METHOD_LABELS, method_error=METHOD_ERROR,
-               kcrit={str(n): KCRIT[n] for n in LOOKS},
-               grid=grid, exact_m1=exact, analytic=analytic_checks(), diag=diag,
-               power_sweep=run_power_sweep(reps),
-               corr_sweep=run_corr_sweep(reps),
-               boundaries=boundary_dump(M_FULL), env=env)
+        p = (
+            SCENARIOS[scn]["p_good"]
+            if SCENARIOS[scn]["n_bad"] == 0
+            else SCENARIOS[scn]["p_bad"]
+        )
+        exact[scn] = {
+            m: exact_dp_single(m, p)
+            for m in ("SINGLE", "NAIVE", "BONF_OBF", "HOLM_OBF", "BH_POCOCK")
+        }
+    env = dict(
+        system=platform.system(),
+        machine=platform.machine(),
+        release=platform.release(),
+        cpu=os.cpu_count(),
+        python=platform.python_version(),
+        numpy=np.__version__,
+    )
+    rep = dict(
+        run_s=RUN_S,
+        theta_ok=THETA_OK,
+        alpha_side=ALPHA_SIDE,
+        looks=list(LOOKS),
+        n_max=N_MAX,
+        m_sweep=list(M_SWEEP),
+        rhos=list(RHOS),
+        reps=reps,
+        seed_base=SEED_BASE,
+        metrics=list(METRIC_NAMES),
+        bad_index={str(k): list(v) for k, v in BAD_INDEX.items()},
+        scenarios={k: dict(v) for k, v in SCENARIOS.items()},
+        methods=list(ALL_METHODS),
+        primary_methods=list(METHODS),
+        method_labels=METHOD_LABELS,
+        method_error=METHOD_ERROR,
+        kcrit={str(n): KCRIT[n] for n in LOOKS},
+        grid=grid,
+        exact_m1=exact,
+        analytic=analytic_checks(),
+        diag=diag,
+        power_sweep=run_power_sweep(reps),
+        corr_sweep=run_corr_sweep(reps),
+        boundaries=boundary_dump(M_FULL),
+        env=env,
+    )
     return rep
 
 
 def _summary(rep: dict) -> None:
-    print(f"reps={rep['reps']}  seed_base={rep['seed_base']}  "
-          f"alpha={ALPHA_SIDE}  theta={THETA_OK}%")
+    print(
+        f"reps={rep['reps']}  seed_base={rep['seed_base']}  "
+        f"alpha={ALPHA_SIDE}  theta={THETA_OK}%"
+    )
     print("KCRIT(무보정 k 경계):", rep["kcrit"])
     for kind in ("obf", "pocock"):
         print(f"--- M=12 {kind} 경계 hi (레벨: a/12, a/4, a/2, a/1) ---")
         for k in ("12", "6", "4", "2", "1"):
             b = rep["boundaries"][kind]["levels_alpha_over_k"][k]
-            print(f"  a/{k:<2} level={b['level_pct']:.4f}%  hi={b['hi']}  "
-                  f"cross={b['exact_cross']:.4f}%")
+            print(
+                f"  a/{k:<2} level={b['level_pct']:.4f}%  hi={b['hi']}  "
+                f"cross={b['exact_cross']:.4f}%"
+            )
     print("\nFWER / power (%) — M=12, ρ 별")
     for key in ("M12_rho0", "M12_rho0.5"):
         print(f"== {key}")
@@ -536,8 +649,10 @@ def _summary(rep: dict) -> None:
                 if r["power_any"] is None:
                     cells.append(f"{m[:5]} F{r['fwer']:5.1f} run{r['mean_runs']:5.0f}")
                 else:
-                    cells.append(f"{m[:5]} F{r['fwer']:4.1f} P{r['power_any']:5.1f} "
-                                 f"R{r['fdr']:4.1f} {r['mean_runs']:4.0f}")
+                    cells.append(
+                        f"{m[:5]} F{r['fwer']:4.1f} P{r['power_any']:5.1f} "
+                        f"R{r['fdr']:4.1f} {r['mean_runs']:4.0f}"
+                    )
             print(f"  {s} {cells}")
     print("\nM 스윕 FWER (S1 경계 2%, ρ=0):")
     for M in M_SWEEP:
@@ -545,12 +660,16 @@ def _summary(rep: dict) -> None:
         if "S1" not in rep["grid"][key]:
             continue
         row = rep["grid"][key]["S1"]["methods"]
-        print(f"  M={M:2d}  " + "  ".join(f"{m}:{row[m]['fwer']:5.1f}" for m in METHODS))
+        print(
+            f"  M={M:2d}  " + "  ".join(f"{m}:{row[m]['fwer']:5.1f}" for m in METHODS)
+        )
     print("M 스윕 FWER (S1 경계 2%, ρ=0.5):")
     for M in M_SWEEP:
         key = f"M{M}_rho0.5"
         row = rep["grid"][key]["S1"]["methods"]
-        print(f"  M={M:2d}  " + "  ".join(f"{m}:{row[m]['fwer']:5.1f}" for m in METHODS))
+        print(
+            f"  M={M:2d}  " + "  ".join(f"{m}:{row[m]['fwer']:5.1f}" for m in METHODS)
+        )
 
 
 def main() -> int:

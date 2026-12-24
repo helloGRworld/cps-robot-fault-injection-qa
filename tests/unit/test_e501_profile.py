@@ -280,24 +280,25 @@ def test_repo_e501_profile_contract() -> None:
     report = E.build_report(
         findings, kinds=kinds, generated_on="t", wide_only=wide_only
     )
-    assert report["total"] == 3053
+    assert report["total"] == 2647
     assert report["files"] == 153
     assert report["folders"] == 10
-    assert report["by_tier"] == {"wrap": 1326, "text": 1703, "leave": 24}
-    assert report["length"]["wide_only"] == 1144
-    # QA #14 — wireless 30파일 format: 1,392→906, 로드맵 1순위 tests/unit
-    assert report["by_folder"][0]["folder"] == "experiments/wireless"
-    assert report["by_folder"][0]["count"] == 906
-    assert report["by_folder"][1]["folder"] == "experiments/physical_ai"
-    assert report["by_folder"][1]["count"] == 680
+    assert report["by_tier"] == {"wrap": 1003, "text": 1625, "leave": 19}
+    assert report["length"]["wide_only"] == 1114
+    # QA #15 — wireless 후반부 22파일 format: 906→500, 폴더 1위 physical_ai 680
+    assert report["by_folder"][0]["folder"] == "experiments/physical_ai"
+    assert report["by_folder"][0]["count"] == 680
+    assert report["by_folder"][1]["folder"] == "tests/unit"
+    assert report["by_folder"][1]["count"] == 659
     assert report["roadmap"][0]["folder"] == "tests/unit"
-    assert report["roadmap"][1]["folder"] == "experiments/wireless"
-    assert sum(row["count"] for row in report["by_folder"]) == 3053
+    assert report["roadmap"][1]["folder"] == "experiments"
+    assert sum(row["count"] for row in report["by_folder"]) == 2647
     # 정적 분석 QA #10 — docker/e2e 30→6 · sim 70→21 · reports 81→43
     # 정적 분석 QA #11 — keywords 104→90 · e2e 110→44 · fault_injector 194→125
     # 정적 분석 QA #12 — physical_ai 1,741→1,271
     # QA #13 — physical_ai 1,271→680 (16파일 ruff format)
     # QA #14 — wireless 1,392→906 (전반부 30파일 format)
+    # QA #15 — wireless 906→500 (후반부 22파일 format)
     by_folder = {row["folder"]: row["count"] for row in report["by_folder"]}
     assert by_folder["docker/e2e"] == 6
     assert by_folder["sim"] == 21
@@ -306,4 +307,4 @@ def test_repo_e501_profile_contract() -> None:
     assert by_folder["tests/e2e"] == 44
     assert by_folder["fault_injector"] == 125
     assert by_folder["experiments/physical_ai"] == 680
-    assert by_folder["experiments/wireless"] == 906
+    assert by_folder["experiments/wireless"] == 500
