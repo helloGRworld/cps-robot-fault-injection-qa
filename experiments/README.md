@@ -1398,3 +1398,60 @@ python3 -m pytest -q   # 1,194 passed + 1 skipped
   e501-profile 4,749건·154파일 · JUnit `tests=61 failures=0 errors=0 skipped=0 suites=5`) ·
   **CI 런 `51530712163` success**(pytest 1,122 passed · 73 skipped = 1,195 in 206.73 s ·
   GoogleTest 30/30 · Robot suites 24+27 · ROS2 docker e2e smoke).
+
+## 45. 중형 폴더 ruff format 2차와 style 5,000선 돌파 (정적 분석 QA #11)
+
+#10 에서 소형 폴더 3곳(4파일)을 `ruff format` 으로 감싸 118건을 줄인 다음, 한 단계 큰 중형 폴더
+3곳 9파일(`tests/keywords` 104 · `tests/e2e` 110 · `fault_injector` 194, 합계 408건)에 같은 방법을
+적용했다. 408건이 259건으로 149건 줄어 **style 버킷 5,030 → 4,880 PASS**(5,000선 아래 첫 진입),
+래칫 gated 6,072 → 5,922 PASS, E501 4,749 → 4,600건(154 → 153파일)이 됐다.
+`critical_security` 283 · `type_bug` 759 는 1건도 늘지 않았다.
+
+```bash
+ruff format tests/keywords/RobotSimLibrary.py tests/e2e/docker_e2e_helpers.py tests/e2e/stub_ros2.py \
+    tests/e2e/test_docker_e2e_assets.py tests/e2e/test_nightly_gate_assets.py tests/e2e/test_ros2_e2e_contract.py \
+    fault_injector/__init__.py fault_injector/profiles.py fault_injector/proxy_node.py
+python3 experiments/static_analysis/e501_profile.py \
+    --json reports/static-analysis/e501-profile.json --md reports/static-analysis/e501-profile.md   # 4,600건 · 153파일 · 10폴더
+python3 experiments/static_analysis/baseline_ratchet.py --update-baseline
+python3 experiments/static_analysis/bucket_budget.py --policy experiments/static_analysis/bucket_policy.json \
+    --json reports/static-analysis/bucket-budget.json --md reports/static-analysis/bucket-budget.md   # 283 / 759 / 4,880 PASS
+python3 -m pytest   # 1,194 passed + 1 skipped
+```
+
+- **ruff format 9파일 — 동작 변화 0**: 8파일을 다시 썼고 `fault_injector/__init__.py` 1파일은 그대로.
+  전후 Python AST(`ast.dump`)가 9파일 모두 동일, `py_compile` OK, 전체 `pytest` 1,194 passed + 1 skipped.
+  파일별 E501: `tests/keywords/RobotSimLibrary.py` 104→90(−14) · `tests/e2e/stub_ros2.py` 40→27(−13) ·
+  `tests/e2e/test_docker_e2e_assets.py` 24→4(−20) · `tests/e2e/test_nightly_gate_assets.py` 14→2(−12) ·
+  `tests/e2e/test_ros2_e2e_contract.py` 31→11(−20) · `tests/e2e/docker_e2e_helpers.py` 1→0(−1) ·
+  `fault_injector/profiles.py` 78→64(−14) · `fault_injector/proxy_node.py` 111→56(−55) ·
+  `fault_injector/__init__.py` 5→5(0).
+- **E501 4,749 → 4,600(−149)**: `tests/keywords` 104→90 · `tests/e2e` 110→44 · `fault_injector` 194→125,
+  파일 수 154→153(`docker_e2e_helpers.py` 가 0건). 난이도는 wrap 2,856→2,729(−127) ·
+  text 1,835→1,823(−12) · leave 58→48(−10), 한글 전각 폭 때문만 넘는 줄 1,406→1,360(−46).
+  남은 259건은 wrap 5 · text 254(98.1%) · leave 0 — 포맷터가 건드리지 않는 독스트링·주석·문자열이다.
+  포맷이 `tests/e2e/test_ros2_e2e_contract.py` 의 import 블록을 정리해 I001 도 37→36(−1).
+- **포맷이 옮긴 `# type: ignore` 1곳**: `fault_injector/proxy_node.py` 의 한 줄짜리
+  `odom=LinkFault(latency_s=args.odom_latency_ms / 1000.0, drop_rate=args.odom_drop_rate),  # type: ignore[attr-defined]`
+  가 여러 줄로 나뉘며 지시가 닫는 괄호 줄에만 남았다. mypy 가 attr-defined 2건을 새로 보고해
+  mypy 459→461 · type_bug 759→761 · 래칫/버킷 게이트 FAIL → 인자 두 줄에 각각
+  `# type: ignore[attr-defined]` 를 붙이고(표시 폭 86·75) 닫는 괄호 줄의 지시를 지워 459건으로 되돌렸다.
+- **정책·기준선 하향**: `bucket_policy.json` style baseline/cap/target 5,030 → 4,880(per_tool ruff 4,880 ·
+  per_folder tests 970→889 · fault_injector 198→129, 실험 3,773 · sim 38 · reports 45 · docker 6 그대로),
+  `baseline_gated_total` 6,072 → 5,922. `baseline.json` `--update-baseline`(gated 5,922 · raw 14,562 ·
+  source 4,861 · test_idiom 8,640 · test 1,061 · ruff raw 9,628 · gated 5,308(4,304+1,004) · mypy 459 ·
+  bandit raw 4,475 · assert 제외 4,320). 계약 테스트 `test_bucket_budget.py`(4,880/5,922) ·
+  `test_e501_profile.py`(4,600 · 153파일 · 10폴더 · wrap 2,729/text 1,823/leave 48 · 전각 1,360 ·
+  tests/keywords 90 · tests/e2e 44 · fault_injector 125) 갱신. 새로 단 주석 한 줄이 표시 폭 90
+  (한글 전각 2칸)으로 E501 1건을 만들어 4,881 로 FAIL 하다 주석을 줄여 해소.
+- **게이트 실측**: 래칫 PASS(증가 0·감소 0) · 버킷 **critical 283 · type_bug 759 · style 4,880 PASS**
+  (gated 5,922 · raw 14,562) · 억제 대장 **25 = 25 PASS**(bandit 10 · ruff 14 · cppcheck 1, 대장 밖
+  14건·10파일 사유 14/0 정보성) · 레거시 14건·10파일 불변 · strict PASS · JUnit
+  `tests=61 failures=0 errors=0 skipped=0 suites=5`. 로컬 전체 `pytest` 1,194 passed + 1 skipped(193.15 s),
+  정적 단위 12파일 162 passed + 1 skipped(34.11 s).
+- **문서**: `e501_profile.py`(4,600건 기준)·`legacy_suppressions_report.py`(QA #11 기준 14건·10파일)
+  머리말 갱신. 워크플로 변경 없음.
+- **CI**: **Static analysis 런 `51535035950` success**(df5c87e · cppcheck 2.19.0 · strict PASS ·
+  bucket PASS 9.6 s · ratchet PASS 9.54 s · ledger 25=25 · legacy 14건·10파일 사유 14/0 · e501-profile
+  4,600건·153파일 · JUnit `tests=61 failures=0 errors=0 skipped=0 suites=5`) · **CI 런 `51535035951` success**
+  (pytest 1,122 passed · 73 skipped = 1,195 in 207.90 s · GoogleTest 30/30 · Robot suites 24+27 · ROS2 docker e2e smoke).

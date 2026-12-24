@@ -766,6 +766,50 @@ python3 experiments/static_analysis/legacy_suppressions_report.py \
   e501-profile 4,749건·154파일 · JUnit 61/0/0 · suites 5) · **CI 런 `51530712163` success**
   (pytest 1,122 passed·73 skipped = 1,195 in 206.73 s · GoogleTest 30/30 · Robot 24+27 · e2e smoke).
 
+## 중형 폴더 ruff format 2차·style 5,000선 돌파 — 정적 분석 QA #11
+
+```bash
+ruff format tests/keywords/RobotSimLibrary.py tests/e2e/*.py fault_injector/*.py
+python3 experiments/static_analysis/e501_profile.py \
+    --json reports/static-analysis/e501-profile.json --md reports/static-analysis/e501-profile.md   # 4,600건 · 153파일 · 10폴더
+python3 experiments/static_analysis/baseline_ratchet.py --update-baseline
+python3 experiments/static_analysis/bucket_budget.py --policy experiments/static_analysis/bucket_policy.json \
+    --json reports/static-analysis/bucket-budget.json --md reports/static-analysis/bucket-budget.md   # 283 / 759 / 4,880 PASS
+```
+
+| 폴더 | 전 | 후 | 감축 | 남은 난이도 |
+|---|---|---|---|---|
+| tests/keywords | 104 | 90 | −14 | text 87 · wrap 3 |
+| tests/e2e | 110 | 44 | −66 | text 44 (파일 5→4) |
+| fault_injector | 194 | 125 | −69 | text 123 · wrap 2 |
+| **합계** | **4,749** | **4,600** | **−149** | wrap 2,729 · text 1,823 · leave 48 |
+
+- **E501 4,749 → 4,600(−149)**: 9파일 중 8파일을 `ruff format` 이 다시 썼고(`fault_injector/__init__.py`
+  그대로) 전후 `ast.dump` 9/9 동일 · `py_compile` OK · 전체 `pytest` 1,194 passed + 1 skipped.
+  파일별 `RobotSimLibrary.py` 104→90 · `stub_ros2.py` 40→27 · `test_docker_e2e_assets.py` 24→4 ·
+  `test_nightly_gate_assets.py` 14→2 · `test_ros2_e2e_contract.py` 31→11 · `docker_e2e_helpers.py` 1→0 ·
+  `profiles.py` 78→64 · `proxy_node.py` 111→56 · `__init__.py` 5→5. 파일 수 154→153.
+  난이도 wrap 2,856→2,729 · text 1,835→1,823 · leave 58→48 · 전각 폭만 1,406→1,360.
+  남은 259건 중 254건(98.1%)이 text(독스트링·주석·문자열), wrap 은 5건. 포맷이 import 블록을 정리한
+  `test_ros2_e2e_contract.py` 덕에 I001 37→36(−1).
+- **포맷이 옮긴 `# type: ignore` 1곳**: `proxy_node.py` 의 `odom=LinkFault(...)` 한 줄 끝에 있던
+  `# type: ignore[attr-defined]` 가 멀티라인으로 나뉘며 닫는 괄호 줄에만 남아 mypy attr-defined
+  52→54(+2) · mypy 459→461 · type_bug 759→761 FAIL → 인자 두 줄에 각각 지시를 붙여(표시 폭 86·75)
+  459건·759건으로 복구. AST 동일이 도구 줄 지시의 동일은 아니다.
+- **정책·기준선**: `bucket_policy.json` style 5,030 → 4,880(cap/target 동일, per_tool ruff 4,880 ·
+  per_folder tests 970→889 · fault_injector 198→129), `baseline_gated_total` 6,072 → 5,922.
+  `baseline.json` gated 5,922 · raw 14,562 · source 4,861 · test_idiom 8,640 · test 1,061.
+  계약 테스트 `test_bucket_budget.py`(4,880/5,922) · `test_e501_profile.py`(4,600 · 153파일 · 10폴더 ·
+  2,729/1,823/48 · 전각 1,360 · tests/keywords 90 · tests/e2e 44 · fault_injector 125) 갱신.
+  새 한글 주석(표시 폭 90)이 E501 1건을 만들어 4,881 로 FAIL → 주석 축약으로 해소.
+- **게이트 실측**: 래칫 PASS · 버킷 critical 283 · type_bug 759 · style 4,880 PASS(gated 5,922 ·
+  raw 14,562) · 억제 대장 25=25 PASS · 레거시 14건·10파일 사유 14/0 불변 · strict PASS · JUnit 61/0/0/5.
+  로컬 전체 `pytest` 1,194 passed + 1 skipped(193.15 s) · 정적 단위 12파일 162 passed + 1 skipped(34.11 s).
+- **CI**: **Static analysis 런 `51535035950` success**(df5c87e · cppcheck 2.19.0 · strict PASS ·
+  bucket PASS 9.6 s · ratchet PASS 9.54 s · ledger 25=25 · legacy 14건·10파일 사유 14/0 · e501-profile
+  4,600건·153파일 · JUnit 61/0/0 suites 5) · **CI 런 `51535035951` success**(pytest 1,122 passed ·
+  73 skipped = 1,195 in 207.90 s · GoogleTest 30/30 · Robot 24+27 · ROS2 docker e2e smoke).
+
 ## 한계와 다음
 
 - 억제 대장은 관리 범위(`experiments/static_analysis`) 안의 주석 토큰만 센다. C 블록 주석이
@@ -784,6 +828,6 @@ python3 experiments/static_analysis/legacy_suppressions_report.py \
   버전을 함께 남긴다). 래칫 비교는 규칙별 정확 일치라 ruff/mypy/bandit 버전을 올리는 커밋에서는
   `--update-baseline` 으로 기준선을 함께 갱신해야 한다. mypy repo 요약은 `--no-site-packages` 로
   설치 패키지 영향을 없애고 `--exclude experiments/static_analysis` 로 엄격 범위를 빼 로컬과 CI 수치를 같게 했다.
-- 다음 단계 후보: 남은 `E402` 8건(physical_ai · 사유 보강 유지), 소형 폴더에 남은 텍스트 70건(독스트링·주석·문자열) 2차 정리와 E501 줄바꿈 후보 첫 배치(physical_ai gate 시리즈 →
-  experiments/wireless → tests/unit), f-string·독스트링 줄 나누기, C 뮤턴트를 GoogleTest 하네스로 확장, JUnit XML 을 PR annotation 으로 연결. 뮤테이션 비교는 Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
+- 다음 단계 후보: 남은 `E402` 8건(physical_ai · 사유 보강 유지), 중형 3폴더에 남은 텍스트 259건(독스트링·주석·문자열 254 + wrap 5) 손작업과 E501 줄바꿈 후보 다음 배치(physical_ai gate 시리즈 →
+  experiments/wireless → tests/unit을 파일 묶음 단위로), f-string·독스트링 줄 나누기, C 뮤턴트를 GoogleTest 하네스로 확장, JUnit XML 을 PR annotation 으로 연결. 뮤테이션 비교는 Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
   커버리지 자체(브랜치·뮤테이션 스코어)를 재는 것이 아니다.
