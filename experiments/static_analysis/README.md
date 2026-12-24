@@ -506,6 +506,12 @@ CI 에서 C08 결과가 갈리지 않게 하려는 것이다.
   않는다. `select_sanitizer` 가 `address,undefined` → `undefined` → 없음 순으로 프로브해
   실제로 동작하는 첫 모드를 고르고 `environment.sanitizer` 에 남긴다. 실측 로컬은
   `undefined`(gcc 14.2.0 · cppcheck 2.22.0 · 3.1 s), CI 는 `address,undefined` 로 돈다.
+- **로컬 vs CI 차이**: 로컬(gcc 14.2.0 · sanitizer `undefined`)은 C05 생존/킬 · C06 킬/킬,
+  CI(gcc Ubuntu 15.2.0 · sanitizer `address,undefined` · cppcheck 2.19.0)는 C05 킬/킬 · C06
+  생존/킬이었다. 일반 빌드의 결과는 컴파일러 최적화·스택 값·glibc `tcache` 이중 해제 검출에 따라
+  갈리지만 sanitizer 빌드가 둘 다 잡아 **사분면은 로컬·CI 모두 3/2/4/1 로 같다**(동적 축은 plain
+  또는 sanitized 중 하나라도 킬이면 킬). CI 실측 4.16 s · 단위 128 passed · Static analysis 런
+  `51504842825` success.
 - **게이트 계약**: 뮤턴트마다 기대 사분면·기대 cppcheck 규칙 ID·기대 동적 결과를 `MUTANTS`
   에 박아 두고 하나라도 어긋나면 종료 코드 1(도구·컴파일러 미설치 시 2). 표본에는
   `cppcheck-suppress` 억제 주석이 없어야 한다는 계약도 단위 테스트로 고정했다.

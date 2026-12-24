@@ -1160,4 +1160,10 @@ python3 -m pytest tests/unit/test_c_mutation_compare.py tests/unit/test_bucket_b
   래칫은 지난 편과 동일한 **gated 6,402건 PASS**(증가 0 · 감소 0).
 - **CI**: 워크플로 `.github/workflows/static-analysis.yml` 에 `C mutation compare` ·
   `Bucket budget` 단계와 단위 테스트 2파일, Step Summary·아티팩트에 `c-mutation-compare.md` ·
-  `bucket-budget.md` 를 추가했다(CI 결과 수치는 아래 후속 기록 참조).
+  `bucket-budget.md` 를 추가했다. **Static analysis 런 `51504842825` success**(HEAD `148f063` ·
+  cppcheck 2.19.0 · gcc Ubuntu 15.2.0 · sanitizer `address,undefined` · C 뮤턴트 4/3/2/1 4.16 s ·
+  bucket budget PASS 9.49 s · ratchet PASS 9.48 s · ledger 23=23 PASS · 단위 **128 passed** =
+  96+32) · **CI 런 `51504842757` success**(pytest 1,088 passed 72 skipped = **1,160** · GoogleTest
+  30/30 · ROS2 docker e2e smoke success). 로컬 전체 `pytest` **1,160 passed**(기존 1,128 + 신규 32,
+  195.20 s). 로컬에서 일반 빌드 결과가 CI 와 갈린 두 뮤턴트(C05·C06)가 있지만 sanitizer 빌드가
+  둘 다 잡아 사분면은 같다 — 로컬 C05 생존/킬·C06 킬/킬, CI C05 킬/킬·C06 생존/킬.
