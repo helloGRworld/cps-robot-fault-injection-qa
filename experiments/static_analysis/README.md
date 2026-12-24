@@ -15,11 +15,15 @@
 | `c_samples/advanced_fixed.c` | 심화 결함 7종을 고친 수정본 — cppcheck 0건 |
 | `python_samples/buggy_samples.py` | ruff·mypy·bandit 이 각각 잡는 Python 결함 패턴(미사용 import/변수, 맨 except, 가변 기본 인자, 하드코딩 비밀번호, pickle, eval, shell=True, `/tmp`, 타입 오류) |
 | `python_samples/fixed_samples.py` | 수정본 — 세 도구 모두 0건(정당한 `# nosec` + `# noqa` 억제 2건, 사유 주석 포함) |
-| `gate_static.py` | 도구 실행·출력 파싱(XML/JSON/JSONL)·기대 검출 행렬 판정·`reports/static-analysis/run.json` 저장(`--advanced-only`는 심화 C 샘플만 검사) |
+| `python_samples/advanced_buggy.py` | 심화 Python 결함 11종(보안 6 · 타입 5) — `os.system` · `yaml.load(Loader=Loader)` · `hashlib.md5` · `tempfile.mktemp` · `except Exception: pass` · SQL f-string · `Optional` 속성/인자 · 타입 없는 함수 · 인자 수 불일치 · 빈 리스트 타입 주석 누락 |
+| `python_samples/advanced_fixed.py` | 심화 결함 11종을 고친 수정본 — ruff·mypy `--strict`·bandit 모두 0건(정당한 subprocess 억제 3건, 사유·대장 등록) |
+| `gate_static.py` | 도구 실행·출력 파싱(XML/JSON/JSONL)·기대 검출 행렬 판정·`reports/static-analysis/run.json` 저장(`--advanced-only`는 심화 C 샘플, `--advanced-python-only`는 심화 Python 샘플만 검사) |
 | `baseline_ratchet.py` | 레거시 기준선 래칫 게이트 — scope(테스트/소스) 분리·테스트 `assert` 관용구 제외·우선순위 버킷 집계·`baseline.json` 대비 증가 시 FAIL |
 | `baseline.json` | 레거시 현재 기준선 — 분리 전(raw)과 분리 후(gated) 수치를 나란히 기록하고 `cleanup`(cppcheck 1건 정리) 이력 포함 |
 | `suppression_ledger.py` | 억제 주석(`cppcheck-suppress`·`# noqa`·`# nosec`)을 COMMENT 토큰에서만 스캔해 대장과 대조 — 미등록·만료·사유 누락·필드 누락·날짜 오류·stale·TTL 초과 시 FAIL(종료 코드 1) |
-| `suppressions.json` | 억제 관리 대장(schema 1) — `scope`(experiments/static_analysis) · `policy.ttl_limit_days` 365 · 항목 14개(`tool`·`rule_id`·`file`·`reason`·`owner`·`created_on`·`expires_on`) |
+| `suppressions.json` | 억제 관리 대장(schema 1) — `scope`(experiments/static_analysis) · `policy.ttl_limit_days` 365 · 항목 19개(`tool`·`rule_id`·`file`·`reason`·`owner`·`created_on`·`expires_on`) |
+| `legacy_suppressions_report.py` | 관리 범위 밖 레거시 억제 주석(130건 · 46파일)을 규칙·디렉터리 버킷·사유 유무로 집계하고 점진 등록 웨이브를 매기는 정보성 리포트(비차단) |
+| `misra_probe.py` | `cppcheck --addon=misra` 실측 프로브 — 실행 가능 여부·규칙 ID별 참고 매핑·규칙 텍스트 부재 한계를 정보성으로 기록(비차단, 인증 아님) |
 
 ## 도구별 역할과 검출 범주
 
@@ -110,8 +114,84 @@ cppcheck 출력의 `cwe` 필드로 CWE 참고 매핑을 함께 남긴다(예: `n
   밀려도 같은 억제로 인식하고, 같은 키가 코드보다 많이 등록되면 남는 항목을 `stale` 로 잡는다.
 - **관리 범위 결정**: #1·#2 와 같은 원칙으로 엄격 게이트가 보는 `experiments/static_analysis`
   만 차단 대상으로 두고, 범위 밖 레거시 억제는 `--repo-audit` 로 정보성만 센다(비차단, 실측
-  130건 · 46파일 — 모두 ruff). 관리 범위 안의 14건(bandit 6 · ruff 7 · cppcheck 1)은 모두 사유·
+  130건 · 46파일 — 모두 ruff). 관리 범위 안의 19건(bandit 8 · ruff 10 · cppcheck 1)은 모두 사유·
   소유자·만료일을 대장에 올렸다.
+
+## Python 심화 결함 11종 — ruff · mypy · bandit(정적 분석 QA #4)
+
+기존 `buggy_samples.py` 8범주(미사용 import·맨 except·pickle·eval·shell=True·`/tmp` 등)와
+겹치지 않는 심화 결함 11종(보안 6 · 타입 5)을 `python_samples/advanced_buggy.py` 에 담았다.
+기대 ID 는 `gate_static.py` 의 `ADVANCED_PY_REQUIRED_IDS` 에 박고 `--advanced-python-only` 로
+검사한다(수정본 0건).
+
+| # | 결함 | ruff | mypy `--strict` | bandit | 수정 요지 |
+|---|---|---|---|---|---|
+| 1 | `os.system` 셸 명령 인젝션 | `S605` | — | `B605` | 셸 없이 실행 파일·인자 배열로 나눔 |
+| 2 | `yaml.load(Loader=Loader)` 안전하지 않은 역직렬화 | `S506` | — | `B506` | `yaml.safe_load` |
+| 3 | `hashlib.md5` 약한 해시 | `S324` | — | `B324` | `hashlib.sha256` |
+| 4 | `tempfile.mktemp` 안전하지 않은 임시 파일 | `S306` | — | `B306` | `NamedTemporaryFile` |
+| 5 | `except Exception: pass` 예외 삼킴 | `S110` | — | `B110` | `except ValueError` 로 좁힘 |
+| 6 | SQL f-string 쿼리 | `S608` | — | `B608` | `?` 바인딩 파라미터 |
+| 7 | `Optional` 속성 접근(`record.strip()`) | — | `union-attr` | — | `None` 분기 |
+| 8 | `Optional` 을 `int()` 에 전달 | — | `arg-type` | — | `None` 분기·기본값 |
+| 9 | 타입 없는 함수 정의 | `ANN001` · `ANN201` | `no-untyped-def` | — | 매개변수·반환형 주석 |
+| 10 | 인자 수 불일치 호출 | — | `call-arg` | — | 단위 인자까지 전달 |
+| 11 | 빈 리스트 타입 주석 누락 | — | `var-annotated` | — | `tags: list[str] = []` |
+
+- **버그본 검출**: ruff 8건/8ID · mypy 5건/5코드 · bandit 6건/6ID → **모두 11종 커버**.
+- **수정본 0건**: `advanced_fixed.py` 는 ruff·mypy `--strict`·bandit 모두 0건이다. 정당한 억제는
+  subprocess 3건(`S603` · `B404` · `B603` — 셸을 거치지 않고 인자 배열로만 실행)뿐이고
+  `suppressions.json` 대장에 사유·만료일과 함께 등록했다(SUP-015~017).
+- **PyYAML 스텁 부재**: `import yaml` 줄에 `# type: ignore[import-untyped]` 만 붙였다(타입 스텁이
+  설치돼 있지 않다는 환경 사정만 예외 처리하고, 결함 판정에는 영향이 없다).
+- **repo mypy 스캔 경계 일치**: `scan_mypy_repo()` 에 `--exclude experiments/static_analysis` 를
+  붙여 ruff·bandit repo 스캔과 경계를 맞췄다. 이전에는 buggy_samples.py 의 타입 오류 3건이
+  레거시 mypy 수치(462)에 섞여 있었고, 제외 후 **459건**이 됐다(래칫 PASS, `baseline.json` 하향).
+
+## cppcheck `--addon=misra` 실측 — 애드온은 돌지만 규칙 텍스트는 없다(정적 분석 QA #4)
+
+- **실행 확인**: cppcheck 2.22.0(cppcheck-wheel 1.5.3)에 `addons/misra.py` 가 함께 들어 있어
+  `--addon=misra` 가 **별도 설치 없이 실행**된다(규칙 텍스트 파일 없이도 ID 는 뜸).
+- **수정본 참고 매핑**: `fixed_samples.c` **20건/8규칙** · `advanced_fixed.c` **22건/6규칙**
+  (합계 42건 · 서로 다른 규칙 9개). 규칙별 1위는 양쪽 모두 `misra-c2012-8.4`(외부 linkage 함수의
+  프로토타입 필요 — 9건 · 7건)이고, 그 밖에 `15.5`(한 경로만 return) · `21.3`(stdio 등) ·
+  `17.7`(반환값 무시) · `14.4` · `12.1`/`12.2` · `10.1` · `8.9` 가 보인다.
+- **규칙 텍스트 한계**: 메시지는 `misra violation (use --rule-texts=<file> to get proper output)`
+  일반 문구로만 나온다. MISRA 규칙 텍스트는 라이선스 때문에 공개 배포·저장소 저장이 불가능해
+  넣지 않았고, cppcheck 2.x 에서 텍스트를 쓰려면 애드온 JSON 설정이나 `cppcheck --dump` →
+  `misra.py --rule-texts=<file>` 경로가 따로 필요하다(`--rule-texts` 는 cppcheck CLI 옵션이 아님).
+- **애드온 부재 시**: `Did not find addon misra.py` 같은 오류 줄을 `misra_probe.py` 가 그대로
+  `addon_error` 로 기록하고 `addon_available: false` 로 남긴다(CI 의 apt cppcheck 버전이 다르면
+  그 환경의 사실대로 기록된다).
+- **인증 아님**: 이 수치는 cppcheck 가 검출한 MISRA 규칙 ID 의 참고 매핑이며 **MISRA C 2012
+  적합성 인증도 규칙별 준수 판정도 아니다**. 수정본(학습용 샘플)에도 프로토타입·return 경로 같은
+  스타일 위반이 남는 것은 MISRA 전 규칙을 따르도록 작성된 코드가 아니기 때문이다.
+
+## 범위 밖 레거시 억제 130건 분류 — 점진 등록 로드맵(정적 분석 QA #4)
+
+`legacy_suppressions_report.py` 는 관리 범위 밖 레거시 억제 주석(130건 · 46파일 · 모두 ruff)을
+규칙 ID · 디렉터리 버킷 · 사유 유무로 집계하고 점진 등록 순서(웨이브)를 매긴다(정보성 · 비차단,
+종료 코드는 항상 0). `suppression_ledger.out_of_scope_directives()` 를 공유해 `--repo-audit` 수치와
+같다.
+
+| 규칙 | 건수 | 파일 | 사유 | 분류 | 위험 | 작업 | 웨이브 |
+|---|---|---|---|---|---|---|---|
+| `E402` (import 위치) | 112 | 45 | 3/112 | import_placement | low | mechanical | 1 |
+| `E731` (lambda 대입) | 12 | 7 | 0/12 | style | low | mechanical | 1 |
+| `BLE001` (맹목 except) | 4 | 4 | 4/4 | exception_handling | medium | review | 2 |
+| `B018` (무의미 표현식) | 1 | 1 | 0/1 | correctness | medium | review | 2 |
+| `SLF001` (비공개 멤버) | 1 | 1 | 1/1 | encapsulation | low | review | 3 |
+
+| 웨이브 | 내용 | 건수 | 비중 | 규칙 | 디렉터리 버킷 |
+|---|---|---|---|---|---|
+| 1 | 빠른 승리(기계적·저위험) | 124 | 95.4% | `E402` · `E731` | experiments/wireless 60 · experiments/physical_ai 36 · experiments 22 · tests 6 |
+| 2 | 예외·정확성 검토 필요 | 5 | 3.9% | `BLE001` · `B018` | experiments/wireless 4 · tests/unit 1 |
+| 3 | 설계 검토(비공개 멤버) | 1 | 0.8% | `SLF001` | experiments 1 |
+
+- 사유 텍스트가 붙은 억제는 **8건**(BLE001 4 · SLF001 1 · E402 3), 나머지 **122건**은 규칙 코드만 있다.
+- 우선순위: 웨이브 1 은 기계적으로 고칠 수 있는 `E402`/`E731` 부터 폴더 단위(wireless → physical_ai →
+  experiments 루트 → tests)로, 웨이브 2·3 은 예외 의미·캡슐화를 확인해야 해 파일 단위로 하나씩
+  대장에 올린다. 레거시 코드는 강제로 고치지 않는다(회귀 방지).
 
 ## CI 게이트 설계 — 신규는 차단 · 레거시는 정보성 + 래칫
 
@@ -123,7 +203,8 @@ cppcheck 출력의 `cwe` 필드로 CWE 참고 매핑을 함께 남긴다(예: `n
 
 레거시 코드에 지금부터 엄격 문을 걸면 기존 1,000여 테스트와 무관하게 CI 가 영구히 빨간불이
 된다(실제로 로컬 측정에서 레거시 ruff 9,399건 · bandit 3,766건 · mypy 514건이 나왔다 —
-mypy 는 `--no-site-packages` 를 붙여 CI 와 같은 462건으로 맞췄다). 그래서 신규 실험 폴더에만
+mypy 는 `--no-site-packages` 를 붙여 CI 와 같은 462건에 맞추고, #4 에서 엄격 범위
+(`experiments/static_analysis`)를 `--exclude` 로 빼 459건으로 낮췄다). 그래서 신규 실험 폴더에만
 엄격 문을 걸고, 레거시는 추세를 보는 정보성 리포트와 **늘지 않을 때만 통과하는 래칫 게이트**로
 분리했다.
 
@@ -158,10 +239,26 @@ python3 experiments/static_analysis/suppression_ledger.py \
     --json reports/static-analysis/suppression-ledger.json \
     --md reports/static-analysis/suppression-ledger.md --repo-audit
 
-# 8) 단위 테스트 (외부 도구 없이 파서·판정·샘플 계약·래칫 비교·억제 대장 검증)
+# 8) 단위 테스트 (외부 도구 없이 파서·판정·샘플 계약·래칫 비교·억제 대장·심화 샘플 검증)
 python3 -m pytest tests/unit/test_static_analysis_gate.py \
     tests/unit/test_baseline_ratchet.py tests/unit/test_suppression_ledger.py \
-    tests/unit/test_advanced_c_samples.py -q
+    tests/unit/test_advanced_c_samples.py tests/unit/test_advanced_py_samples.py \
+    tests/unit/test_legacy_suppressions_report.py tests/unit/test_misra_probe.py -q
+
+# 9) 심화 Python 샘플 게이트 (advanced_buggy.py 11종 검출 + advanced_fixed.py 0건)
+python3 experiments/static_analysis/gate_static.py --advanced-python-only \
+    --json reports/static-analysis/advanced-python.json \
+    --md reports/static-analysis/advanced-python.md
+
+# 10) cppcheck --addon=misra 참고 매핑 프로브 (정보성 · 인증 아님)
+python3 experiments/static_analysis/misra_probe.py \
+    --json reports/static-analysis/misra-probe.json \
+    --md reports/static-analysis/misra-probe.md
+
+# 11) 범위 밖 레거시 억제 130건 분류 리포트 (정보성 · 비차단)
+python3 experiments/static_analysis/legacy_suppressions_report.py \
+    --json reports/static-analysis/legacy-suppressions.json \
+    --md reports/static-analysis/legacy-suppressions.md
 ```
 
 도구 설치(로컬 확인용): `pip install ruff mypy bandit cppcheck`(cppcheck 휠 2.22.0 포함) 또는
@@ -187,28 +284,29 @@ Ubuntu CI 러너의 `sudo apt-get install -y cppcheck`. CI 워크플로는 `.git
 ### repo — 기존 저장소 정보성 요약(비차단)
 
 static-analysis.yml 은 repo 요약 뒤에 ratchet 게이트를 이어 돌린다. 아래 수치는 정적 분석 QA #2
-(`baseline_ratchet.py --update-baseline`, 2026-12-24)의 실측이다.
+기준선을 #4 에서 갱신(`baseline_ratchet.py --update-baseline`, 2026-12-24)한 실측이다. #4 의 새 단위
+테스트가 `assert` 를 늘려 raw 는 늘었지만 test 관용구로 제외돼 게이트 대상은 줄었다(mypy 엄격 범위 제외).
 
 | 도구 | 검출(raw) | 상위 규칙 | 게이트 대상(gated) |
 |---|---|---|---|
 | cppcheck (`cpp/safety_monitor/src`, C++17) | 0건 | — (`useStlAlgorithm` 1건을 `std::all_of` 로 정리) | 0 |
-| ruff (저장소 전체, 신규 샘플 제외) | 9,477건 | `E501` 4,870 · `S101` 3,689 · `UP006` 206 · `B905` 128 · `B007` 66 · `F401` 56 | 5,788 |
-| mypy (비엄격, `--no-site-packages`) | 462건 | `index` 144 · `arg-type` 85 · `assignment` 81 · `attr-defined` 52 · `operator` 25 · `union-attr` 19 | 462 |
-| bandit (파이썬 폴더 전체) | 3,844건 | `B101` 3,689 · `B311` 63 · `B603` 30 · `B404` 14 · `B314` 9 · `B607` 9 · `B105` 7 · `B405` 7 | 155 |
+| ruff (저장소 전체, 신규 샘플 제외) | 9,703건 | `E501` 4,870 · `S101` 3,915 · `UP006` 206 · `B905` 128 · `B007` 66 · `F401` 56 | 5,788 |
+| mypy (비엄격, `--no-site-packages`, 엄격 범위 제외) | 459건 | `index` 143 · `arg-type` 85 · `assignment` 81 · `attr-defined` 52 · `operator` 24 · `union-attr` 19 | 459 |
+| bandit (파이썬 폴더 전체) | 4,070건 | `B101` 3,915 · `B311` 63 · `B603` 30 · `B404` 14 · `B314` 9 · `B607` 9 · `B105` 7 · `B405` 7 | 155 |
 
-raw 합계 13,783건 중 7,378건(53.5 %)이 테스트 `assert`(`S101`/`B101`)다. `tests/` 아래 파일을
+raw 합계 14,232건 중 7,830건(55.0 %)이 테스트 `assert`(`S101`/`B101`)다. `tests/` 아래 파일을
 test scope 로 나누고 test scope 의 `S101`/`B101` 을 결함이 아닌 테스트 관용구(`test_idiom`)로
-빼면 게이트 대상은 **6,405건**(source 5,263 + test 비관용구 1,142)으로 줄어든다.
+빼면 게이트 대상은 **6,402건**(source 5,260 + test 비관용구 1,142)으로 줄어든다.
 
 ### ratchet — 테스트 `assert` 분리 전후와 기준선 게이트
 
 | 도구 | 분리 전(raw) | 테스트 assert(제외) | 게이트 대상(gated) | source | test(비관용구) | 버킷(치명·보안 / 타입·버그 / 스타일) |
 |---|---|---|---|---|---|---|
 | cppcheck | 0 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
-| ruff | 9,477 | 3,689 | 5,788 | 4,703 | 1,085 | 128 / 300 / 5,360 |
-| mypy | 462 | 0 | 462 | 462 | 0 | 0 / 462 / 0 |
-| bandit | 3,844 | 3,689 | 155 | 98 | 57 | 155 / 0 / 0 |
-| **합계** | **13,783** | **7,378** | **6,405** | **5,263** | **1,142** | **283 / 762 / 5,360** |
+| ruff | 9,703 | 3,915 | 5,788 | 4,703 | 1,085 | 128 / 300 / 5,360 |
+| mypy | 459 | 0 | 459 | 459 | 0 | 0 / 459 / 0 |
+| bandit | 4,070 | 3,915 | 155 | 98 | 57 | 155 / 0 / 0 |
+| **합계** | **14,232** | **7,830** | **6,402** | **5,260** | **1,142** | **283 / 759 / 5,360** |
 
 - **scope 분리**: 경로에 `tests` 세그먼트가 있으면 test scope, 나머지(프로덕션·실험)는 source scope.
   source scope 의 `assert`(`experiments/physical_ai`·`fault_injector`·`sim` 등 10건)는 테스트 관용구가
@@ -255,33 +353,66 @@ python3 experiments/static_analysis/baseline_ratchet.py \
 | 항목 | 실측 |
 |---|---|
 | 관리 범위 | `experiments/static_analysis` |
-| 코드 억제 주석 | **14건** (bandit 6 · ruff 7 · cppcheck 1) |
-| 대장 항목 | **14건** (전부 일치, `(file, tool, rule_id)` 다중집합 대조) |
+| 코드 억제 주석 | **19건** (bandit 8 · ruff 10 · cppcheck 1) |
+| 대장 항목 | **19건** (전부 일치, `(file, tool, rule_id)` 다중집합 대조) |
 | 위반 | unregistered 0 · expired 0 · missing_reason 0 · missing_field 0 · invalid_date 0 · stale 0 · ttl_exceeded 0 · invalid_entry 0 |
 | 관리 범위 밖(정보성) | 130건 · 46파일 (ruff 130) |
 | 단위 테스트 | 16건(`tests/unit/test_suppression_ledger.py`: 스캔 3 · 대조 10 · CLI 2 · 실제 저장소 계약 1) |
 
-- `suppressions.json` 14건은 모두 `created_on` 2026-12-24 · `expires_on` 2027-06-30(188일, 상한 365일 이내) ·
-  소유자 `static-analysis-qa` 로 등록했다. `baseline_ratchet.py` 의 `# noqa: E402` 에도 사유 주석을 붙였다.
+- `suppressions.json` 19건은 모두 `created_on` 2026-12-24 · `expires_on` 2027-06-30(188일, 상한 365일 이내) ·
+  소유자 `static-analysis-qa` 로 등록했다(#4 에서 SUP-015~019 5건 추가 — advanced_fixed.py 의
+  subprocess 3건 + 새 리포트 스크립트 2개의 `E402`). `baseline_ratchet.py` 의 `# noqa: E402` 에도 사유 주석을 붙였다.
 - `--repo-audit` 의 130건(ruff `# noqa` 130 · 46파일)은 레거시 개발 도구·차트 스크립트쪽이라
-  차단하지 않고 수치만 남긴다(래칫 원칙과 같음).
+  차단하지 않고 수치만 남긴다(래칫 원칙과 같음). 분류·우선순위는 `legacy_suppressions_report.py` 가 낸다.
+
+### advanced-python — 심화 Python 결함 11종(buggy vs fixed)
+
+| 도구 | 버전 | 버그본 검출 | 규칙별 | 누락 | 수정본 | 판정 |
+|---|---|---|---|---|---|---|
+| ruff | 0.17.8 | 8건 | `ANN001` · `ANN201` · `S110` · `S306` · `S324` · `S506` · `S605` · `S608` 각 1 | 0 | **0건** | PASS |
+| mypy (`--strict`) | 2.5.0 | 5건 | `arg-type` · `call-arg` · `no-untyped-def` · `union-attr` · `var-annotated` 각 1 | 0 | **0건** | PASS |
+| bandit | 1.9.4 | 6건 | `B110` · `B306` · `B324` · `B506` · `B605` · `B608` 각 1 | 0 | **0건** | PASS |
+
+- 버그본 19건(8+5+6건 = 결함 11종 전부) → 수정본 0/0/0건(1.35 s). `gate_static.py` 자체 0건 유지.
+- 단위 테스트 24건 추가(`test_advanced_py_samples.py` 7 · `test_legacy_suppressions_report.py` 8 ·
+  `test_misra_probe.py` 9) — 전체 `pytest` **1,117 passed**(기존 1,093 + 24).
+
+### misra probe — cppcheck `--addon=misra` 참고 매핑(정보성 · 인증 아님)
+
+| 대상 | 위반(참고) | 서로 다른 규칙 | 규칙별 상위 |
+|---|---|---|---|
+| `fixed_samples.c` | 20건 | 8개 | `8.4` 9 · `15.5` 3 · `14.4` 2 · `21.3` 2 · `10.1` 1 · `12.2` 1 · `17.7` 1 · `8.9` 1 |
+| `advanced_fixed.c` | 22건 | 6개 | `8.4` 7 · `15.5` 6 · `21.3` 5 · `17.7` 2 · `12.1` 1 · `14.4` 1 |
+
+- 합계 **42건 · 서로 다른 규칙 9개** · cppcheck 2.22.0(cppcheck-wheel 1.5.3) `--addon=misra` ·
+  `addon_available: true` · 규칙 텍스트 미제공(메시지는 일반 문구). 이 수치는 참고 매핑이고 인증이 아니다.
+
+### legacy suppressions — 범위 밖 레거시 억제 130건 분류(정보성 · 비차단)
+
+- 130건 · 46파일 · ruff 130 → `E402` 112(45파일) · `E731` 12(7파일) · `BLE001` 4(4파일) ·
+  `B018` 1 · `SLF001` 1. 사유 있음 8건 / 없음 122건.
+- 웨이브 1(기계적·저위험) **124건(95.4%)** — `experiments/wireless` 60 · `experiments/physical_ai` 36 ·
+  `experiments` 루트 22 · `tests` 6 / 웨이브 2(검토) 5건 / 웨이브 3(설계 검토) 1건.
+- `suppression_ledger.repo_audit()` 와 같은 `out_of_scope_directives()` 를 공유해 수치가 일치한다.
 
 ## 한계와 다음
 
 - 억제 대장은 관리 범위(`experiments/static_analysis`) 안의 주석 토큰만 센다. C 블록 주석이
   여러 줄에 걸쳐 `cppcheck-suppress` 를 담는 특이한 형식은 줄 단위 스캔이라 놓칠 수 있고,
-  레거시 범위 밖 130건은 정보성 수치만 남긴다(점진적 등록 후보).
-- 심화 C 샘플은 7종이고, cppcheck ID 는 버전에 따라 갈릴 수 있다(`compareValueOutOfTypeRangeError`
+  레거시 범위 밖 130건은 정보성 수치·분류 리포트만 남긴다(점진적 등록 후보, #4).
+- 심화 C 샘플은 7종, 심화 Python 샘플은 11종이다. cppcheck ID 는 버전에 따라 갈릴 수 있다(`compareValueOutOfTypeRangeError`
   vs `knownConditionTrueFalse` 사례) — 2.16.2·2.22.0 양쪽에서 같은 ID 로 나오는 것만 채택했다.
-- `--advanced-only` 는 cppcheck 만 돌린다. 다른 도구의 심화 샘플·`--addon=misra` 참고 매핑·
-  뮤테이션 실험은 다음 단계 후보다.
-
+  Python 심화 샘플도 도구 버전이 바뀌면 규칙 ID 가 달라질 수 있다(현재 ruff 0.17.8 · mypy 2.5.0 · bandit 1.9.4).
+- `--advanced-only` 는 cppcheck 만, `--advanced-python-only` 는 ruff·mypy·bandit 만 돌린다.
+- **MISRA 애드온은 참고 매핑만**: `misra_probe.py` 는 규칙 텍스트 없이 ID 별 건수만 남긴다.
+  적합성 인증·규칙별 준수 판정이 아니며, CI 의 apt cppcheck 에 애드온이 없으면 `addon_available: false`
+  와 오류 줄만 기록한다. 뮤테이션 실험·래칫 버킷 예산은 다음 단계 후보다.
 - 샘플은 학습용으로 단순화한 코드이며 실제 펌웨어의 커널/RTOS·동시성(데이터 레이스)·DMA
   정렬 같은 결함은 다루지 않는다.
 - 도구 버전이 바뀌면 규칙 ID·검출 수가 달라질 수 있다(`run.json` 의 `environment.tools` 에
   버전을 함께 남긴다). 래칫 비교는 규칙별 정확 일치라 ruff/mypy/bandit 버전을 올리는 커밋에서는
   `--update-baseline` 으로 기준선을 함께 갱신해야 한다. mypy repo 요약은 `--no-site-packages` 로
-  설치 패키지 영향을 없애 로컬과 CI 수치를 같게 했다.
+  설치 패키지 영향을 없애고 `--exclude experiments/static_analysis` 로 엄격 범위를 빼 로컬과 CI 수치를 같게 했다.
 - 다음 단계 후보: Python 쪽 `pytest` 기반 뮤테이션 실험과 결합해 "정적 검출 → 동적 검출"의
-  문턱을 비교하거나, cppcheck `--addon=misra` 를 참고 매핑용으로만 돌려 보는 실험, 래칫의
-  버킷별 예산(예: `critical_security` 는 증가 금지, `style` 은 파일별 상한) 실험.
+  문턱을 비교하거나, 래칫의 버킷별 예산(예: `critical_security` 는 증가 금지, `style` 은 파일별 상한),
+  레거시 억제 웨이브 1(`E402` 112건)의 폴더별 자동 정리 실험.

@@ -147,6 +147,56 @@
       "owner": "static-analysis-qa",
       "created_on": "2026-12-24",
       "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-015",
+      "tool": "bandit",
+      "rule_id": "B404",
+      "file": "experiments/static_analysis/python_samples/advanced_fixed.py",
+      "reason": "셸 없이 인자 배열로만 진단 명령을 실행하려면 subprocess import가 필요하다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-016",
+      "tool": "bandit",
+      "rule_id": "B603",
+      "file": "experiments/static_analysis/python_samples/advanced_fixed.py",
+      "reason": "셸을 거치지 않고 인자 배열로만 실행한다(os.system 수정본).",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-017",
+      "tool": "ruff",
+      "rule_id": "S603",
+      "file": "experiments/static_analysis/python_samples/advanced_fixed.py",
+      "reason": "셸을 거치지 않고 인자 배열로만 실행한다(os.system 수정본).",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-018",
+      "tool": "ruff",
+      "rule_id": "E402",
+      "file": "experiments/static_analysis/legacy_suppressions_report.py",
+      "reason": "스크립트로 직접 실행할 때 프로젝트 루트를 sys.path에 넣은 뒤 suppression_ledger를 불러온다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-019",
+      "tool": "ruff",
+      "rule_id": "E402",
+      "file": "experiments/static_analysis/misra_probe.py",
+      "reason": "스크립트로 직접 실행할 때 프로젝트 루트를 sys.path에 넣은 뒤 gate_static을 불러온다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
     }
   ]
 }

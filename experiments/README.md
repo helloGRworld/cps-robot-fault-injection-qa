@@ -1012,3 +1012,57 @@ python3 -m pytest tests/unit/test_suppression_ledger.py tests/unit/test_advanced
   래칫 게이트 대상은 **6,405건 그대로 PASS**(증가 0 · 감소 0). 전체 `pytest` **1,093 passed**
   (기존 1,071 + 22). CI 워크플로 `.github/workflows/static-analysis.yml` 에 `cppcheck advanced`
   (`--advanced-only`) · `suppression ledger` 단계와 단위 테스트 2파일을 추가했다.
+
+## 38. Python 심화 결함 11종 · cppcheck MISRA 애드온 실측 · 레거시 억제 130건 분류 (정적 분석 QA #4)
+
+```bash
+python3 experiments/static_analysis/gate_static.py --advanced-python-only \
+    --json reports/static-analysis/advanced-python.json --md reports/static-analysis/advanced-python.md   # 11종 검출 · 수정본 0건
+python3 experiments/static_analysis/misra_probe.py \
+    --json reports/static-analysis/misra-probe.json --md reports/static-analysis/misra-probe.md            # 참고 매핑 · 인증 아님
+python3 experiments/static_analysis/legacy_suppressions_report.py \
+    --json reports/static-analysis/legacy-suppressions.json --md reports/static-analysis/legacy-suppressions.md   # 130건 · 비차단
+python3 -m pytest tests/unit/test_advanced_py_samples.py tests/unit/test_legacy_suppressions_report.py tests/unit/test_misra_probe.py -q   # 7 + 8 + 9 passed
+```
+
+#1 은 C 결함 7범주, #2 는 레거시 기준선 래칫, #3 은 C 심화 결함 7종과 억제 대장 CI 게이트를 세웠다.
+#4 는 "C 만 위험한 게 아니다" — 테스트·자동화 스크립트(Python)의 보안·타입 결함과, 지금까지
+정보성 수치로만 보던 두 가지(MISRA 애드온·범위 밖 레거시 130건)를 실측해 정리했다.
+
+- **Python 심화 결함 11종(`python_samples/advanced_*.py`)**: #1 의 8범주와 겹치지 않는 보안 6종 —
+  `os.system` 셸 인젝션(ruff `S605` · bandit `B605`) · `yaml.load(Loader=Loader)` 안전하지 않은
+  역직렬화(`S506` · `B506`) · `hashlib.md5` 약한 해시(`S324` · `B324`) · `tempfile.mktemp`
+  (`S306` · `B306`) · `except Exception: pass` 예외 삼킴(`S110` · `B110`) · SQL f-string
+  (`S608` · `B608`) — 과 타입 5종 — `Optional` 속성 접근(`union-attr`) · `Optional` 을 `int()` 에
+  전달(`arg-type`) · 타입 없는 함수(`no-untyped-def` + ruff `ANN001`·`ANN201`) · 인자 수 불일치
+  (`call-arg`) · 빈 리스트 타입 주석 누락(`var-annotated`). `gate_static.py --advanced-python-only`
+  가 `ADVANCED_PY_REQUIRED_IDS` 8/5/6개 ID 를 박고 판정한다. 버그본 ruff 8건/8ID · mypy 5건/5코드 ·
+  bandit 6건/6ID → 수정본 0/0/0건 PASS(1.35 s). 수정본의 정당한 억제는 subprocess 3건(S603·B404·B603,
+  셸 없이 인자 배열로만 실행)뿐이고 `suppressions.json` 대장 SUP-015~017 로 등록했다. PyYAML 타입
+  스텁이 없어 `import yaml` 줄에만 `# type: ignore[import-untyped]` 를 붙였다.
+- **cppcheck `--addon=misra` 실측(`misra_probe.py`)**: cppcheck 2.22.0(cppcheck-wheel 1.5.3)에
+  `addons/misra.py` 가 들어 있어 규칙 텍스트 파일 없이도 `--addon=misra` 가 실행됐다. 수정본
+  `fixed_samples.c` **20건/8규칙** · `advanced_fixed.c` **22건/6규칙**(합계 42건 · 9규칙, 1위
+  `misra-c2012-8.4` 16건)이 참고 매핑으로 나왔다. 메시지는 `misra violation (use --rule-texts=<file>
+  to get proper output)` 일반 문구뿐이다 — MISRA 규칙 텍스트는 라이선스상 배포할 수 없어 저장소에
+  넣지 않았고, cppcheck 2.x 에서 텍스트를 쓰려면 애드온 JSON 설정이나 `cppcheck --dump` →
+  `misra.py --rule-texts=` 경로가 필요하다(`--rule-texts` 는 cppcheck CLI 옵션이 아니다). 애드온이
+  없는 환경이면 `Did not find addon misra.py` 를 그대로 `addon_error` 로 기록한다. **MISRA C 2012
+  적합성 인증도 규칙별 준수 판정도 아닌 참고 매핑**이며, 수정본에도 스타일 위반이 남는 이유를 솔직히 적는다.
+- **범위 밖 레거시 억제 130건 분류(`legacy_suppressions_report.py`)**: `suppression_ledger.py` 의
+  `out_of_scope_directives()` 를 공유해 정보성 수치(130건 · 46파일 · ruff 130)를 규칙별로 나눴다 —
+  `E402` 112(45파일) · `E731` 12(7파일) · `BLE001` 4(4파일) · `B018` 1 · `SLF001` 1. 사유 있음 8건 /
+  없음 122건. 점진 등록 웨이브: 1(기계적·저위험) **124건 95.4%** = `E402`·`E731`(experiments/wireless
+  60 · physical_ai 36 · experiments 루트 22 · tests 6) / 2(예외·정확성 검토) 5건 = `BLE001`·`B018` /
+  3(비공개 멤버) 1건 = `SLF001`. 회귀를 만들지 않도록 비차단(종료 코드 항상 0) 감사 리포트다.
+- **실측(2026-12-24, Linux x86_64 · CPython 3.12.16 · cppcheck 2.22.0 · ruff 0.17.8 · mypy 2.5.0 ·
+  bandit 1.9.4)**: `scan_mypy_repo()` 에 `--exclude experiments/static_analysis` 를 붙여 ruff·bandit
+  repo 스캔과 경계를 맞췄다(buggy_samples.py 타입 오류 3건이 레거시 수치에 섞여 있던 것을 분리 —
+  mypy **462 → 459건**, `baseline.json` 하향 갱신). 억제 대장 **19건**(bandit 8 · ruff 10 · cppcheck 1)
+  = 대장 19항목 전부 일치 · 위반 0건 PASS, 관리 범위 밖 130건 정보성. 래칫 게이트 대상 **6,402건
+  PASS**(증가 0 · 감소 0, raw 14,232 중 테스트 assert 7,830 제외). 새 단위 테스트 24개
+  (`test_advanced_py_samples.py` 7: ID 계약·expect 마커·evaluate·CLI 스텁·repo mypy 제외·실도구 통합,
+  `test_legacy_suppressions_report.py` 8: 버킷·사유·집계·CLI·저장소 계약, `test_misra_probe.py` 9:
+  파서·부재 감지·스텁 프로브·CLI·실 cppcheck 통합) — 전체 `pytest` **1,117 passed**(기존 1,093 + 24).
+  CI 워크플로 `.github/workflows/static-analysis.yml` 에 `Python advanced`(`--advanced-python-only`) ·
+  `misra probe`(정보성) · `legacy suppressions`(정보성) 단계와 단위 테스트 3파일을 추가했다.

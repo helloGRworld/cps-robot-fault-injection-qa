@@ -20,7 +20,7 @@
       "ruff": "ruff 0.17.8"
     }
   },
-  "generated_at": "2026-12-23T23:38:56+00:00",
+  "generated_at": "2026-12-24T00:47:35+00:00",
   "policy": {
     "buckets": [
       "critical_security",
@@ -65,9 +65,9 @@
         "test:B603": 17,
         "test:B607": 8
       },
-      "excluded_total": 3689,
+      "excluded_total": 3915,
       "gated_total": 155,
-      "raw_total": 3844,
+      "raw_total": 4070,
       "source_by_id": {
         "B101": 10,
         "B105": 7,
@@ -81,7 +81,7 @@
         "B607": 1
       },
       "source_total": 98,
-      "test_all_total": 3746,
+      "test_all_total": 3972,
       "test_by_id": {
         "B108": 1,
         "B311": 20,
@@ -92,9 +92,9 @@
         "B607": 8
       },
       "test_idiom_by_id": {
-        "B101": 3689
+        "B101": 3915
       },
-      "test_idiom_total": 3689,
+      "test_idiom_total": 3915,
       "test_total": 57
     },
     "cppcheck": {
@@ -119,7 +119,7 @@
       "buckets": {
         "critical_security": 0,
         "style": 0,
-        "type_bug": 462
+        "type_bug": 459
       },
       "by_rule": {
         "source:arg-type": 85,
@@ -128,18 +128,18 @@
         "source:call-arg": 2,
         "source:call-overload": 4,
         "source:dict-item": 3,
-        "source:index": 144,
+        "source:index": 143,
         "source:list-item": 3,
         "source:misc": 9,
         "source:name-defined": 14,
-        "source:operator": 25,
-        "source:return-value": 9,
+        "source:operator": 24,
+        "source:return-value": 8,
         "source:union-attr": 19,
         "source:var-annotated": 12
       },
       "excluded_total": 0,
-      "gated_total": 462,
-      "raw_total": 462,
+      "gated_total": 459,
+      "raw_total": 459,
       "source_by_id": {
         "arg-type": 85,
         "assignment": 81,
@@ -147,16 +147,16 @@
         "call-arg": 2,
         "call-overload": 4,
         "dict-item": 3,
-        "index": 144,
+        "index": 143,
         "list-item": 3,
         "misc": 9,
         "name-defined": 14,
-        "operator": 25,
-        "return-value": 9,
+        "operator": 24,
+        "return-value": 8,
         "union-attr": 19,
         "var-annotated": 12
       },
-      "source_total": 462,
+      "source_total": 459,
       "test_all_total": 0,
       "test_by_id": {},
       "test_idiom_by_id": {},
@@ -216,9 +216,9 @@
         "test:UP037": 3,
         "test:UP045": 15
       },
-      "excluded_total": 3689,
+      "excluded_total": 3915,
       "gated_total": 5788,
-      "raw_total": 9477,
+      "raw_total": 9703,
       "source_by_id": {
         "B007": 58,
         "B023": 9,
@@ -248,7 +248,7 @@
         "UP045": 71
       },
       "source_total": 4703,
-      "test_all_total": 4774,
+      "test_all_total": 5000,
       "test_by_id": {
         "B007": 8,
         "B905": 38,
@@ -271,9 +271,9 @@
         "UP045": 15
       },
       "test_idiom_by_id": {
-        "S101": 3689
+        "S101": 3915
       },
-      "test_idiom_total": 3689,
+      "test_idiom_total": 3915,
       "test_total": 1085
     }
   },
@@ -281,12 +281,12 @@
     "buckets": {
       "critical_security": 283,
       "style": 5360,
-      "type_bug": 762
+      "type_bug": 759
     },
-    "gated_total": 6405,
-    "raw_total": 13783,
-    "source_total": 5263,
-    "test_idiom_total": 7378,
+    "gated_total": 6402,
+    "raw_total": 14232,
+    "source_total": 5260,
+    "test_idiom_total": 7830,
     "test_total": 1142
   }
 }

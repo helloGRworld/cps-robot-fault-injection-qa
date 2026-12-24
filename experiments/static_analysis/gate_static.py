@@ -11,6 +11,8 @@
        · bandit   : buggy 에서 6개 테스트 ID 검출 · fixed 0건
        · self     : gate_static.py 자신도 같은 ruff·mypy·bandit 엄격 설정으로 0건
      ``--advanced-only`` 는 심화 C 샘플(advanced_*.c) 7개 규칙 ID 만 따로 검사한다.
+     ``--advanced-python-only`` 는 심화 Python 샘플(advanced_*.py) 11종을
+     ruff·mypy·bandit 으로 따로 검사한다(정적 분석 QA #4).
   2) repo — 기존 레거시 폴더(experiments·sim·fault_injector·qa·tests·cpp)에 대한
      정보성 요약. 실패해도 종료 코드에 영향을 주지 않는다(CI 노이즈 방지).
 
@@ -109,6 +111,37 @@ ADVANCED_CPPCHECK_IDS: tuple[str, ...] = (
     "unsignedLessThanZero",     # unsigned < 0 비교
     "memsetValueOutOfRange",    # memset 채움값 범위 초과
 )
+
+# 정적 분석 QA #4 — 심화 Python 샘플(advanced_buggy.py)의 필수 검출 규칙 ID.
+# 기존 REQUIRED_IDS 와 겹치지 않는 심화 결함 11종(보안 6 · 타입 5)이다.
+ADVANCED_PY_REQUIRED_IDS: dict[str, tuple[str, ...]] = {
+    "ruff": (
+        "S605",    # os.system — 셸 명령 인젝션
+        "S506",    # yaml.load(Loader=Loader) — 안전하지 않은 역직렬화
+        "S324",    # hashlib.md5 — 약한 해시
+        "S306",    # tempfile.mktemp — 안전하지 않은 임시 파일
+        "S110",    # try/except/pass — 예외 삼킴
+        "S608",    # SQL f-string — 문자열 기반 쿼리 구성
+        "ANN001",  # 함수 매개변수 타입 주석 누락
+        "ANN201",  # 공개 함수 반환형 주석 누락
+    ),
+    "mypy": (
+        "union-attr",      # Optional 속성 접근
+        "arg-type",        # Optional 을 int() 에 전달
+        "no-untyped-def",  # 타입 없는 함수 정의
+        "call-arg",        # 인자 수 불일치 호출
+        "var-annotated",   # 빈 리스트 타입 주석 누락
+    ),
+    "bandit": (
+        "B605",  # os.system
+        "B506",  # yaml.load
+        "B324",  # hashlib.md5
+        "B306",  # tempfile.mktemp
+        "B110",  # try/except/pass
+        "B608",  # SQL 문자열 쿼리
+    ),
+}
+ADVANCED_PY_TOOLS: tuple[str, ...] = ("ruff", "mypy", "bandit")
 
 
 @dataclass(frozen=True)
@@ -347,13 +380,19 @@ def scan_mypy_repo() -> list[Finding]:
     ``--no-site-packages`` 로 사이트 패키지(서드파티 스텁)를 보지 않는다. CI 러너에는
     ruff·mypy·bandit·pytest 만 설치되어 로컬 환경과 결과가 달랐는데(514 vs 462건),
     이 플래그를 끼면 양쪽 모두 462건으로 같아져 래칫 기준선이 흔들리지 않는다.
+    ``--exclude`` 로 엄격 게이트 대상(``experiments/static_analysis``)을 뺀다 —
+    ruff·bandit repo 스캔과 같은 경계라 새 심화 샘플을 넣어도 레거시 래칫 수치가
+    흔들리지 않는다(제외 전 462 → 제외 후 459건, 차이 3건은
+    buggy_samples.py 의 타입 오류).
     """
     cmd = resolve_tool("mypy")
     if cmd is None:
         raise RuntimeError("mypy not found")
+    strict_scope = HERE.relative_to(ROOT).as_posix()
     proc = _run([
         *cmd, "--no-incremental", "--ignore-missing-imports", "--no-site-packages",
-        "--explicit-package-bases", "--output=json", "--no-error-summary",
+        "--explicit-package-bases", "--exclude", strict_scope,
+        "--output=json", "--no-error-summary",
         *REPO_PY_TARGETS,
     ], cwd=ROOT)
     return parse_mypy_json_lines(proc.stdout)
@@ -497,6 +536,34 @@ def run_advanced() -> dict[str, Any]:
     return evaluate_tool("cppcheck", buggy, fixed, ADVANCED_CPPCHECK_IDS)
 
 
+def run_advanced_python() -> dict[str, Any]:
+    """심화 Python 샘플(advanced_*.py)만 따로 검사한다(정적 분석 QA #4)."""
+    buggy_path = PY_DIR / "advanced_buggy.py"
+    fixed_path = PY_DIR / "advanced_fixed.py"
+    tools: dict[str, Any] = {
+        "ruff": evaluate_tool(
+            "ruff",
+            scan_ruff(buggy_path),
+            scan_ruff(fixed_path),
+            ADVANCED_PY_REQUIRED_IDS["ruff"],
+        ),
+        "mypy": evaluate_tool(
+            "mypy",
+            scan_mypy(buggy_path, strict=True),
+            scan_mypy(fixed_path, strict=True),
+            ADVANCED_PY_REQUIRED_IDS["mypy"],
+        ),
+        "bandit": evaluate_tool(
+            "bandit",
+            scan_bandit(buggy_path),
+            scan_bandit(fixed_path),
+            ADVANCED_PY_REQUIRED_IDS["bandit"],
+        ),
+    }
+    ok = all(bool(tools[tool]["ok"]) for tool in ADVANCED_PY_TOOLS)
+    return {"tools": tools, "ok": ok}
+
+
 def run_repo_report() -> dict[str, Any]:
     """레거시 저장소 현황 요약(정보성 — 실패해도 게이트를 막지 않는다)."""
     report: dict[str, Any] = {}
@@ -604,6 +671,33 @@ def advanced_markdown(row: dict[str, Any], environment: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def advanced_python_markdown(
+    row: dict[str, Any], environment: dict[str, Any]
+) -> str:
+    """심화 Python 샘플 게이트의 마크다운 요약."""
+    verdict = "PASS" if row["ok"] else "FAIL"
+    lines = [f"### Python 심화 결함 샘플 게이트 — {verdict}", ""]
+    lines.append("| 도구 | 버전 | 버그본 | 규칙별 | 누락 | 수정본 | 판정 |")
+    lines.append("|---|---|---|---|---|---|---|")
+    for tool in ADVANCED_PY_TOOLS:
+        item = row["tools"][tool]
+        ver = environment["tools"].get(tool) or "없음"
+        missing = ",".join(item["missing_ids"]) or "-"
+        tool_verdict = "PASS" if item["ok"] else "FAIL"
+        lines.append(
+            f"| {tool} | {ver} | {item['buggy_total']} "
+            f"| {_fmt_counts(item['buggy_by_id'])} | {missing} "
+            f"| {item['fixed_total']} | {tool_verdict} |"
+        )
+    lines.append("")
+    lines.append(
+        "- 심화 결함 11종(보안 6 · 타입 5): os.system · yaml.load(Loader) · md5 · "
+        "mktemp · except-pass · SQL f-string · Optional 속성/인자 · 타입 누락 · "
+        "인자 수 · 빈 리스트 주석"
+    )
+    return "\n".join(lines) + "\n"
+
+
 def collect_environment() -> dict[str, Any]:
     """실행 환경(버전) 기록 — 글의 수치는 이 값을 함께 적는다."""
     return {
@@ -631,6 +725,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument(
         "--advanced-only", action="store_true",
         help="strict 대신 심화 C 샘플(advanced_*.c) 게이트만 돌린다",
+    )
+    ap.add_argument(
+        "--advanced-python-only", action="store_true",
+        help="strict 대신 심화 Python 샘플(advanced_*.py) 게이트만 돌린다",
     )
     ap.add_argument(
         "--json", dest="json_path", default=str(DEFAULT_JSON),
@@ -663,13 +761,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         payload["advanced"] = advanced
         md_parts.append(advanced_markdown(advanced, environment))
         exit_code = 0 if advanced["ok"] else 1
+    elif args.advanced_python_only:
+        advanced_py = run_advanced_python()
+        payload["advanced_python"] = advanced_py
+        md_parts.append(advanced_python_markdown(advanced_py, environment))
+        exit_code = 0 if advanced_py["ok"] else 1
     elif not args.repo_only:
         strict = run_strict()
         payload["strict"] = strict
         md_parts.append(strict_markdown(strict, environment))
         exit_code = 0 if strict["ok"] else 1
 
-    if (args.repo_report or args.repo_only) and not args.advanced_only:
+    if (
+        (args.repo_report or args.repo_only)
+        and not args.advanced_only
+        and not args.advanced_python_only
+    ):
         repo = run_repo_report()
         payload["repo"] = repo
         md_parts.append(repo_markdown(repo))

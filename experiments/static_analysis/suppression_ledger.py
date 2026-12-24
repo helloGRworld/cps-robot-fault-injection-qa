@@ -411,18 +411,28 @@ def check_ledger(root: Path, ledger: dict[str, Any], today: dt.date) -> dict[str
     return evaluate(ledger, directives, today, scope)
 
 
+def out_of_scope_directives(
+    root: Path, scope: Sequence[str]
+) -> list[SuppressionDirective]:
+    """관리 범위 밖(레거시) 억제 주석 목록 — 관리 범위와 같은 키는 차례대로 소비한다."""
+    managed = scan_scope(root, scope)
+    everything = scan_scope(root, ["."])
+    managed_keys = Counter((d.file, d.tool, d.rule_id) for d in managed)
+    rest: list[SuppressionDirective] = []
+    for directive in everything:
+        key = (directive.file, directive.tool, directive.rule_id)
+        if managed_keys[key] > 0:
+            managed_keys[key] -= 1
+            continue
+        rest.append(directive)
+    return rest
+
+
 def repo_audit(root: Path, scope: Sequence[str]) -> dict[str, Any]:
     """관리 범위 밖 레거시 코드의 억제 주석 수(정보성, 비차단)."""
     managed = scan_scope(root, scope)
     everything = scan_scope(root, ["."])
-    managed_keys = Counter((d.file, d.tool, d.rule_id) for d in managed)
-    rest = everything[:]
-    for directive in managed:
-        key = (directive.file, directive.tool, directive.rule_id)
-        if managed_keys[key] > 0:
-            managed_keys[key] -= 1
-            if directive in rest:
-                rest.remove(directive)
+    rest = out_of_scope_directives(root, scope)
     out_tool = Counter(d.tool for d in rest)
     out_files = {d.file for d in rest}
     return {
