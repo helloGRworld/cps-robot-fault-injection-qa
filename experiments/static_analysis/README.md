@@ -1053,6 +1053,67 @@ python3 experiments/static_analysis/bucket_budget.py --policy experiments/static
   suites 5) · **CI 런 `51554665040` success**(1번째 시도 · pytest 1,122 passed · 73 skipped = 1,195 in 157.21 s ·
   GoogleTest 30/30 · Robot 24+27 · ROS2 docker e2e smoke PASS).
 
+## tests/unit 48파일 ruff format 7차·시리즈 결산 — 정적 분석 QA #16
+
+```bash
+ruff format $(ruff check --select E501 --output-format json tests/unit \
+    | python3 -c "import json,sys; print(' '.join(sorted({x['filename'] for x in json.load(sys.stdin)})))")   # 48파일
+python3 experiments/static_analysis/e501_profile.py \
+    --json reports/static-analysis/e501-profile.json --md reports/static-analysis/e501-profile.md   # 2,167건 · 144파일 · 10폴더
+python3 experiments/static_analysis/baseline_ratchet.py --update-baseline
+python3 experiments/static_analysis/bucket_budget.py --policy experiments/static_analysis/bucket_policy.json \
+    --json reports/static-analysis/bucket-budget.json --md reports/static-analysis/bucket-budget.md   # 283 / 758 / 2,439 PASS
+```
+
+| 파일 | 전 | 후 | 감축 | 줄 수 |
+|---|---|---|---|---|
+| test_gate_verdict.py | 46 | 4 | −42 | 379 → 542 |
+| test_profiles.py | 50 | 15 | −35 | 457 → 522 |
+| test_overdispersed_gate.py | 34 | 7 | −27 | 394 → 498 |
+| test_experiments.py | 19 | 2 | −17 | 202 → 261 |
+| test_fault_proxy.py | 22 | 5 | −17 | 342 → 386 |
+| test_multi_sequential_gate.py | 24 | 7 | −17 | 315 → 367 |
+| test_compound_refreeze.py | 18 | 2 | −16 | 330 → 426 |
+| test_physical_ai_qa.py | 19 | 3 | −16 | 362 → 416 |
+| test_drift_screen_v2.py | 15 | 0 | −15 | 306 → 379 |
+| test_cause_lead_time.py | 15 | 1 | −14 | 262 → 326 |
+| test_ros2_bridge.py | 17 | 3 | −14 | 253 → 304 |
+| test_freeze_drift_est.py | 19 | 6 | −13 | 343 → 390 |
+| test_shrunk_rho_gate.py | 13 | 0 | −13 | 290 → 329 |
+| test_wilson_gate.py | 13 | 0 | −13 | 496 → 620 |
+| test_nonlinear_closed_loop.py | 15 | 3 | −12 | 264 → 303 |
+| 나머지 33파일 | 320 | 121 | −199 | 7,940 → 8,914 |
+| **합계** | **659** | **179** | **−480** | **12,935 → 14,983** |
+
+- **ruff format 48파일 — 동작 변화 0**: 47파일 재작성 · 1파일(`test_safety_defaults_snapshot.py`, E501 4건) 그대로.
+  전후 `ast.dump` **48/48 동일**(독스트링 정규화 0파일) · `py_compile` OK · `pytest` 1,194 passed + 1 skipped(191.66 s).
+  659 → 179(−480, −72.8%), 줄 수 12,935 → 14,983(+15.8%), diff +3,098/−1,050(47파일).
+  **9파일이 0건**(test_drift_screen_v2 · test_shrunk_rho_gate · test_wilson_gate · test_sequential_gate ·
+  test_threat_model · test_wireless_layer_qa · test_rf_congestion · test_suite_cost · test_soak).
+- **부수 효과 · mypy 없음**: I001·UP 등 다른 규칙 변동 0(style 감소 = E501 480). `# type: ignore` 보정 0곳 —
+  포맷 뒤 mypy 458건과 코드별 분포(arg-type 84 · index 143 · assignment 81 …)가 전후 동일해 `type_bug` 758 유지.
+- **E501 2,647 → 2,167(−480)**: `tests/unit` 659 → 179(48 → 39파일). 폴더 순위 physical_ai 680 · wireless 500 ·
+  experiments 479 · **tests/unit 179(4위)** · fault_injector 125 · tests/keywords 90. 로드맵은 1순위 experiments(wrap 241) →
+  2순위 physical_ai(239) → 3순위 wireless(40) → 4순위 reports(5) → 5순위 tests/keywords(3) → 6순위 tests/unit(wrap 2·text 177).
+  wrap 1,003→533(−470) · text 1,625→1,615(−10) · leave 19 · 전각 1,114→1,056(−58, 48.7%) · 파일 153→144(−9).
+- **tests/unit 남은 179건**: 독스트링 134 · 주석 37 · 문자열 5 · f-string 1 · 호출 1 · 시그니처 1(assert 222→0 · wrap 472→2).
+- **정책·기준선**: `bucket_policy.json` style 2,919 → 2,439(cap/target 동일, per_tool ruff 2,439 · per_folder tests 889→409) ·
+  `baseline_gated_total` 3,960 → 3,480. `baseline.json` gated 3,480 · raw 12,134 · source 2,899 · test_idiom 8,654 ·
+  test 581(ruff raw 7,194 · gated 2,867 = 2,343 + 524 · bandit raw 4,482 · assert 제외 4,327).
+  계약 테스트 `test_bucket_budget.py`(2,439/3,480 · type_bug 758) · `test_e501_profile.py`(2,167 · 144파일 · 10폴더 ·
+  533/1,615/19 · 전각 1,056 · physical_ai 680 1위 · wireless 500 2위 · experiments 479 3위 · tests/unit 179 4위 ·
+  로드맵 1순위 experiments · 2순위 physical_ai) 갱신 — 새 assert 4개로 test_idiom 8,646 → 8,654(+8).
+- **시리즈 결산(#1~#16)**: E501 4,870 → 2,167(−2,703, −55.5%) · style 5,360 → 2,439(−2,921, −54.5%) ·
+  gated 6,402 → 3,480(−2,922) · 레거시 억제 130건·46파일 → 14건·10파일 · 사유 14/14(100%) · critical 283 불변 ·
+  type_bug 762 → 758(mypy 462 → 458) · 억제 대장 14 → 25항목 일치 · JUnit 0 → 61 테스트케이스 · pytest 1,055 → 1,194.
+- **게이트 실측**: 래칫 PASS · 버킷 critical 283 · type_bug 758 · style 2,439 PASS(gated 3,480 · raw 12,134) ·
+  억제 대장 25=25 PASS · 레거시 14건·10파일 사유 14/0 불변 · strict PASS · JUnit 61/0/0/5.
+  로컬 전체 `pytest` 1,194 passed + 1 skipped(191.66 s) · 정적 단위 12파일 162 passed + 1 skipped(36.04 s).
+- **CI**: **Static analysis 런 `51559776431` success**(2e43153 · cppcheck 2.19.0 · strict PASS · bucket PASS 15.56 s ·
+  ratchet PASS 15.36 s · ledger 25=25 · legacy 14건·10파일 사유 14/0 · e501-profile 2,167건·144파일 · JUnit 61/0/0
+  suites 5) · **CI 런 `51559776439` success**(1번째 시도 · pytest 1,122 passed · 73 skipped = 1,195 in 116.60 s ·
+  GoogleTest 30/30 · Robot 24+27 · ROS2 docker e2e smoke PASS).
+
 ## 한계와 다음
 
 - 억제 대장은 관리 범위(`experiments/static_analysis`) 안의 주석 토큰만 센다. C 블록 주석이
@@ -1071,10 +1132,9 @@ python3 experiments/static_analysis/bucket_budget.py --policy experiments/static
   버전을 함께 남긴다). 래칫 비교는 규칙별 정확 일치라 ruff/mypy/bandit 버전을 올리는 커밋에서는
   `--update-baseline` 으로 기준선을 함께 갱신해야 한다. mypy repo 요약은 `--no-site-packages` 로
   설치 패키지 영향을 없애고 `--exclude experiments/static_analysis` 로 엄격 범위를 빼 로컬과 CI 수치를 같게 했다.
-- 다음 단계 후보: 남은 `E402` 8건(physical_ai · 사유 보강 유지) → `tests/unit`(659건·wrap 472 — 지금 로드맵 1순위) →
-  experiments(479건·wrap 241) → physical_ai 나머지(680건·wrap 239) 순으로 파일 묶음 단위 ruff format
-  (이번처럼 포맷 뒤 `ast.dump` 동일 확인과 독스트링 원문 보존 — ruff format 은 모듈·함수 독스트링 들여쓰기를 정규화한다),
-  f-string·독스트링 줄 나누기, C 뮤턴트를 GoogleTest 하네스로 확장, JUnit XML 을 PR annotation 으로 연결.
+- 다음 단계 후보(정적 분석 QA #16 으로 시리즈 종료): 남은 E501 2,167건 중 wrap 후보는 533건(24.6%)이고
+  1순위 experiments(479건·wrap 241) → 2순위 physical_ai(680건·wrap 239) → 3순위 wireless(500건·wrap 40) 순이다.
+  f-string·독스트링 줄 나누기, C 뮤턴트를 GoogleTest 하네스로 확장, JUnit XML 을 PR annotation 으로 연결도 남아 있다.
   CI `ros2 docker e2e smoke` 는 프로브 PASS 뒤 종료 시 rclpy 정리에서 간헐적으로 종료 코드 139 를 낼 수 있다
   (같은 커밋 재실행으로 통과 — 회귀와 구분해 로그의 `[e2e] PASS` 출력을 먼저 본다). 뮤테이션 비교는
   Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
