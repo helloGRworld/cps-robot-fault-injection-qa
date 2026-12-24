@@ -21,8 +21,8 @@
 | `baseline_ratchet.py` | 레거시 기준선 래칫 게이트 — scope(테스트/소스) 분리·테스트 `assert` 관용구 제외·우선순위 버킷 집계·`baseline.json` 대비 증가 시 FAIL |
 | `baseline.json` | 레거시 현재 기준선 — 분리 전(raw)과 분리 후(gated) 수치를 나란히 기록하고 `cleanup`(cppcheck 1건 정리) 이력 포함 |
 | `suppression_ledger.py` | 억제 주석(`cppcheck-suppress`·`# noqa`·`# nosec`)을 COMMENT 토큰에서만 스캔해 대장과 대조 — 미등록·만료·사유 누락·필드 누락·날짜 오류·stale·TTL 초과 시 FAIL(종료 코드 1) |
-| `suppressions.json` | 억제 관리 대장(schema 1) — `scope`(experiments/static_analysis) · `policy.ttl_limit_days` 365 · 항목 23개(`tool`·`rule_id`·`file`·`reason`·`owner`·`created_on`·`expires_on`) |
-| `legacy_suppressions_report.py` | 관리 범위 밖 레거시 억제 주석(#4 기준 130건 · 46파일 → #5 웨이브 1·#7 E731·#8 E402 웨이브 2 정리 후 67건 · 27파일)을 규칙·디렉터리 버킷·사유 유무로 집계하고 점진 등록 웨이브를 매기는 정보성 리포트(비차단) |
+| `suppressions.json` | 억제 관리 대장(schema 1) — `scope`(experiments/static_analysis) · `policy.ttl_limit_days` 365 · 항목 25개(`tool`·`rule_id`·`file`·`reason`·`owner`·`created_on`·`expires_on`) |
+| `legacy_suppressions_report.py` | 관리 범위 밖 레거시 억제 주석(#4 기준 130건 · 46파일 → #5 웨이브 1·#7 E731·#8 E402 웨이브 2·#9 E402 웨이브 3 정리 후 14건 · 10파일)을 규칙·디렉터리 버킷·사유 유무로 집계하고 점진 등록 웨이브를 매기는 정보성 리포트(비차단) |
 | `misra_probe.py` | `cppcheck --addon=misra` 실측 프로브 — 실행 가능 여부·규칙 ID별 참고 매핑·규칙 텍스트 부재 한계를 정보성으로 기록(비차단, 인증 아님) |
 | `mutation_compare.py` | 정적 vs 동적(뮤테이션) 검출 비교 — 뮤턴트 12종을 ruff·mypy `--strict`·bandit 과 pytest 단위 테스트로 각각 실측해 4사분면(정적만·동적만·둘 다·생존) 행렬을 판정(정적 분석 QA #5) |
 | `mutation_samples/python/` | 뮤턴트 12종(`m01`~`m12`)과 뮤턴트별 pytest 테스트 12파일 — 표본·테스트 모두 억제 주석 없음 |
@@ -31,6 +31,7 @@
 | `bucket_budget.py` | 래칫 버킷별 예산 게이트 — critical_security(zero_growth) · type_bug(capped) · style(budget) 정책을 `bucket_policy.json` 으로 적용하고 도구·폴더·규칙별 상한을 본다(정적 분석 QA #6) |
 | `bucket_policy.json` | 버킷별 정책(schema 1) — 기준선·상한·감축 목표와 도구·폴더·규칙별 상한(목록에 없는 항목은 상한 0으로 간주) |
 | `static_junit.py` | 게이트 결과 JSON 5종(ratchet·bucket-budget·suppression-ledger·mutation-compare·c-mutation-compare)을 표준 JUnit XML 하나로 접는 비차단 리포터 — 종료 코드 0(쓰기 실패만 2), 리포트 누락은 skipped·깨진 JSON은 failure(정적 분석 QA #8) |
+| `e501_profile.py` | E501 장문 라인(88자 초과) 분포 분석 — ruff E501 JSON 과 토큰 인덱스로 줄마다 패턴(주석·독스트링·f-string·문자열·assert·호출/리터럴·시그니처·import·URL·억제 주석)을 분류하고 폴더별 정리 난이도(줄바꿈 후보·주석/문자열·그대로)와 우선순위 로드맵을 내는 정보성 리포트(비차단, 종료 코드 0, 쓰기 실패만 2)(정적 분석 QA #9) |
 
 ## 도구별 역할과 검출 범주
 
@@ -651,6 +652,73 @@ python3 experiments/static_analysis/legacy_suppressions_report.py \
   Robot suites 24+27 · ROS2 docker e2e smoke). attempt 1 은 `test_physical_ai_qa` 2건이 실행 시간
   타이밍으로 실패(2 failed · 1,100 passed · 72 skipped)해 같은 커밋을 재실행해 success였다.
 
+
+## E501 분포 분석·E402 웨이브 3 — 정적 분석 QA #9
+
+#8 에서 "실제로 필요하다"고 남긴 E402 61건 중 53건을 `sys.path` 부트스트랩 인라인으로 없애고
+(→ 8건, physical_ai 4파일은 사유 보강), style 버킷 대부분(4,867건)인 E501 장문 라인을
+폴더·패턴·정리 난이도로 분류하는 `e501_profile.py` 를 추가했다.
+
+```bash
+python3 experiments/static_analysis/e501_profile.py \
+    --json reports/static-analysis/e501-profile.json --md reports/static-analysis/e501-profile.md   # 4,867건 · 154파일 · 10폴더
+python3 experiments/static_analysis/legacy_suppressions_report.py \
+    --json reports/static-analysis/legacy-suppressions.json --md reports/static-analysis/legacy-suppressions.md   # 14건 · 10파일
+python3 experiments/static_analysis/suppression_ledger.py --ledger experiments/static_analysis/suppressions.json \
+    --json reports/static-analysis/suppression-ledger.json --md reports/static-analysis/suppression-ledger.md --repo-audit   # 25 = 25 PASS
+```
+
+| 폴더 | 건수 | 파일 | 줄바꿈 후보 | 주석·문자열 | 그대로 | 주요 패턴 |
+|---|---|---|---|---|---|---|
+| experiments/physical_ai | 1,741 | 26 | 1,262 | 464 | 15 | 호출·리터럴 |
+| experiments/wireless | 1,392 | 52 | 743 | 632 | 17 | 호출·리터럴 |
+| tests/unit | 659 | 48 | 472 | 187 | 0 | assert |
+| experiments | 486 | 15 | 244 | 233 | 9 | 호출·리터럴 |
+| fault_injector | 194 | 3 | 54 | 131 | 9 | 독스트링 |
+| tests/e2e | 110 | 5 | 65 | 44 | 1 | 독스트링 |
+| tests/keywords | 104 | 1 | 13 | 91 | 0 | 독스트링 |
+| reports | 81 | 1 | 34 | 34 | 13 | 호출·리터럴 |
+| sim | 70 | 2 | 43 | 23 | 4 | 호출·리터럴 |
+| docker/e2e | 30 | 1 | 22 | 8 | 0 | 호출·리터럴 |
+
+- **E402 웨이브 3 — 부트스트랩 인라인 53건 제거**: ruff 0.17.8 의 E402 는 `sys.path.insert(...)`
+  직후 import 를 허용한다. 그동안 E402 가 났던 이유는 부트스트랩 앞의 `ROOT = Path(__file__)...`
+  대입문이라, 그 대입을 `sys.path` 식 안으로 인라인하고(뒤에서 ROOT 를 쓰는 파일은 import 블록
+  뒤로 대입을 옮김) 18파일 53건을 지웠다 — `experiments/wireless/day18~25` 8파일 26 ·
+  `experiments` 8파일 21 · `tests` 2파일 6(`RobotSimLibrary.py` 는 `try/except ImportError` robot
+  import 블록을 fault_injector·sim import 뒤로 이동). 동작 변경 0 · `py_compile` OK · 저장소 전체
+  ruff E402 는 기존 physical_ai 10건 그대로.
+- **physical_ai 8건은 유지·사유 보강**: 4파일은 import 전에 `sys.dont_write_bytecode = True`
+  대입이 있어 인라인해도 E402 가 1→3~4건으로 늘었다. 억제를 유지하되 88자 제한 때문에 import
+  를 괄호로 나눠 첫 줄에 `# noqa: E402 - sys.dont_write_bytecode 설정 뒤 부트스트랩 임포트`
+  사유를 붙였다.
+- **범위 밖 레거시 억제 67건·27파일 → 14건·10파일**: E402 61→8(22→4파일) · BLE001 4 ·
+  B018 1 · SLF001 1, 사유 있음 7→13 / 없음 60→1(92.9%), 웨이브 [61, 5, 1] → [8, 5, 1],
+  버킷은 experiments/physical_ai 8 · experiments/wireless 4(BLE001) · experiments 1(SLF001) ·
+  tests/unit 1(B018). 계약 테스트 `test_legacy_suppressions_report.py` 를 새 수치로 갱신.
+- **`e501_profile.py`**: ruff `--select E501 --output-format json` + `tokenize`(주석 열 · 독스트링 행 ·
+  Py3.12 `FSTRING_START`/`FSTRING_END` 행 · 여러 줄 문자열 행)로 줄마다 패턴 10종을 분류 — 호출·리터럴
+  2,515(51.7%) · 독스트링 877(18.0%) · f-string 738(15.2%) · assert 256 · 시그니처 176 · 문자열 125 ·
+  주석 107 · 기타 51 · 억제 주석 17 · import 5. 난이도는 줄바꿈 후보 2,952(60.7%) · 주석·문자열
+  정리 1,847(37.9%) · 그대로 두기 68(1.4%), 폭은 최소 89 · 중앙 96 · p90 115 · 최대 347이며
+  한글 전각 폭 때문만 88자 초과인 줄이 1,425건(29.3%). 정보성(비차단, 종료 코드 0, 쓰기 실패만 2).
+- **단위 테스트 21건 추가(`tests/unit/test_e501_profile.py`)**: ruff JSON 파싱 2 · 토큰 인덱스 5 ·
+  패턴 분류 5 · 헬퍼 1 · 집계·로드맵 4 · 마크다운 1 · CLI 2 · 저장소 계약 1(4,867건·154파일·
+  10폴더, ruff 없으면 skip). `suppressions.json` 에 e501_profile 의 bandit B404·B603 을 SUP-024/025 로
+  등록해 대장 25 = 25 PASS, JUnit 은 61 테스트케이스(suppression-ledger 26). 새 assert 93건은
+  test_idiom 분리로 gated 6,190 불변(raw ruff 9,795→9,888 · bandit 4,374→4,467).
+- **워크플로**: `E501 profile` 단계(`if: always()`) · Publish step summary 에 `e501-profile.md` ·
+  단위 목록에 `test_e501_profile.py` · legacy 단계명 67→14건 · 헤더 주석 ⑬. 코드 커밋 `6d3f492` ·
+  워크플로 커밋 `0d27752`(Contents API PAT) · 테스트 수정 `b1760dc`.
+- **CI**: **Static analysis 런 `51523077772` success**(0d27752 · bucket PASS 11.55 s · ratchet PASS
+  11.22 s · ledger 25=25 · legacy 14건·10파일 · e501-profile 4,867건·154파일 · JUnit 61/0/0 ·
+  단위 162 passed·1 skipped). CI 런 `51523077789`(0d27752)는 pytest 잡에 ruff 가 없어
+  `test_repo_e501_profile_contract` 가 `FileNotFoundError` 로 실패(1 failed · 1,122 passed ·
+  72 skipped) → `shutil.which("ruff")` 부재 시 skip 가드를 넣은 `b1760dc` 에서 **Static analysis
+  런 `51523827038` success · CI 런 `51523826988` success**(1,122 passed·73 skipped = 1,195 ·
+  GoogleTest 30/30 · Robot 24+27 · e2e smoke). 로컬 전체 `pytest` 1,194 passed·1 skipped(194.44 s) ·
+  정적 단위 12파일 162 passed·1 skipped(32.63 s).
+
 ## 한계와 다음
 
 - 억제 대장은 관리 범위(`experiments/static_analysis`) 안의 주석 토큰만 센다. C 블록 주석이
@@ -669,6 +737,6 @@ python3 experiments/static_analysis/legacy_suppressions_report.py \
   버전을 함께 남긴다). 래칫 비교는 규칙별 정확 일치라 ruff/mypy/bandit 버전을 올리는 커밋에서는
   `--update-baseline` 으로 기준선을 함께 갱신해야 한다. mypy repo 요약은 `--no-site-packages` 로
   설치 패키지 영향을 없애고 `--exclude experiments/static_analysis` 로 엄격 범위를 빼 로컬과 CI 수치를 같게 했다.
-- 다음 단계 후보: 남은 `E402` 61건(`sys.path` 부트스트랩 정리·테스트 `conftest` 이동), C 뮤턴트를 GoogleTest 하네스로
-  확장, style 다음 감축 배치(`E501` 4,867 → 함수 분리·메시지 축약). 뮤테이션 비교는 Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
+- 다음 단계 후보: 남은 `E402` 8건(physical_ai · 사유 보강 유지), E501 줄바꿈 후보 첫 배치(physical_ai gate 시리즈 →
+  experiments/wireless → tests/unit), f-string·독스트링 줄 나누기, C 뮤턴트를 GoogleTest 하네스로 확장, JUnit XML 을 PR annotation 으로 연결. 뮤테이션 비교는 Python 12종만 다루고 정적 도구와 단위 테스트 중 하나의 축만 보므로
   커버리지 자체(브랜치·뮤테이션 스코어)를 재는 것이 아니다.

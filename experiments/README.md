@@ -1276,3 +1276,65 @@ python3 -m pytest tests/unit/test_static_junit.py tests/unit/test_legacy_suppres
   실행 시간 타이밍으로 실패(2 failed · 1,100 passed · 72 skipped)해 같은 커밋을 재실행해 success였다.
   로컬 전체 `pytest` **1,173 passed + 1 skipped**(190.02 s, c_mutation gcc skip) · 로컬 정적 단위
   11파일 **141 passed + 1 skipped**(32.07 s).
+
+## 43. E402 웨이브 3 와 E501 장문 라인 분포 분석 (정적 분석 QA #9)
+
+#8 에서 "sys.path 부트스트랩 직후 import라 필요하다"고 남긴 E402 61건을 다시 들여다봤다.
+ruff 0.17.8 의 E402 는 `sys.path.insert(...)` 직후 import 를 허용하는데, E402 가 났던 이유는
+부트스트랩 앞의 `ROOT = Path(__file__)...` 대입문 한 줄이었다. 그 대입을 `sys.path` 식 안으로
+인라인해 18파일 53건을 동작 변화 없이 지웠고, style 버킷 대부분(4,867건)인 E501 장문 라인을
+폴더·패턴·정리 난이도로 분류하는 `e501_profile.py` 를 더했다.
+
+```bash
+ruff check --select E402 --exclude experiments/static_analysis .   # 10건(기존 physical_ai numpy 줄) 그대로
+python3 experiments/static_analysis/e501_profile.py \
+    --json reports/static-analysis/e501-profile.json --md reports/static-analysis/e501-profile.md   # 4,867건 · 154파일 · 10폴더
+python3 experiments/static_analysis/legacy_suppressions_report.py \
+    --json reports/static-analysis/legacy-suppressions.json --md reports/static-analysis/legacy-suppressions.md   # 14건 · 10파일 (E402 8)
+python3 experiments/static_analysis/suppression_ledger.py --ledger experiments/static_analysis/suppressions.json \
+    --json reports/static-analysis/suppression-ledger.json --md reports/static-analysis/suppression-ledger.md --repo-audit   # 25 = 25 PASS
+python3 -m pytest tests/unit/test_e501_profile.py tests/unit/test_legacy_suppressions_report.py -q   # 29 passed
+```
+
+- **E402 웨이브 3 — 부트스트랩 인라인 53건 제거**: `experiments/wireless/day18~day25` 8파일 26건 ·
+  `experiments` 8파일 21건(`gate`·`quarantine`·`history_pairs`·`replay`·`s2_x_s3_combination`·
+  `default_contract`·`nightly_gate`·`verdict_audit`) · `tests` 2파일 6건(`test_keywords.py` ·
+  `RobotSimLibrary.py`, robot 데코레이터 try/except 블록을 import 블록 뒤로 이동) = 18파일 53건.
+  뒤에서 ROOT 를 쓰는 파일은 `ROOT = Path(__file__).resolve().parents[1]` 대입을 import 블록 뒤로
+  옮겼고, `history_pairs.py` 의 if 줄 주석은 윗줄로 옮겨 88자 안에 넣었다. `py_compile` OK ·
+  저장소 전체 ruff E402 는 기존 physical_ai 10건 그대로 · 래칫 gated 6,190 증가 0 · 버킷 283/759/5,148 불변.
+- **physical_ai 4파일 8건은 유지 + 사유 보강**: import 전에 `sys.dont_write_bytecode = True`
+  대입이 있어 인라인해도 E402 가 1→3~4건으로 늘었다. 억제는 유지하되 88자 제한 때문에 import 를
+  괄호로 나눠 첫 줄에 `# noqa: E402 - sys.dont_write_bytecode 설정 뒤 부트스트랩 임포트` 사유를 붙였다.
+- **범위 밖 레거시 억제 67건·27파일 → 14건·10파일**: E402 61→8건(22→4파일), BLE001 4 · B018 1 ·
+  SLF001 1 은 그대로, 사유 있음 7→13 / 없음 60→1(92.9%), 웨이브 [61, 5, 1] → [8, 5, 1], 버킷은
+  experiments/physical_ai 8 · experiments/wireless 4(BLE001) · experiments 1(SLF001) · tests/unit 1(B018).
+- **`e501_profile.py` — E501 4,867건 분포 분석**: ruff `--select E501 --output-format json` 을 읽고
+  파일마다 `tokenize` 인덱스(주석 열 · 독스트링 행 · Py3.12 `FSTRING_START`/`FSTRING_END` 행 ·
+  여러 줄 문자열 행)로 줄마다 패턴을 분류한다 — 호출·리터럴 2,515(51.7%) · 독스트링 877(18.0%) ·
+  f-string 738(15.2%) · assert 256(5.3%) · 시그니처 176(3.6%) · 문자열 125 · 주석 107 · 기타 51 ·
+  억제 주석 17 · import 5. 난이도는 줄바꿈 후보 2,952(60.7%) · 주석·문자열 정리 1,847(37.9%) ·
+  그대로 두기 68(1.4%). 폭은 최소 89 · 중앙 96 · p90 115 · 최대 347이고 89~100 구간이 3,227건(66.3%),
+  글자 수는 88 이하인데 한글 전각 폭 때문에만 넘는 줄이 1,425건(29.3%)이다. 폴더 상위는
+  experiments/physical_ai 1,741 · experiments/wireless 1,392 · tests/unit 659 · experiments 486(4폴더 87.9%),
+  1순위 정리 대상은 줄바꿈 후보가 과반인 physical_ai(1,262) · wireless(743) · tests/unit(472) ·
+  experiments(244) · tests/e2e(65) 이다. 이번 편은 분석·로드맵까지만 하고 코드는 고치지 않아 style 5,148 PASS 그대로.
+- **단위 테스트 21건 추가(`tests/unit/test_e501_profile.py`)**: ruff JSON 파싱 2 · 토큰 인덱스 5 ·
+  패턴 분류 5 · 헬퍼 1 · 집계·로드맵 4 · 마크다운 1 · CLI 2 · 저장소 계약 1(4,867건·154파일·10폴더 ·
+  난이도 2,952/1,847/68 · 전각 1,425 · 1순위 physical_ai, ruff 없으면 skip). `suppressions.json` 에
+  e501_profile 의 bandit B404·B603 을 SUP-024/025 로 등록해 대장 25 = 25 PASS(by_tool bandit 10),
+  JUnit 은 61 테스트케이스(suppression-ledger 26). `test_legacy_suppressions_report.py` ·
+  `test_suppression_ledger.py` 계약 갱신. 새 assert 93건은 test_idiom 분리로 gated 6,190 불변, raw 만
+  ruff 9,795→9,888 · bandit 4,374→4,467.
+- **워크플로**: `E501 profile` 단계(`if: always()`, 비차단) · Publish step summary 에 `e501-profile.md` ·
+  단위 목록에 `test_e501_profile.py` · legacy 단계명 67→14건 · 헤더 주석 ⑬. 코드 커밋 `6d3f492` ·
+  워크플로 커밋 `0d27752`(Contents API PAT) · 테스트 수정 `b1760dc`.
+- **CI**: **Static analysis 런 `51523077772` success**(0d27752 · cppcheck 2.19.0 · strict PASS ·
+  bucket PASS 11.55 s · ratchet PASS 11.22 s · ledger 25=25 · legacy 14건·10파일 · e501-profile
+  4,867건·154파일 · JUnit `tests=61 failures=0 errors=0 skipped=0 suites=5` · 단위 162 passed·1 skipped).
+  CI 런 `51523077789`(0d27752)는 pytest 잡에 ruff 가 없어 `test_repo_e501_profile_contract` 가
+  `FileNotFoundError: 'ruff'` 로 실패(1 failed · 1,122 passed · 72 skipped) → `shutil.which("ruff")`
+  부재 시 skip 가드를 넣은 `b1760dc` 에서 **Static analysis 런 `51523827038` success · CI 런
+  `51523826988` success**(1,122 passed · 73 skipped = 1,195 · GoogleTest 30/30 · Robot suites 24+27 ·
+  ROS2 docker e2e smoke). 로컬 전체 `pytest` **1,194 passed + 1 skipped**(194.44 s) · 로컬 정적 단위
+  12파일 **162 passed + 1 skipped**(32.63 s).
