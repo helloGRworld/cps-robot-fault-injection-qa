@@ -11,11 +11,15 @@
 |---|---|
 | `c_samples/buggy_samples.c` | 결함 7범주(Null 역참조·배열 경계·미초기화·버퍼 경계·음수 시프트·메모리 누수·0 나눗셈)를 담은 C 샘플 |
 | `c_samples/fixed_samples.c` | 같은 결함을 없앤 수정본 + 정당한 억제 예시 1건(`cppcheck-suppress unreadVariable` + 사유 주석) |
+| `c_samples/advanced_buggy.c` | 심화 결함 7종 — `pointerSize`(sizeof pointer) · `deallocuse`(UAF) · `doubleFree` · `returnDanglingLifetime`(스택 주소 반환) · `knownConditionTrueFalse`(signed/unsigned 래핑 검사) · `unsignedLessThanZero` · `memsetValueOutOfRange` |
+| `c_samples/advanced_fixed.c` | 심화 결함 7종을 고친 수정본 — cppcheck 0건 |
 | `python_samples/buggy_samples.py` | ruff·mypy·bandit 이 각각 잡는 Python 결함 패턴(미사용 import/변수, 맨 except, 가변 기본 인자, 하드코딩 비밀번호, pickle, eval, shell=True, `/tmp`, 타입 오류) |
 | `python_samples/fixed_samples.py` | 수정본 — 세 도구 모두 0건(정당한 `# nosec` + `# noqa` 억제 2건, 사유 주석 포함) |
-| `gate_static.py` | 도구 실행·출력 파싱(XML/JSON/JSONL)·기대 검출 행렬 판정·`reports/static-analysis/run.json` 저장 |
+| `gate_static.py` | 도구 실행·출력 파싱(XML/JSON/JSONL)·기대 검출 행렬 판정·`reports/static-analysis/run.json` 저장(`--advanced-only`는 심화 C 샘플만 검사) |
 | `baseline_ratchet.py` | 레거시 기준선 래칫 게이트 — scope(테스트/소스) 분리·테스트 `assert` 관용구 제외·우선순위 버킷 집계·`baseline.json` 대비 증가 시 FAIL |
 | `baseline.json` | 레거시 현재 기준선 — 분리 전(raw)과 분리 후(gated) 수치를 나란히 기록하고 `cleanup`(cppcheck 1건 정리) 이력 포함 |
+| `suppression_ledger.py` | 억제 주석(`cppcheck-suppress`·`# noqa`·`# nosec`)을 COMMENT 토큰에서만 스캔해 대장과 대조 — 미등록·만료·사유 누락·필드 누락·날짜 오류·stale·TTL 초과 시 FAIL(종료 코드 1) |
+| `suppressions.json` | 억제 관리 대장(schema 1) — `scope`(experiments/static_analysis) · `policy.ttl_limit_days` 365 · 항목 14개(`tool`·`rule_id`·`file`·`reason`·`owner`·`created_on`·`expires_on`) |
 
 ## 도구별 역할과 검출 범주
 
@@ -59,6 +63,56 @@ cppcheck 출력의 `cwe` 필드로 CWE 참고 매핑을 함께 남긴다(예: `n
    사유가 코드에 남는 "의도된 예외"뿐이며, `gate_static.py` 가 사유 주석 유무까지 확인한다
    (`check_suppression_example`).
 
+## 심화 C 결함 7종 — cppcheck(정적 분석 QA #3)
+
+기존 `buggy_samples.c` 7범주와 겹치지 않는 임베디드·전장 다발 결함 7종을
+`c_samples/advanced_buggy.c` 에 담았다. 기대 ID 7개는 `gate_static.py` 의
+`ADVANCED_CPPCHECK_IDS` 에 박아 두고 `--advanced-only` 로 검사한다(수정본 0건).
+
+| # | 결함 | 규칙 ID | CWE | 수정 요지 |
+|---|---|---|---|---|
+| 1 | `sizeof(pointer)` 오용 — 매개변수 포인터의 크기(8B)만 memset | `pointerSize` | 467 | `count * sizeof(*buf)` |
+| 2 | 해제 후 사용(use-after-free) — free 뒤 역참조 | `deallocuse` | 416 | 해제 전에 값을 꺼내 둠 |
+| 3 | 이중 해제(double free) — 오류 경로 + 공통 경로 | `doubleFree` | 415 | 오류 경로 즉시 반환 |
+| 4 | 스택 주소 반환 — 지역 변수 `&sample` 반환 | `returnDanglingLifetime` | 562 | 호출자 포인터에 기록 |
+| 5 | signed/unsigned 래핑 검사 — `total < (unsigned)len` 항상 거짓 | `knownConditionTrueFalse` | 570 | 덧셈 전 상한 검사 |
+| 6 | `unsigned < 0` 비교 — 부호 없는 값이 0보다 작을 수 없다 | `unsignedLessThanZero` | 570 | `== 0u` 비교 |
+| 7 | memset 채움값 범위 초과 — 256은 unsigned char 에 못 들어감 | `memsetValueOutOfRange` | 686 | `0xFF` |
+
+- **버전 호환 확인**: cppcheck 2.16.2(구버전 확인용)와 2.22.0(로컬)에서 같은 7개 ID·같은 건수로
+  검출됐고 수정본은 양쪽 0건이었다. `unsigned` 비교 한 줄은 2.22.0 이 `compareValueOutOfTypeRangeError`
+  로 바꿔 보고해 ID 가 갈렸으므로, 두 버전이 같은 ID 로 보고하는 래핑 검사 줄만 채택했다.
+  CI apt cppcheck 2.19.0 에서도 같은 7/7 검출·수정본 0건이다.
+
+## 오탐 억제 관리 대장(suppression ledger) — 정적 분석 QA #3
+
+억제 주석은 정적 분석을 조용히 무력화한다. 코드에서 사라진 정당한 억제, 오래돼 잊힌 억제,
+사유 없는 억제를 파일 조회로는 잡기 어렵다. `suppression_ledger.py` 는 관리 범위
+(`scope` = `experiments/static_analysis`) 안 모든 소스 파일의 **주석 토큰에서만**
+`# noqa` · `# nosec` · `cppcheck-suppress` 를 스캔해 대장(`suppressions.json`)과 대조한다.
+문자열 리터럴 안의 같은 글자는 세지 않는다(Python 은 `tokenize` COMMENT 토큰, C 는 문자열·문자
+리터럴을 건너뛴 주석 구간만 본다).
+
+| 판정 | 조건 | 종류 |
+|---|---|---|
+| FAIL | 코드에 있는데 대장에 없는 억제 주석 | `unregistered` |
+| FAIL | `expires_on` < 오늘 | `expired` |
+| FAIL | `reason` 이 비어 있음 | `missing_reason` |
+| FAIL | `owner`·`expires_on`·`file`·`tool`·`rule_id` 가 빈칸 | `missing_field` |
+| FAIL | `expires_on`·`created_on` 이 ISO 날짜가 아님 | `invalid_date` |
+| FAIL | 대장에만 있고 코드에서 사라졌거나 중복 등록 | `stale` |
+| FAIL | `expires_on - created_on` > `policy.ttl_limit_days`(365) | `ttl_exceeded` |
+| PASS | 전부 일치(중복 키는 차례대로 소비) | — |
+
+- **대장 스키마**: `scope`(스캔할 루트 상대경로 목록) · `policy.ttl_limit_days` · `entries`
+  각 항목은 `id` · `tool`(ruff/bandit/cppcheck) · `rule_id` · `file` · `reason` · `owner` ·
+  `created_on` · `expires_on`. 대조 키는 `(file, tool, rule_id)` 의 다중집합이라 줄 번호가
+  밀려도 같은 억제로 인식하고, 같은 키가 코드보다 많이 등록되면 남는 항목을 `stale` 로 잡는다.
+- **관리 범위 결정**: #1·#2 와 같은 원칙으로 엄격 게이트가 보는 `experiments/static_analysis`
+  만 차단 대상으로 두고, 범위 밖 레거시 억제는 `--repo-audit` 로 정보성만 센다(비차단, 실측
+  130건 · 46파일 — 모두 ruff). 관리 범위 안의 14건(bandit 6 · ruff 7 · cppcheck 1)은 모두 사유·
+  소유자·만료일을 대장에 올렸다.
+
 ## CI 게이트 설계 — 신규는 차단 · 레거시는 정보성 + 래칫
 
 | 층 | 대상 | 판정 | CI 동작 |
@@ -94,9 +148,20 @@ python3 experiments/static_analysis/baseline_ratchet.py \
 # 5) 기준선 갱신 (감소를 확인한 뒤에만)
 python3 experiments/static_analysis/baseline_ratchet.py --update-baseline
 
-# 6) 단위 테스트 (외부 도구 없이 파서·판정·샘플 계약·래칫 비교 검증)
+# 6) 심화 C 샘플 게이트 (advanced_buggy.c 7/7 검출 + advanced_fixed.c 0건)
+python3 experiments/static_analysis/gate_static.py --advanced-only \
+    --json reports/static-analysis/advanced.json --md reports/static-analysis/advanced.md
+
+# 7) 오탐 억제 관리 대장 게이트 (+ 관리 범위 밖 레거시 정보성 집계)
+python3 experiments/static_analysis/suppression_ledger.py \
+    --ledger experiments/static_analysis/suppressions.json \
+    --json reports/static-analysis/suppression-ledger.json \
+    --md reports/static-analysis/suppression-ledger.md --repo-audit
+
+# 8) 단위 테스트 (외부 도구 없이 파서·판정·샘플 계약·래칫 비교·억제 대장 검증)
 python3 -m pytest tests/unit/test_static_analysis_gate.py \
-    tests/unit/test_baseline_ratchet.py -q
+    tests/unit/test_baseline_ratchet.py tests/unit/test_suppression_ledger.py \
+    tests/unit/test_advanced_c_samples.py -q
 ```
 
 도구 설치(로컬 확인용): `pip install ruff mypy bandit cppcheck`(cppcheck 휠 2.22.0 포함) 또는
@@ -176,7 +241,40 @@ python3 experiments/static_analysis/baseline_ratchet.py \
   (`tests/unit/test_baseline_ratchet.py`: 경로 정규화·scope 분리·버킷·테스트 관용구 제외·증가 FAIL·
   감소 PASS + 권고·합계 동일 규칙 이동 FAIL·신규/소멸 규칙·JSON 왕복·CLI 진입점).
 
+### advanced — 심화 C 결함 7종(buggy vs fixed)
+
+| 도구 | 버전 | 버그본 검출 | 규칙별 | 누락 | 수정본 | 판정 |
+|---|---|---|---|---|---|---|
+| cppcheck | 2.22.0 (로컬) · 2.19.0 (CI) | 7건 | `pointerSize` · `deallocuse` · `doubleFree` · `returnDanglingLifetime` · `knownConditionTrueFalse` · `unsignedLessThanZero` · `memsetValueOutOfRange` 각 1 | 0 | **0건** | PASS |
+
+- 버그본 7줄 7ID·7건, 수정본 0건(0.71 s). CWE 참고 매핑: 467 · 416 · 415 · 562 ·
+  570(2종) · 686. 2.16.2(구버전 확인용)에서도 같은 7/7 검출·수정본 0건이었다.
+
+### suppression ledger — 오탐 억제 관리 대장
+
+| 항목 | 실측 |
+|---|---|
+| 관리 범위 | `experiments/static_analysis` |
+| 코드 억제 주석 | **14건** (bandit 6 · ruff 7 · cppcheck 1) |
+| 대장 항목 | **14건** (전부 일치, `(file, tool, rule_id)` 다중집합 대조) |
+| 위반 | unregistered 0 · expired 0 · missing_reason 0 · missing_field 0 · invalid_date 0 · stale 0 · ttl_exceeded 0 · invalid_entry 0 |
+| 관리 범위 밖(정보성) | 130건 · 46파일 (ruff 130) |
+| 단위 테스트 | 16건(`tests/unit/test_suppression_ledger.py`: 스캔 3 · 대조 10 · CLI 2 · 실제 저장소 계약 1) |
+
+- `suppressions.json` 14건은 모두 `created_on` 2026-12-24 · `expires_on` 2027-06-30(188일, 상한 365일 이내) ·
+  소유자 `static-analysis-qa` 로 등록했다. `baseline_ratchet.py` 의 `# noqa: E402` 에도 사유 주석을 붙였다.
+- `--repo-audit` 의 130건(ruff `# noqa` 130 · 46파일)은 레거시 개발 도구·차트 스크립트쪽이라
+  차단하지 않고 수치만 남긴다(래칫 원칙과 같음).
+
 ## 한계와 다음
+
+- 억제 대장은 관리 범위(`experiments/static_analysis`) 안의 주석 토큰만 센다. C 블록 주석이
+  여러 줄에 걸쳐 `cppcheck-suppress` 를 담는 특이한 형식은 줄 단위 스캔이라 놓칠 수 있고,
+  레거시 범위 밖 130건은 정보성 수치만 남긴다(점진적 등록 후보).
+- 심화 C 샘플은 7종이고, cppcheck ID 는 버전에 따라 갈릴 수 있다(`compareValueOutOfTypeRangeError`
+  vs `knownConditionTrueFalse` 사례) — 2.16.2·2.22.0 양쪽에서 같은 ID 로 나오는 것만 채택했다.
+- `--advanced-only` 는 cppcheck 만 돌린다. 다른 도구의 심화 샘플·`--addon=misra` 참고 매핑·
+  뮤테이션 실험은 다음 단계 후보다.
 
 - 샘플은 학습용으로 단순화한 코드이며 실제 펌웨어의 커널/RTOS·동시성(데이터 레이스)·DMA
   정렬 같은 결함은 다루지 않는다.

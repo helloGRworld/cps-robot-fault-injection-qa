@@ -966,3 +966,49 @@ CI 를 통과시키는 baseline/ratchet 게이트다. 그 전에 레거시 숫�
   · `ratchet.md` → Step Summary·아티팩트). 단위 테스트 16개(`tests/unit/test_baseline_ratchet.py`:
   경로 정규화 · scope 분리 · 버킷 · 테스트 관용구 제외 · 증가 FAIL · 감소 PASS+권고 · 합계 동일
   규칙 이동 FAIL · 신규/소멸 규칙 · JSON 왕복 · CLI). 전체 `pytest` 1,071 passed(1,055 + 16).
+
+## 37. cppcheck 심화 결함 7종 · 오탐 억제 관리 대장 CI 게이트 (정적 분석 QA #3)
+
+```bash
+python3 experiments/static_analysis/gate_static.py --advanced-only \
+    --json reports/static-analysis/advanced.json --md reports/static-analysis/advanced.md   # 7/7 검출 · 수정본 0건
+python3 experiments/static_analysis/suppression_ledger.py \
+    --ledger experiments/static_analysis/suppressions.json \
+    --json reports/static-analysis/suppression-ledger.json \
+    --md reports/static-analysis/suppression-ledger.md --repo-audit                          # 14/14 PASS · 범위 밖 130건
+python3 -m pytest tests/unit/test_suppression_ledger.py tests/unit/test_advanced_c_samples.py -q   # 16 + 6 passed
+```
+
+#1 은 C 결함 7범주(Null 역참조·배열 경계·미초기화·버퍼 경계·음수 시프트·메모리 누수·0 나눗셈)를
+`buggy_samples.c` 로, #2 는 레거시 기준선 래칫을 세웠다. #3 은 두 방향을 보탠다.
+
+- **cppcheck 심화 결함 7종(`c_samples/advanced_*.c`)**: `pointerSize`(함수 매개변수 `int *buf` 에
+  `sizeof(buf)` → 포인터 크기 8B 만 memset · CWE-467) · `deallocuse`(free 뒤 역참조 UAF · CWE-416) ·
+  `doubleFree`(오류 경로와 공통 경로에서 같은 포인터를 두 번 free · CWE-415) ·
+  `returnDanglingLifetime`(지역 변수 `&sample` 반환 · CWE-562) · `knownConditionTrueFalse`
+  (`int` 길이에 16을 더한 `unsigned` 래핑 검사가 항상 거짓 · CWE-570) · `unsignedLessThanZero`
+  (`attempts < 0` · CWE-570) · `memsetValueOutOfRange`(memset 채움값 256 · CWE-686). 기존 7 규칙 ID 와
+  겹치지 않고, cppcheck 2.16.2(구버전 확인)·2.22.0(로컬)·2.19.0(CI apt) 모두 버그본 7건/7ID ·
+  수정본 0건이다. `unsigned` 비교 한 줄은 2.22.0 이 `compareValueOutOfTypeRangeError` 로 바꿔
+  보고해 ID 가 갈렸으므로, 버전 간 같은 ID 로 나오는 래핑 검사 줄만 채택했다. `gate_static.py`
+  `--advanced-only` 가 `ADVANCED_CPPCHECK_IDS` 7개를 박고 판정한다.
+- **오탐 억제 관리 대장(`suppression_ledger.py` + `suppressions.json`)**: 코드 안의 모든 억제
+  주석(`cppcheck-suppress` · `# noqa` · `# nosec`)을 **주석 토큰에서만**(Python `tokenize` COMMENT,
+  C 는 문자열·문자 리터럴 밖 주석 구간) 스캔해 대장과 `(file, tool, rule_id)` 다중집합으로 대조한다.
+  미등록(`unregistered`) · 만료(`expired`) · 사유 누락(`missing_reason`) · 필수 필드 누락
+  (`missing_field`) · 날짜 형식(`invalid_date`) · stale(코드에서 사라짐 또는 중복 등록) ·
+  TTL 초과(`ttl_exceeded`, `policy.ttl_limit_days` 365) 중 하나라도 있으면 종료 코드 1 이다.
+  관리 범위는 #1·#2 와 같은 원칙으로 `experiments/static_analysis` 만 차단하고, 범위 밖 레거시는
+  `--repo-audit` 로 정보성만 센다.
+- **실측(2026-12-24, Linux x86_64 · CPython 3.12.16 · cppcheck 2.22.0 · ruff 0.17.8 · mypy 2.5.0 ·
+  bandit 1.9.4)**: 심화 버그본 **7건/7ID**(`deallocuse` · `doubleFree` · `knownConditionTrueFalse` ·
+  `memsetValueOutOfRange` · `pointerSize` · `returnDanglingLifetime` · `unsignedLessThanZero` 각 1) →
+  수정본 **0건** PASS(0.71 s). 억제 대장 **14건**(bandit 6 · ruff 7 · cppcheck 1) = 대장 14항목 전부
+  일치, 위반 0건 PASS · 관리 범위 밖 레거시 **130건/46파일**(ruff `# noqa` 130) 정보성. 14항목은 모두
+  소유자 `static-analysis-qa` · `created_on` 2026-12-24 · `expires_on` 2027-06-30(188일 ≤ 365일). 새
+  단위 테스트 22개(`test_suppression_ledger.py` 16: 스캔 3·대조 10·CLI 2·실제 저장소 계약 1,
+  `test_advanced_c_samples.py` 6: ID 계약·expect 마커·evaluate·CLI 스텁·통합) — assert 80개가
+  늘어 레거시 raw 는 ruff 9,477→9,557 · bandit 3,844→3,924 이지만 test scope assert 관용구로 빠져
+  래칫 게이트 대상은 **6,405건 그대로 PASS**(증가 0 · 감소 0). 전체 `pytest` **1,093 passed**
+  (기존 1,071 + 22). CI 워크플로 `.github/workflows/static-analysis.yml` 에 `cppcheck advanced`
+  (`--advanced-only`) · `suppression ledger` 단계와 단위 테스트 2파일을 추가했다.

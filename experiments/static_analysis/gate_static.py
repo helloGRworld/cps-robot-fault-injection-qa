@@ -10,6 +10,7 @@
        · mypy     : buggy 에서 5개 오류 코드 검출 · fixed 0건 (--strict)
        · bandit   : buggy 에서 6개 테스트 ID 검출 · fixed 0건
        · self     : gate_static.py 자신도 같은 ruff·mypy·bandit 엄격 설정으로 0건
+     ``--advanced-only`` 는 심화 C 샘플(advanced_*.c) 7개 규칙 ID 만 따로 검사한다.
   2) repo — 기존 레거시 폴더(experiments·sim·fault_injector·qa·tests·cpp)에 대한
      정보성 요약. 실패해도 종료 코드에 영향을 주지 않는다(CI 노이즈 방지).
 
@@ -96,6 +97,18 @@ REQUIRED_IDS: dict[str, tuple[str, ...]] = {
 SUPPRESSED_IN_FIXED: dict[str, str] = {
     "cppcheck-suppress unreadVariable": "사유:",
 }
+
+# 정적 분석 QA #3 — 심화 C 샘플(advanced_buggy.c)에서 반드시 검출돼야 하는 규칙 ID.
+# 기존 REQUIRED_IDS["cppcheck"] 7개와 겹치지 않는 심화 결함 7종이다.
+ADVANCED_CPPCHECK_IDS: tuple[str, ...] = (
+    "pointerSize",              # sizeof(pointer) 오용
+    "deallocuse",               # 해제 후 사용(use-after-free)
+    "doubleFree",               # 이중 해제
+    "returnDanglingLifetime",   # 지역 변수(스택) 주소 반환
+    "knownConditionTrueFalse",  # signed/unsigned 래핑 검사(항상 거짓)
+    "unsignedLessThanZero",     # unsigned < 0 비교
+    "memsetValueOutOfRange",    # memset 채움값 범위 초과
+)
 
 
 @dataclass(frozen=True)
@@ -477,6 +490,13 @@ def run_strict() -> dict[str, Any]:
     return {"tools": results, "suppression": suppression, "self": self_check, "ok": ok}
 
 
+def run_advanced() -> dict[str, Any]:
+    """심화 C 샘플(advanced_*.c)만 따로 검사한다(정적 분석 QA #3)."""
+    buggy = scan_cppcheck(C_DIR / "advanced_buggy.c")
+    fixed = scan_cppcheck(C_DIR / "advanced_fixed.c")
+    return evaluate_tool("cppcheck", buggy, fixed, ADVANCED_CPPCHECK_IDS)
+
+
 def run_repo_report() -> dict[str, Any]:
     """레거시 저장소 현황 요약(정보성 — 실패해도 게이트를 막지 않는다)."""
     report: dict[str, Any] = {}
@@ -562,6 +582,28 @@ def repo_markdown(repo: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def advanced_markdown(row: dict[str, Any], environment: dict[str, Any]) -> str:
+    """심화 C 샘플 게이트의 마크다운 요약."""
+    ver = environment["tools"].get("cppcheck") or "없음"
+    verdict = "PASS" if row["ok"] else "FAIL"
+    missing = ",".join(row["missing_ids"]) or "-"
+    lines = [f"### cppcheck 심화 결함 샘플 게이트 — {verdict}", ""]
+    lines.append("| 대상 | 검출 | 규칙별 | 누락 | 판정 |")
+    lines.append("|---|---|---|---|---|")
+    lines.append(
+        f"| advanced_buggy.c | {row['buggy_total']} | "
+        f"{_fmt_counts(row['buggy_by_id'])} | {missing} | {verdict} |"
+    )
+    lines.append(
+        f"| advanced_fixed.c | {row['fixed_total']} | "
+        f"{_fmt_counts(row['fixed_by_id'])} | - | "
+        f"{'PASS' if row['fixed_total'] == 0 else 'FAIL'} |"
+    )
+    lines.append("")
+    lines.append(f"- cppcheck 버전: {ver}")
+    return "\n".join(lines) + "\n"
+
+
 def collect_environment() -> dict[str, Any]:
     """실행 환경(버전) 기록 — 글의 수치는 이 값을 함께 적는다."""
     return {
@@ -585,6 +627,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument(
         "--repo-only", action="store_true",
         help="strict 게이트 없이 레거시 저장소 정보성 요약만 돌린다",
+    )
+    ap.add_argument(
+        "--advanced-only", action="store_true",
+        help="strict 대신 심화 C 샘플(advanced_*.c) 게이트만 돌린다",
     )
     ap.add_argument(
         "--json", dest="json_path", default=str(DEFAULT_JSON),
@@ -612,13 +658,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     md_parts: list[str] = []
 
     exit_code = 0
-    if not args.repo_only:
+    if args.advanced_only:
+        advanced = run_advanced()
+        payload["advanced"] = advanced
+        md_parts.append(advanced_markdown(advanced, environment))
+        exit_code = 0 if advanced["ok"] else 1
+    elif not args.repo_only:
         strict = run_strict()
         payload["strict"] = strict
         md_parts.append(strict_markdown(strict, environment))
         exit_code = 0 if strict["ok"] else 1
 
-    if args.repo_report or args.repo_only:
+    if (args.repo_report or args.repo_only) and not args.advanced_only:
         repo = run_repo_report()
         payload["repo"] = repo
         md_parts.append(repo_markdown(repo))

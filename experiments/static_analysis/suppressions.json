@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "scope": [
+    "experiments/static_analysis"
+  ],
+  "policy": {
+    "ttl_limit_days": 365,
+    "note": "억제는 규칙 ID 단위로 좁히고, 사유·소유자·만료일을 남긴다. 만료일은 등록일로부터 ttl_limit_days 이내여야 한다."
+  },
+  "entries": [
+    {
+      "id": "SUP-001",
+      "tool": "ruff",
+      "rule_id": "E402",
+      "file": "experiments/static_analysis/baseline_ratchet.py",
+      "reason": "스크립트로 직접 실행할 때 프로젝트 루트를 sys.path에 넣은 뒤 gate_static을 불러온다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-002",
+      "tool": "ruff",
+      "rule_id": "BLE001",
+      "file": "experiments/static_analysis/baseline_ratchet.py",
+      "reason": "도구 실패를 삼키면 게이트가 헛돌므로 실패를 기록한 뒤 RuntimeError로 게이트를 세운다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-003",
+      "tool": "cppcheck",
+      "rule_id": "unreadVariable",
+      "file": "experiments/static_analysis/c_samples/fixed_samples.c",
+      "reason": "IRQ 상태 레지스터는 읽기 자체가 클리어 부수효과라 값을 쓰지 않지만 휘발성 읽기를 유지해야 한다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-004",
+      "tool": "bandit",
+      "rule_id": "B404",
+      "file": "experiments/static_analysis/gate_static.py",
+      "reason": "외부 정적 분석 도구를 자식 프로세스로 실행하려면 subprocess import가 필요하다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-005",
+      "tool": "bandit",
+      "rule_id": "B405",
+      "file": "experiments/static_analysis/gate_static.py",
+      "reason": "신뢰할 수 있는 로컬 cppcheck가 방금 만든 결과만 XML로 읽는다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-006",
+      "tool": "ruff",
+      "rule_id": "N817",
+      "file": "experiments/static_analysis/gate_static.py",
+      "reason": "xml.etree.ElementTree의 관용 별칭 ET로 import 폭을 줄인다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-007",
+      "tool": "bandit",
+      "rule_id": "B314",
+      "file": "experiments/static_analysis/gate_static.py",
+      "reason": "로컬 cppcheck XML 출력만 파싱하며 외부 입력이 아니다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-008",
+      "tool": "ruff",
+      "rule_id": "S314",
+      "file": "experiments/static_analysis/gate_static.py",
+      "reason": "로컬 cppcheck XML 출력만 파싱하며 외부 입력이 아니다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-009",
+      "tool": "bandit",
+      "rule_id": "B603",
+      "file": "experiments/static_analysis/gate_static.py",
+      "reason": "셸을 거치지 않고 인자 배열로만 자식 프로세스를 실행한다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-010",
+      "tool": "ruff",
+      "rule_id": "S603",
+      "file": "experiments/static_analysis/gate_static.py",
+      "reason": "셸을 거치지 않고 인자 배열로만 자식 프로세스를 실행한다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-011",
+      "tool": "ruff",
+      "rule_id": "BLE001",
+      "file": "experiments/static_analysis/gate_static.py",
+      "reason": "레거시 정보성 요약이라 도구 실패를 기록만 하고 계속 진행한다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-012",
+      "tool": "bandit",
+      "rule_id": "B404",
+      "file": "experiments/static_analysis/python_samples/fixed_samples.py",
+      "reason": "셸 없이 인자 배열로 진단 도구를 실행하려면 subprocess import가 필요하다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-013",
+      "tool": "bandit",
+      "rule_id": "B603",
+      "file": "experiments/static_analysis/python_samples/fixed_samples.py",
+      "reason": "셸을 거치지 않고 인자 배열로만 진단 도구를 실행한다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "id": "SUP-014",
+      "tool": "ruff",
+      "rule_id": "S603",
+      "file": "experiments/static_analysis/python_samples/fixed_samples.py",
+      "reason": "셸을 거치지 않고 인자 배열로만 진단 도구를 실행한다.",
+      "owner": "static-analysis-qa",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-06-30"
+    }
+  ]
+}

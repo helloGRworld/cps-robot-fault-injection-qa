@@ -32,6 +32,7 @@ ROOT = HERE.parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+# 사유: 프로젝트 루트를 sys.path에 추가한 뒤 import한다.
 from experiments.static_analysis import gate_static as GS  # noqa: E402
 
 SCHEMA_VERSION = 1
