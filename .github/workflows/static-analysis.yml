@@ -20,6 +20,8 @@ name: Static analysis
 #              정책을 bucket_policy.json 으로 적용하고 도구·폴더·규칙별 상한을 본다(정적 분석 QA #6).
 #   ⑫ junit  : 게이트 결과 JSON 5종(ratchet·bucket-budget·suppression-ledger·mutation-compare·
 #              c-mutation-compare)을 표준 JUnit XML 하나로 접어 아티팩트로 올린다(정적 분석 QA #8).
+#   ⑬ e501   : E501 장문 라인(88자 초과)을 폴더·패턴·정리 난이도(줄바꿈 후보·주석/문자열·그대로)로
+#              분류하고 정리 우선순위 로드맵을 내는 정보성 리포트(비차단, 정적 분석 QA #9).
 # 산출물은 reports/static-analysis/ 에 남기고 아티팩트로 올린다.
 
 on:
@@ -107,11 +109,18 @@ jobs:
             --json reports/static-analysis/misra-probe.json \
             --md reports/static-analysis/misra-probe.md
 
-      - name: Legacy suppressions report — 범위 밖 67건 분류 (정보성 · 비차단)
+      - name: Legacy suppressions report — 범위 밖 14건 분류 (정보성 · 비차단)
         run: |
           python experiments/static_analysis/legacy_suppressions_report.py \
             --json reports/static-analysis/legacy-suppressions.json \
             --md reports/static-analysis/legacy-suppressions.md
+
+      - name: E501 profile — 장문 라인 폴더·패턴 분포 (정보성 · 비차단)
+        if: always()
+        run: |
+          python experiments/static_analysis/e501_profile.py \
+            --json reports/static-analysis/e501-profile.json \
+            --md reports/static-analysis/e501-profile.md
 
       - name: Mutation compare — 정적 vs 동적 검출 4사분면 (뮤턴트 12종)
         if: always()
@@ -166,12 +175,12 @@ jobs:
             --out reports/static-analysis/static-analysis-junit.xml
 
       - name: Unit tests (gate parsers, matrix, sample contract, ratchet compare, ledger, junit)
-        run: python -m pytest tests/unit/test_static_analysis_gate.py tests/unit/test_baseline_ratchet.py tests/unit/test_suppression_ledger.py tests/unit/test_advanced_c_samples.py tests/unit/test_advanced_py_samples.py tests/unit/test_legacy_suppressions_report.py tests/unit/test_misra_probe.py tests/unit/test_mutation_compare.py tests/unit/test_c_mutation_compare.py tests/unit/test_bucket_budget.py tests/unit/test_static_junit.py -q
+        run: python -m pytest tests/unit/test_static_analysis_gate.py tests/unit/test_baseline_ratchet.py tests/unit/test_suppression_ledger.py tests/unit/test_advanced_c_samples.py tests/unit/test_advanced_py_samples.py tests/unit/test_legacy_suppressions_report.py tests/unit/test_misra_probe.py tests/unit/test_mutation_compare.py tests/unit/test_c_mutation_compare.py tests/unit/test_bucket_budget.py tests/unit/test_static_junit.py tests/unit/test_e501_profile.py -q
 
       - name: Publish step summary
         if: always()
         run: |
-          for f in reports/static-analysis/summary.md reports/static-analysis/advanced.md reports/static-analysis/advanced-python.md reports/static-analysis/misra-probe.md reports/static-analysis/legacy-suppressions.md reports/static-analysis/mutation-compare.md reports/static-analysis/c-mutation-compare.md reports/static-analysis/repo-summary.md reports/static-analysis/ratchet.md reports/static-analysis/bucket-budget.md reports/static-analysis/suppression-ledger.md; do
+          for f in reports/static-analysis/summary.md reports/static-analysis/advanced.md reports/static-analysis/advanced-python.md reports/static-analysis/misra-probe.md reports/static-analysis/legacy-suppressions.md reports/static-analysis/mutation-compare.md reports/static-analysis/c-mutation-compare.md reports/static-analysis/repo-summary.md reports/static-analysis/ratchet.md reports/static-analysis/bucket-budget.md reports/static-analysis/suppression-ledger.md reports/static-analysis/e501-profile.md; do
             if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
           done
 
