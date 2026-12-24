@@ -56,11 +56,10 @@ from pathlib import Path
 
 import numpy as np
 
-_ROOT = Path(__file__).resolve().parents[3]
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
+if str(Path(__file__).resolve().parents[3]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from experiments.wireless.day19 import overdispersed_gate as OG  # noqa: E402
+from experiments.wireless.day19 import overdispersed_gate as OG
 
 # ── #19 에서 그대로 이어받는 설정 ────────────────────────────────────────────
 RUN_S = OG.RUN_S

@@ -43,11 +43,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from experiments.e2e_artifacts import Bundle, Policy, summarize_bundles  # noqa: E402
-from experiments.jitter_probe import percentile  # noqa: E402
+from experiments.e2e_artifacts import Bundle, Policy, summarize_bundles
+from experiments.jitter_probe import percentile
+
+ROOT = Path(__file__).resolve().parents[1]
 
 OUT = ROOT / "reports" / "nightly"
 Z95 = 1.96

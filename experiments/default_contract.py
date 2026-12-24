@@ -39,10 +39,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sim.ros2_bridge import BridgeConfig, ROS2BridgeCore, SafetyState, Twist  # noqa: E402
+from sim.ros2_bridge import BridgeConfig, ROS2BridgeCore, SafetyState, Twist
+
+ROOT = Path(__file__).resolve().parents[1]
 
 CONTRACT_PATH = ROOT / "contracts" / "safety_defaults.json"
 OUT = ROOT / "reports" / "contract"

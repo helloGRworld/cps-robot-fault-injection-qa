@@ -39,13 +39,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from experiments.default_contract import apply_mutant, copy_repo, load_contract, run_checks  # noqa: E402
-from experiments.default_contract import DEFAULT_MUTANTS  # noqa: E402
-from experiments.jitter_probe import _start_load, _stop_load, measure_periodic, percentile  # noqa: E402
-from sim.ros2_bridge import BridgeConfig, ROS2BridgeCore, Twist  # noqa: E402
+from experiments.default_contract import apply_mutant, copy_repo, load_contract, run_checks
+from experiments.default_contract import DEFAULT_MUTANTS
+from experiments.jitter_probe import _start_load, _stop_load, measure_periodic, percentile
+from sim.ros2_bridge import BridgeConfig, ROS2BridgeCore, Twist
+
+ROOT = Path(__file__).resolve().parents[1]
 
 MANIFEST_PATH = ROOT / "qa" / "quarantine.json"
 BUDGET_PATH = ROOT / "qa" / "timing_budget.json"

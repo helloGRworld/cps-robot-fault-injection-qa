@@ -107,9 +107,35 @@ from typing import Any, Dict, List, Optional, Tuple
 # Robot Framework 는 라이브러리 파일이 있는 디렉터리(tests/keywords)를 sys.path 에 넣는다.
 # `sim`·`fault_injector` 패키지는 저장소 루트에 있으므로, 어느 cwd 에서 `robot` 을 돌려도
 # 같은 모듈이 잡히도록 루트를 직접 넣는다(중복 삽입 방지).
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
+if str(Path(__file__).resolve().parents[2]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from fault_injector.profiles import (
+    BurstLossProfile,
+    HandoverSpikeProfile,
+    SensorDriftProfile,
+    describe_profile,
+    layered,
+)
+from fault_injector.proxy_node import (
+    FaultConfig,
+    FaultInjectingTransport,
+    FaultInjector,
+    UniformFaultProfile,
+    _odom_noise_metrics,
+    _scan_noise_metrics,
+)
+from sim.ros2_bridge import (
+    _STATE_CHANGE_KINDS,
+    BridgeConfig,
+    BridgeTickResult,
+    InMemoryTransport,
+    SafetyState,
+    SimBridgeRunner,
+    Twist,
+    _wrap_to_pi,
+    safety_response,
+)
 
 try:  # Robot Framework 가 없어도 임포트 가능해야 한다(pytest·py_compile)
     from robot.api.deco import keyword as _keyword
@@ -130,33 +156,6 @@ except ImportError as exc:  # pragma: no cover - 환경 의존
 
         return _decorator
 
-
-from fault_injector.profiles import (  # noqa: E402  (sys.path 조정 후 임포트)
-    BurstLossProfile,
-    HandoverSpikeProfile,
-    SensorDriftProfile,
-    describe_profile,
-    layered,
-)
-from fault_injector.proxy_node import (  # noqa: E402
-    FaultConfig,
-    FaultInjectingTransport,
-    FaultInjector,
-    UniformFaultProfile,
-    _odom_noise_metrics,
-    _scan_noise_metrics,
-)
-from sim.ros2_bridge import (  # noqa: E402
-    _STATE_CHANGE_KINDS,
-    BridgeConfig,
-    BridgeTickResult,
-    InMemoryTransport,
-    SafetyState,
-    SimBridgeRunner,
-    Twist,
-    _wrap_to_pi,
-    safety_response,
-)
 
 _EPS = 1e-9
 DEFAULT_WATCHDOG_TIMEOUT_S = 0.5

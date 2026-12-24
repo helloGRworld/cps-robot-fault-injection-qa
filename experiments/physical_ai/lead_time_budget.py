@@ -51,11 +51,12 @@ sys.dont_write_bytecode = True  # 저장소는 읽기 전용 — __pycache__ 생
 
 import numpy as np
 
-_ROOT = Path(__file__).resolve().parents[2]
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
+if str(Path(__file__).resolve().parents[2]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from experiments.physical_ai import calib_budget_attribution as D25  # noqa: E402
+from experiments.physical_ai import (  # noqa: E402 - sys.dont_write_bytecode 설정 뒤 부트스트랩 임포트
+    calib_budget_attribution as D25,
+)
 
 D = D25.D
 PHI = D25.PHI

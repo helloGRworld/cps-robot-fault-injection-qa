@@ -58,16 +58,15 @@ from pathlib import Path
 
 import numpy as np
 
-_ROOT = Path(__file__).resolve().parents[3]
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
+if str(Path(__file__).resolve().parents[3]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from experiments.wireless.day19 import overdispersed_gate as OG  # noqa: E402
-from experiments.wireless.day20 import shrunk_rho_gate as SG20  # noqa: E402
-from experiments.wireless.day21 import spending_gate as SP21  # noqa: E402
-from experiments.wireless.day22 import ebx_spending as SP22  # noqa: E402
-from experiments.wireless.day23 import drift_guard as D23  # noqa: E402
-from experiments.wireless.day24 import drift_screen_v2 as SP24  # noqa: E402
+from experiments.wireless.day19 import overdispersed_gate as OG
+from experiments.wireless.day20 import shrunk_rho_gate as SG20
+from experiments.wireless.day21 import spending_gate as SP21
+from experiments.wireless.day22 import ebx_spending as SP22
+from experiments.wireless.day23 import drift_guard as D23
+from experiments.wireless.day24 import drift_screen_v2 as SP24
 
 # ── #17~#24 에서 그대로 이어받는 기준 ────────────────────────────────────────
 RUN_S = SP24.RUN_S

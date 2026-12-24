@@ -27,10 +27,11 @@ from math import comb
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from experiments import gate_verdict as gv  # noqa: E402
+from experiments import gate_verdict as gv
+
+ROOT = Path(__file__).resolve().parents[1]
 
 OUT = ROOT / "reports" / "verdict"
 SEEDBANK = OUT / "seedbank.json"

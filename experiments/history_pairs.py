@@ -62,25 +62,27 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Deque, Dict, List, Optional, Sequence, Tuple
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:  # `python3 experiments/history_pairs.py` 로 바로 실행
-    sys.path.insert(0, str(ROOT))
+# `python3 experiments/history_pairs.py` 로 바로 실행
+if str(Path(__file__).resolve().parents[1]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fault_injector.profiles import HandoverSpikeProfile, layered  # noqa: E402
-from fault_injector.proxy_node import (  # noqa: E402
+from fault_injector.profiles import HandoverSpikeProfile, layered
+from fault_injector.proxy_node import (
     FaultConfig,
     FaultInjectingTransport,
     FaultInjector,
     NoiseConfig,
     UniformFaultProfile,
 )
-from sim.ros2_bridge import (  # noqa: E402
+from sim.ros2_bridge import (
     BridgeConfig,
     InMemoryTransport,
     SafetyState,
     SimBridgeRunner,
     Twist,
 )
+
+ROOT = Path(__file__).resolve().parents[1]
 
 _EPS = 1e-9
 REPO_ROOT = ROOT

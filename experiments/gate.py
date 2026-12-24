@@ -31,10 +31,9 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]   # 저장소 루트
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fault_injector.proxy_node import (  # noqa: E402
+from fault_injector.proxy_node import (
     FaultConfig,
     FaultInjectingTransport,
     FaultInjector,
@@ -42,9 +41,11 @@ from fault_injector.proxy_node import (  # noqa: E402
     _stop_reaction_s,
     build_demo_script,
 )
-from sim.mujoco_sim import HeadlessDiffDriveSim, LidarConfig  # noqa: E402
-from sim.ros2_bridge import BridgeConfig, InMemoryTransport, SimBridgeRunner, summarize  # noqa: E402
-from experiments import gate_verdict as gv  # noqa: E402
+from sim.mujoco_sim import HeadlessDiffDriveSim, LidarConfig
+from sim.ros2_bridge import BridgeConfig, InMemoryTransport, SimBridgeRunner, summarize
+from experiments import gate_verdict as gv
+
+ROOT = Path(__file__).resolve().parents[1]   # 저장소 루트
 
 OUT = ROOT / "reports" / "gate"   # 실행 산출물(gitignore 대상)
 

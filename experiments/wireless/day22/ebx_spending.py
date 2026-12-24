@@ -57,14 +57,13 @@ from pathlib import Path
 
 import numpy as np
 
-_ROOT = Path(__file__).resolve().parents[3]
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
+if str(Path(__file__).resolve().parents[3]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from experiments.wireless.day17 import multi_sequential_gate as SG  # noqa: E402
-from experiments.wireless.day19 import overdispersed_gate as OG  # noqa: E402
-from experiments.wireless.day20 import shrunk_rho_gate as SG20  # noqa: E402
-from experiments.wireless.day21 import spending_gate as SP21  # noqa: E402
+from experiments.wireless.day17 import multi_sequential_gate as SG
+from experiments.wireless.day19 import overdispersed_gate as OG
+from experiments.wireless.day20 import shrunk_rho_gate as SG20
+from experiments.wireless.day21 import spending_gate as SP21
 
 # ── #17~#21 에서 그대로 이어받는 기준 ────────────────────────────────────────
 RUN_S = SP21.RUN_S                     # 1런 6.4447초 (#13 HIL 벤치)
