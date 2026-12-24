@@ -9,6 +9,9 @@ name: Static analysis
 #   ④ advanced: 심화 C 샘플(advanced_*.c) 결함 7종 검출 + 수정본 0건(gate_static.py --advanced-only).
 #   ⑤ ledger : 오탐 억제 관리 대장(suppression_ledger.py + suppressions.json) — 미등록·만료·
 #              사유 누락·stale·TTL 초과 억제를 차단한다(범위 밖 레거시는 --repo-audit 정보성).
+#   ⑥ py-adv : 심화 Python 샘플(advanced_*.py) 결함 11종 검출 + 수정본 0건(--advanced-python-only).
+#   ⑦ misra  : cppcheck --addon=misra 참고 매핑 프로브(정보성 · 인증 아님, 비차단).
+#   ⑧ legacy : 범위 밖 레거시 억제 130건 분류 리포트(정보성 · 비차단).
 # 산출물은 reports/static-analysis/ 에 남기고 아티팩트로 올린다.
 
 on:
@@ -84,6 +87,24 @@ jobs:
             --json reports/static-analysis/advanced.json \
             --md reports/static-analysis/advanced.md
 
+      - name: Python advanced — 심화 Python 결함 11종 검출 · 수정본 0건
+        run: |
+          python experiments/static_analysis/gate_static.py --advanced-python-only \
+            --json reports/static-analysis/advanced-python.json \
+            --md reports/static-analysis/advanced-python.md
+
+      - name: cppcheck --addon=misra 참고 매핑 (정보성 · 비차단 · 인증 아님)
+        run: |
+          python experiments/static_analysis/misra_probe.py \
+            --json reports/static-analysis/misra-probe.json \
+            --md reports/static-analysis/misra-probe.md
+
+      - name: Legacy suppressions report — 범위 밖 130건 분류 (정보성 · 비차단)
+        run: |
+          python experiments/static_analysis/legacy_suppressions_report.py \
+            --json reports/static-analysis/legacy-suppressions.json \
+            --md reports/static-analysis/legacy-suppressions.md
+
       - name: Whole-repo informational summary (non-blocking)
         if: always()
         run: |
@@ -106,12 +127,12 @@ jobs:
             --repo-audit
 
       - name: Unit tests (gate parsers, matrix, sample contract, ratchet compare, ledger)
-        run: python -m pytest tests/unit/test_static_analysis_gate.py tests/unit/test_baseline_ratchet.py tests/unit/test_suppression_ledger.py tests/unit/test_advanced_c_samples.py -q
+        run: python -m pytest tests/unit/test_static_analysis_gate.py tests/unit/test_baseline_ratchet.py tests/unit/test_suppression_ledger.py tests/unit/test_advanced_c_samples.py tests/unit/test_advanced_py_samples.py tests/unit/test_legacy_suppressions_report.py tests/unit/test_misra_probe.py -q
 
       - name: Publish step summary
         if: always()
         run: |
-          for f in reports/static-analysis/summary.md reports/static-analysis/advanced.md reports/static-analysis/repo-summary.md reports/static-analysis/ratchet.md reports/static-analysis/suppression-ledger.md; do
+          for f in reports/static-analysis/summary.md reports/static-analysis/advanced.md reports/static-analysis/advanced-python.md reports/static-analysis/misra-probe.md reports/static-analysis/legacy-suppressions.md reports/static-analysis/repo-summary.md reports/static-analysis/ratchet.md reports/static-analysis/suppression-ledger.md; do
             if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
           done
 
