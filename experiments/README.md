@@ -1516,3 +1516,63 @@ python3 -m pytest   # 1,194 passed + 1 skipped
   `[e2e] PASS` 출력 뒤 종료 코드 139(`terminate called without an active exception`, rclpy 종료 경로)로
   실패 → 실패 잡만 재실행해 통과(pytest 1,122 passed · 73 skipped = 1,195 in 148.70 s · GoogleTest 30/30 ·
   Robot suites 24+27 · ROS2 docker e2e smoke PASS).
+
+## 47. physical_ai 나머지 16파일 ruff format 4차와 style 4,000선 돌파 (정적 분석 QA #13)
+
+#12 에서 gate20~29 열 파일을 마친 뒤 `experiments/physical_ai/` 에 남은 16파일(808건)에 같은 방법을
+적용해 physical_ai 폴더를 완결했다. 808건이 217건으로 591건(73.1%) 줄어 **style 버킷 4,410 → 3,819 PASS**
+(4,000선 돌파), 래칫 gated 5,452 → 4,860 PASS, E501 4,130 → 3,539건(153파일 그대로)이 됐다.
+`critical_security` 283 은 불변이고 `type_bug` 는 759 → 758 로 1건 줄었다(mypy 459 → 458).
+
+```bash
+ruff format experiments/physical_ai/*.py   # gate20~29 제외 16파일
+python3 experiments/static_analysis/e501_profile.py \
+    --json reports/static-analysis/e501-profile.json --md reports/static-analysis/e501-profile.md   # 3,539건 · 153파일 · 10폴더
+python3 experiments/static_analysis/baseline_ratchet.py --update-baseline
+python3 experiments/static_analysis/bucket_budget.py --policy experiments/static_analysis/bucket_policy.json \
+    --json reports/static-analysis/bucket-budget.json --md reports/static-analysis/bucket-budget.md   # 283 / 758 / 3,819 PASS
+python3 -m pytest   # 1,194 passed + 1 skipped
+```
+
+- **ruff format 16파일 — 동작 변화 0**: 16파일 모두 다시 썼고 전후 Python AST(`ast.dump`) **16/16 동일**,
+  `py_compile` OK, 전체 `pytest` 1,194 passed + 1 skipped(199.69 s). 파일별 E501: constrained_recal 108→25(−83) ·
+  guard_aware_drift 93→12(−81) · nonlinear_closed_loop 83→19(−64) · er_oracle_gate 59→12(−47) ·
+  bottlenecks 74→30(−44) · gate19 44→6(−38) · sysid_active 53→17(−36) · compound_refreeze 43→12(−31) ·
+  freeze_drift_est 45→18(−27) · online_residual_calib 41→17(−24) · cause_lead_time 28→4(−24) ·
+  wam_residual_gate 35→12(−23) · calib_budget_attribution 25→6(−19) · gate18 23→4(−19) ·
+  lead_time_budget 37→19(−18) · gate 17→4(−13) = **808 → 217 (−591, −73.1%)**. 줄 수 11,522 → 14,463(+25.5%),
+  diff +4,832/−1,891(16파일).
+- **독스트링 정규화 2/16**: gate18·gate19 두 파일에서 ruff format 0.17.8 의 모듈 독스트링 공통 들여쓰기
+  정규화가 발생(포맷만 돌리면 `ast.dump` 2/16 다름) → 원문 독스트링을 되돌려 **AST 동일 16/16**.
+  이번에는 독스트링 줄 수가 그대로여서 E501 은 217건(원문 보존 후에도 217). 나머지 14파일은 독스트링 변화 없음.
+- **`# type: ignore` 줄바꿈 이동 3건을 로컬에서 잡음**: 포맷 뒤 mypy arg-type 85 → 88(+3) FAIL.
+  bottlenecks 1곳은 `out.append(tuple(...))` 이 여러 줄로 나뉘며 `# type: ignore[arg-type]` 이 닫는 괄호 줄로
+  밀려 오류가 드러났고 → 인자 줄에 주석을 옮겨 해소. lead_time_budget 의 `round(LAM0/1/10, 4)` 3건은
+  한 줄이던 호출이 세 줄로 나뉘며 mypy 가 한 줄 1건으로 중복 제거하던 오류가 3건으로 드러났고 →
+  세 줄에 각각 `# type: ignore[arg-type]` 를 달아 해소. 그 결과 mypy 459 → 458(arg-type 85 → 84),
+  `type_bug` 759 → 758(−1) — 포맷 줄 분할이 드러낸 2건을 지우고 중복으로 묻혀 있던 1건도 정리된 결과다.
+- **E501 4,130 → 3,539(−591)**: `experiments/physical_ai` 1,271→680(−591, gate 10파일 463 그대로 + 나머지 16파일 217).
+  폴더 순위는 wireless 1,392 1위 · physical_ai 680 2위 · tests/unit 659 3위 · experiments 479 4위.
+  줄바꿈 후보 기준 로드맵은 이제 wireless(743건)가 1순위다(physical_ai wrap 239 — 큰 폭으로 감소).
+  난이도 wrap 2,244→1,706(−538) · text 1,838→1,797(−41) · leave 48→36(−12), 전각 폭만 1,345→1,302(−43, 36.8%),
+  파일 수 153 그대로.
+- **16파일 남은 217건**: 독스트링 126(그대로) · f-string 56(67→56) · 주석 28(그대로) · 호출 4(474→4) ·
+  기타 3. 시그니처 68→0 · 문자열 30→0. 포맷터가 나눌 수 있는 호출·시그니처·문자열은 사실상 다 나눴다.
+- **정책·기준선 하향**: `bucket_policy.json` style baseline/cap/target 4,410 → 3,819(per_tool ruff 3,819 ·
+  per_folder experiments 3,303→2,712), `type_bug` 759→758(mypy 459→458 · per_folder experiments 625→624 ·
+  per_rule mypy:arg-type 85→84). `baseline_gated_total` 5,452 → 4,860. `baseline.json` `--update-baseline`
+  (gated 4,860 · raw 13,502 · source 3,799 · test_idiom 8,642 · test 1,061 · ruff raw 8,568 · gated 4,247(3,243+1,004) ·
+  mypy 458 · bandit raw 4,476 · assert 제외 4,321). 계약 테스트 `test_bucket_budget.py`(3,819/4,860 · type_bug 758) ·
+  `test_e501_profile.py`(3,539 · 153파일 · 10폴더 · wrap 1,706/text 1,797/leave 36 · 전각 1,302 ·
+  wireless 1,392 1위 · physical_ai 680 2위 · 로드맵 1순위 wireless) 갱신. 새 assert 없음(test_idiom 8,642 그대로).
+- **게이트 실측**: 래칫 PASS(증가 0·감소 0) · 버킷 **critical 283 · type_bug 758 · style 3,819 PASS**
+  (gated 4,860 · raw 13,502) · 억제 대장 **25 = 25 PASS**(bandit 10 · ruff 14 · cppcheck 1, 대장 밖
+  14건·10파일 사유 14/0 정보성) · 레거시 14건·10파일 불변 · strict PASS · JUnit
+  `tests=61 failures=0 errors=0 skipped=0 suites=5`. 로컬 전체 `pytest` 1,194 passed + 1 skipped(199.69 s),
+  정적 단위 12파일 162 passed + 1 skipped.
+- **문서**: `e501_profile.py`(3,539건 기준)·`legacy_suppressions_report.py`(QA #13 기준 14건·10파일) 머리말 갱신.
+  워크플로 변경 없음.
+- **CI**: **Static analysis 런 `51544174490` success**(71b64df · cppcheck 2.19.0 · strict PASS · bucket PASS 16.25 s ·
+  ratchet PASS 16.23 s · ledger 25=25 · legacy 14건·10파일 사유 14/0 · e501-profile 3,539건·153파일 ·
+  JUnit `tests=61 failures=0 errors=0 skipped=0 suites=5`) · **CI 런 `51544174495` success**(1번째 시도 ·
+  pytest 1,122 passed · 73 skipped = 1,195 in 106.12 s · GoogleTest 30/30 · Robot 24+27 · ROS2 docker e2e smoke PASS).
