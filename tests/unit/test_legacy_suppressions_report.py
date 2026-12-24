@@ -155,7 +155,10 @@ def test_repo_report_contract_matches_audit() -> None:
     assert {rule: row["count"] for rule, row in report["by_rule"].items()} == {
         "E402": 8, "BLE001": 4, "B018": 1, "SLF001": 1,
     }
-    assert report["reason_coverage"] == {"with_reason": 13, "without_reason": 1}
+    assert report["reason_coverage"] == {"with_reason": 14, "without_reason": 0}
+    # 사유 커버리지 100% — 규칙별로 사유 없는 억제가 0건이어야 한다(정적 분석 QA #10)
+    assert all(row["without_reason"] == 0 for row in report["by_rule"].values())
+    assert report["by_rule"]["B018"]["with_reason"] == 1
     assert [wave["total"] for wave in report["waves"]] == [8, 5, 1]
     assert sum(row["count"] for row in report["by_bucket"]) == 14
     assert report["by_bucket"][0] == {

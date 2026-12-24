@@ -265,7 +265,7 @@ def test_evaluate_method_counts_stops_and_two_stage_confirmation() -> None:
     spread = np.round(0.05 * np.array(OG.INTERVALS)).astype(int)
     hist[7][0] = 0
     for j, n in enumerate(OG.LOOKS):
-        hist[7][0] = hist[7][0]  # noqa: B018
+        hist[7][0] = hist[7][0]  # noqa: B018 - 사유: rep0 자기 대입 잔여(동작 없음)
     cum = np.cumsum(spread)
     for j, n in enumerate(OG.LOOKS):
         hist[j][0] = 0

@@ -280,14 +280,19 @@ def test_repo_e501_profile_contract() -> None:
     report = E.build_report(
         findings, kinds=kinds, generated_on="t", wide_only=wide_only
     )
-    assert report["total"] == 4867
+    assert report["total"] == 4749
     assert report["files"] == 154
     assert report["folders"] == 10
-    assert report["by_tier"] == {"wrap": 2952, "text": 1847, "leave": 68}
-    assert report["length"]["wide_only"] == 1425
+    assert report["by_tier"] == {"wrap": 2856, "text": 1835, "leave": 58}
+    assert report["length"]["wide_only"] == 1406
     assert report["by_folder"][0]["folder"] == "experiments/physical_ai"
     assert report["by_folder"][0]["count"] == 1741
     assert report["by_folder"][1]["folder"] == "experiments/wireless"
     assert report["by_folder"][1]["count"] == 1392
     assert report["roadmap"][0]["folder"] == "experiments/physical_ai"
-    assert sum(row["count"] for row in report["by_folder"]) == 4867
+    assert sum(row["count"] for row in report["by_folder"]) == 4749
+    # 정적 분석 QA #10 — docker/e2e 30→6 · sim 70→21 · reports 81→43
+    by_folder = {row["folder"]: row["count"] for row in report["by_folder"]}
+    assert by_folder["docker/e2e"] == 6
+    assert by_folder["sim"] == 21
+    assert by_folder["reports"] == 43

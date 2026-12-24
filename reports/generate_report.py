@@ -64,7 +64,7 @@ class ScenarioSpec:
     key: str
     title: str
     suite: str
-    documented: str                      # Day 7 스위트가 고정한 값(리포트의 대조 열)
+    documented: str  # Day 7 스위트가 고정한 값(리포트의 대조 열)
     run: Callable[[RobotSimLibrary], None]
 
 
@@ -75,9 +75,11 @@ def _run_nominal(lib: RobotSimLibrary) -> None:
 def _run_jitter(lib: RobotSimLibrary) -> None:
     # 02 스위트: 유실 0 인 지연 스파이크 두 겹(짧고 잦은 150 ms + 길고 드문 250 ms)
     lib.inject_burst_loss(period=1.0, length=0.5, first=0.6, loss=0.0, latency_ms=150.0)
-    lib.inject_burst_loss(period=1.7, length=0.4, first=1.1, loss=0.0, latency_ms=250.0, jitter=0.05)
+    lib.inject_burst_loss(
+        period=1.7, length=0.4, first=1.1, loss=0.0, latency_ms=250.0, jitter=0.05
+    )
     lib.hold_velocity(LINEAR_SPEED, 5.0)
-    lib.hold_velocity(LINEAR_SPEED, 0.5)   # 큐에 남은 지연 프레임을 흘려보내는 꼬리
+    lib.hold_velocity(LINEAR_SPEED, 0.5)  # 큐에 남은 지연 프레임을 흘려보내는 꼬리
 
 
 def _run_handover(lib: RobotSimLibrary) -> None:
@@ -148,8 +150,10 @@ class RunRecord:
     suite: str
     documented: str
     metrics: dict[str, object]
-    samples: list[dict[str, float]] = field(default_factory=list)   # t, x, y, odom, faulty, cmd
-    delays_ms: list[float] = field(default_factory=list)           # cmd_vel 도착 지연(프레임별)
+    samples: list[dict[str, float]] = field(
+        default_factory=list
+    )  # t, x, y, odom, faulty, cmd
+    delays_ms: list[float] = field(default_factory=list)  # cmd_vel 도착 지연(프레임별)
 
     def to_json(self) -> dict[str, object]:
         return {
@@ -173,7 +177,9 @@ class RunRecord:
             key=key,
             title=str(payload.get("title") or (spec.title if spec else key)),
             suite=str(payload.get("suite") or (spec.suite if spec else "")),
-            documented=str(payload.get("documented") or (spec.documented if spec else "")),
+            documented=str(
+                payload.get("documented") or (spec.documented if spec else "")
+            ),
             metrics=dict(payload["metrics"]),  # type: ignore[arg-type]
             samples=list(payload.get("samples") or []),  # type: ignore[arg-type]
             delays_ms=[float(v) for v in (payload.get("delays_ms") or [])],  # type: ignore[union-attr]
@@ -210,7 +216,11 @@ def capture_scenario(
         for result in session.results:
             sample = result.sample
             published = result.odom
-            faulty = injected.get(round(published.stamp, 6)) if published is not None else None
+            faulty = (
+                injected.get(round(published.stamp, 6))
+                if published is not None
+                else None
+            )
             samples.append(
                 {
                     "t": round(result.t, 3),
@@ -218,10 +228,18 @@ def capture_scenario(
                     "y": round(sample.y, 4),
                     "odom_x": round(sample.odom_x, 4),
                     "odom_y": round(sample.odom_y, 4),
-                    "faulty_x": round(faulty.x, 4) if faulty is not None else round(sample.odom_x, 4),
-                    "faulty_y": round(faulty.y, 4) if faulty is not None else round(sample.odom_y, 4),
+                    "faulty_x": round(faulty.x, 4)
+                    if faulty is not None
+                    else round(sample.odom_x, 4),
+                    "faulty_y": round(faulty.y, 4)
+                    if faulty is not None
+                    else round(sample.odom_y, 4),
                     "injected_mm": (
-                        round(math.hypot(faulty.x - published.x, faulty.y - published.y) * 1000.0, 2)
+                        round(
+                            math.hypot(faulty.x - published.x, faulty.y - published.y)
+                            * 1000.0,
+                            2,
+                        )
                         if faulty is not None and published is not None
                         else 0.0
                     ),
@@ -243,7 +261,9 @@ def capture_scenario(
     )
 
 
-def collect(*, seed: int = SEED, specs: Sequence[ScenarioSpec] = SCENARIOS) -> list[RunRecord]:
+def collect(
+    *, seed: int = SEED, specs: Sequence[ScenarioSpec] = SCENARIOS
+) -> list[RunRecord]:
     """다섯 시나리오를 순서대로 실행한다(시나리오당 4~6 s 시뮬레이션)."""
     return [capture_scenario(spec, seed=seed) for spec in specs]
 
@@ -287,9 +307,13 @@ def summary_row(record: RunRecord) -> dict[str, object]:
         "batch": cmd.get("max_batch"),
         "loss_pct": _num(cmd.get("loss_pct")),
         "delay_mean_ms": _num(delay.get("mean")),  # type: ignore[union-attr]
-        "delay_p95_ms": _num(delay.get("p95")),    # type: ignore[union-attr]
-        "odom_rms_mm": (lambda v: None if v is None else v * 1000.0)(_num(noise.get("rms_m"))),  # type: ignore[union-attr]
-        "odom_max_mm": (lambda v: None if v is None else v * 1000.0)(_num(noise.get("max_m"))),  # type: ignore[union-attr]
+        "delay_p95_ms": _num(delay.get("p95")),  # type: ignore[union-attr]
+        "odom_rms_mm": (lambda v: None if v is None else v * 1000.0)(
+            _num(noise.get("rms_m"))
+        ),  # type: ignore[union-attr]
+        "odom_max_mm": (lambda v: None if v is None else v * 1000.0)(
+            _num(noise.get("max_m"))
+        ),  # type: ignore[union-attr]
         "distance_m": _num(record.metrics.get("distance_m")),
         "final_x_m": _num(record.metrics.get("final_x_m")),
         "state_sequence": record.metrics.get("state_sequence_text")
@@ -329,7 +353,14 @@ def plot_trajectories(records: Sequence[RunRecord], path: Path) -> Path:
     ink, grey = "#1f2430", "#7f8794"
 
     fig = plt.figure(figsize=(11.5, 8.2), dpi=170)
-    grid = fig.add_gridspec(2, 2, height_ratios=[1.0, 1.05], width_ratios=[1.0, 1.25], hspace=0.32, wspace=0.22)
+    grid = fig.add_gridspec(
+        2,
+        2,
+        height_ratios=[1.0, 1.05],
+        width_ratios=[1.0, 1.25],
+        hspace=0.32,
+        wspace=0.22,
+    )
     ax_map = fig.add_subplot(grid[0, 0])
     ax_x = fig.add_subplot(grid[0, 1])
     ax_err = fig.add_subplot(grid[1, :])
@@ -342,21 +373,30 @@ def plot_trajectories(records: Sequence[RunRecord], path: Path) -> Path:
         odom_y = [s.get("faulty_y", s["odom_y"]) for s in record.samples]
         ts = [s["t"] for s in record.samples]
         errors_mm = [
-            s.get("injected_mm", math.hypot(s["odom_x"] - s["x"], s["odom_y"] - s["y"]) * 1000.0)
+            s.get(
+                "injected_mm",
+                math.hypot(s["odom_x"] - s["x"], s["odom_y"] - s["y"]) * 1000.0,
+            )
             for s in record.samples
         ]
         label = f"{record.key} (truth {xs[-1]:.3f} m)"
 
         ax_map.plot(xs, ys, color=color, linewidth=1.8, label=label)
-        ax_map.plot(odom_x, odom_y, color=color, linewidth=1.1, linestyle="--", alpha=0.75)
+        ax_map.plot(
+            odom_x, odom_y, color=color, linewidth=1.1, linestyle="--", alpha=0.75
+        )
         ax_x.plot(ts, xs, color=color, linewidth=1.8, label=record.key)
         ax_x.plot(ts, odom_x, color=color, linewidth=1.0, linestyle="--", alpha=0.75)
         ax_err.plot(ts, errors_mm, color=color, linewidth=1.8, label=record.key)
 
-    ax_map.set_title("x-y endpoint zoom (solid truth, dashed /odom)", fontsize=10.5, loc="left")
+    ax_map.set_title(
+        "x-y endpoint zoom (solid truth, dashed /odom)", fontsize=10.5, loc="left"
+    )
     ax_map.set_xlabel("x (m)", fontsize=9.2)
     ax_map.set_ylabel("y (m)", fontsize=9.2)
-    ax_map.set_xlim(0.95, 1.32)   # 정지선이 아니라 '도착점'이 궁금하다 — 세 실행의 끝이 여기서 갈린다
+    ax_map.set_xlim(
+        0.95, 1.32
+    )  # 정지선이 아니라 '도착점'이 궁금하다 — 세 실행의 끝이 여기서 갈린다
     ax_map.set_ylim(-0.02, 0.02)
     ax_map.axhline(0.0, color="#e6eaf1", linewidth=0.8, zorder=0)
     ax_map.legend(fontsize=8.0, frameon=False, loc="upper left")
@@ -374,7 +414,11 @@ def plot_trajectories(records: Sequence[RunRecord], path: Path) -> Path:
     for spine in ("top", "right"):
         ax_x.spines[spine].set_visible(False)
 
-    ax_err.set_title("injected odometry bias |/odom_faulty − /odom| (mm) — what the fault added", fontsize=10.5, loc="left")
+    ax_err.set_title(
+        "injected odometry bias |/odom_faulty − /odom| (mm) — what the fault added",
+        fontsize=10.5,
+        loc="left",
+    )
     ax_err.set_xlabel("simulation time (s)", fontsize=9.2)
     ax_err.set_ylabel("error (mm)", fontsize=9.2)
     ax_err.legend(fontsize=8.2, frameon=False, loc="upper left")
@@ -428,7 +472,9 @@ def plot_trajectories(records: Sequence[RunRecord], path: Path) -> Path:
     return path
 
 
-def plot_delay_histogram(records: Sequence[RunRecord], path: Path, *, watchdog_ms: float = 500.0) -> Path:
+def plot_delay_histogram(
+    records: Sequence[RunRecord], path: Path, *, watchdog_ms: float = 500.0
+) -> Path:
     """`cmd_vel.delay_ms` 분포 — 지터 vs 핸드오버, mean/p95·Watchdog 타임아웃 표시."""
     import matplotlib
 
@@ -436,9 +482,15 @@ def plot_delay_histogram(records: Sequence[RunRecord], path: Path, *, watchdog_m
     import matplotlib.pyplot as plt
 
     by_key = {r.key: r for r in records}
-    series = [(key, by_key[key]) for key in ("jitter", "handover") if key in by_key and by_key[key].delays_ms]
+    series = [
+        (key, by_key[key])
+        for key in ("jitter", "handover")
+        if key in by_key and by_key[key].delays_ms
+    ]
     if not series:
-        raise ValueError("지연 히스토그램에는 jitter 또는 handover 의 지연 표본이 필요합니다")
+        raise ValueError(
+            "지연 히스토그램에는 jitter 또는 handover 의 지연 표본이 필요합니다"
+        )
 
     colors = {"jitter": "#2f6db5", "handover": "#c0392b"}
     ink, grey, red = "#1f2430", "#7f8794", "#c0392b"
@@ -470,7 +522,12 @@ def plot_delay_histogram(records: Sequence[RunRecord], path: Path, *, watchdog_m
             color=color,
             fontsize=8.8,
             ha="left",
-            bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="none", alpha=0.85),
+            bbox=dict(
+                boxstyle="round,pad=0.18",
+                facecolor="white",
+                edgecolor="none",
+                alpha=0.85,
+            ),
         )
         ax.text(
             mean,
@@ -479,11 +536,22 @@ def plot_delay_histogram(records: Sequence[RunRecord], path: Path, *, watchdog_m
             color=color,
             fontsize=8.4,
             ha="left",
-            bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="none", alpha=0.85),
+            bbox=dict(
+                boxstyle="round,pad=0.18",
+                facecolor="white",
+                edgecolor="none",
+                alpha=0.85,
+            ),
         )
 
     ax.axvline(watchdog_ms, color=red, linewidth=1.4, alpha=0.9)
-    ax.text(watchdog_ms, ax.get_ylim()[1] * 0.55, f"  watchdog {watchdog_ms:g} ms", color=red, fontsize=9.0)
+    ax.text(
+        watchdog_ms,
+        ax.get_ylim()[1] * 0.55,
+        f"  watchdog {watchdog_ms:g} ms",
+        color=red,
+        fontsize=9.0,
+    )
     ax.set_title(
         "cmd_vel per-frame delay — jitter never crosses the timeout, handover does",
         fontsize=10.8,
@@ -493,7 +561,14 @@ def plot_delay_histogram(records: Sequence[RunRecord], path: Path, *, watchdog_m
     ax.set_xlabel("arrival delay after send (ms)", fontsize=9.4)
     ax.set_ylabel("frames", fontsize=9.4)
     ax.set_xlim(0, upper)
-    ax.legend(fontsize=8.6, loc="upper center", frameon=True, facecolor="white", edgecolor="none", framealpha=0.9)
+    ax.legend(
+        fontsize=8.6,
+        loc="upper center",
+        frameon=True,
+        facecolor="white",
+        edgecolor="none",
+        framealpha=0.9,
+    )
     ax.grid(axis="y", color="#eef1f6", linewidth=0.8)
     ax.set_axisbelow(True)
     for spine in ("top", "right"):
@@ -562,11 +637,27 @@ def _detail_table(record: RunRecord) -> str:
         ("최대 연속 유실 (max_drop_streak)", f"{row['streak']} 프레임"),
         ("재결합 몰림 (max_batch)", f"{row['batch']} 프레임"),
         ("재정렬", f"{cmd.get('reordered')} 건"),
-        ("지연 mean / p95 / max", f"{_fmt_ms(row['delay_mean_ms'])} / {_fmt_ms(row['delay_p95_ms'])} / "  # type: ignore[arg-type]
-                                   f"{_fmt_ms(_num((cmd.get('delay_ms') or {}).get('max')))}"),
-        ("odom 주입 오차 rms / max", f"{_fmt_mm(row['odom_rms_mm'])} / {_fmt_mm(row['odom_max_mm'])}"),  # type: ignore[arg-type]
-        ("정답 대비 /odom 최대 오차", _fmt_mm((lambda v: None if v is None else v * 1000.0)(_num(metrics.get("odom_error_max_m"))))),
-        ("이동 거리 / 최종 x", f"{_fmt_m(row['distance_m'])} / {_fmt_m(row['final_x_m'])}"),  # type: ignore[arg-type]
+        (
+            "지연 mean / p95 / max",
+            f"{_fmt_ms(row['delay_mean_ms'])} / {_fmt_ms(row['delay_p95_ms'])} / "  # type: ignore[arg-type]
+            f"{_fmt_ms(_num((cmd.get('delay_ms') or {}).get('max')))}",
+        ),
+        (
+            "odom 주입 오차 rms / max",
+            f"{_fmt_mm(row['odom_rms_mm'])} / {_fmt_mm(row['odom_max_mm'])}",
+        ),  # type: ignore[arg-type]
+        (
+            "정답 대비 /odom 최대 오차",
+            _fmt_mm(
+                (lambda v: None if v is None else v * 1000.0)(
+                    _num(metrics.get("odom_error_max_m"))
+                )
+            ),
+        ),
+        (
+            "이동 거리 / 최종 x",
+            f"{_fmt_m(row['distance_m'])} / {_fmt_m(row['final_x_m'])}",
+        ),  # type: ignore[arg-type]
     ]
     lines = ["| 지표 | 측정 |", "|---|---|"]
     lines += [f"| {name} | {value} |" for name, value in pair]
@@ -581,7 +672,9 @@ def _trajectory_numbers(data: ReportData) -> str:
             continue
         first, last = record.samples[0], record.samples[-1]
         bias_mm = [s.get("injected_mm", 0.0) for s in record.samples]
-        rms_mm = math.sqrt(statistics.fmean([v * v for v in bias_mm])) if bias_mm else 0.0
+        rms_mm = (
+            math.sqrt(statistics.fmean([v * v for v in bias_mm])) if bias_mm else 0.0
+        )
         bullets.append(
             f"- **{record.title}** — 정답 도착 {last['x']:.4f} m, /odom 이 아는 도착 {last['odom_x']:.4f} m, "
             f"주입 바이어스 rms {rms_mm:.1f} mm · 최대 {max(bias_mm):.1f} mm "
@@ -608,7 +701,12 @@ def _delay_numbers(data: ReportData) -> str:
             f"최대 {_fmt_ms(percentile(handover.delays_ms, 1.0))}, 최대 도착 간격 {_fmt_ms(rows['gap_max_ms'])}, "  # type: ignore[arg-type]
             f"안전정지 {rows['trips']}회"
         )
-    if jitter is not None and handover is not None and jitter.delays_ms and handover.delays_ms:
+    if (
+        jitter is not None
+        and handover is not None
+        and jitter.delays_ms
+        and handover.delays_ms
+    ):
         mean_j = statistics.fmean(jitter.delays_ms)
         mean_h = statistics.fmean(handover.delays_ms)
         p95_j = percentile(jitter.delays_ms, 0.95) or 0.0
@@ -786,7 +884,9 @@ def _md_to_html(markdown: str, image_uris: dict[str, str]) -> str:
                 block.append(lines[index])
                 index += 1
             index += 1
-            out.append("<pre><code>" + html_mod.escape("\n".join(block)) + "</code></pre>")
+            out.append(
+                "<pre><code>" + html_mod.escape("\n".join(block)) + "</code></pre>"
+            )
             continue
 
         if not stripped:
@@ -802,7 +902,9 @@ def _md_to_html(markdown: str, image_uris: dict[str, str]) -> str:
             if match:
                 caption, src = match.group(1), match.group(2)
                 uri = image_uris.get(src, src)
-                out.append(f'<img src="{html_mod.escape(uri)}" alt="{html_mod.escape(caption)}">')
+                out.append(
+                    f'<img src="{html_mod.escape(uri)}" alt="{html_mod.escape(caption)}">'
+                )
                 index += 1
                 continue
 
@@ -859,7 +961,8 @@ def _html_table(rows: Sequence[str]) -> str:
         header, body = cells[0], cells[1:]
     head = "".join(f"<th>{_md_inline(cell)}</th>" for cell in header)
     body_html = "".join(
-        "<tr>" + "".join(f"<td>{_md_inline(cell)}</td>" for cell in row) + "</tr>" for row in body
+        "<tr>" + "".join(f"<td>{_md_inline(cell)}</td>" for cell in row) + "</tr>"
+        for row in body
     )
     return f"<table><thead><tr>{head}</tr></thead><tbody>{body_html}</tbody></table>"
 
@@ -868,7 +971,7 @@ def render_html(markdown: str, image_uris: dict[str, str], *, title: str) -> str
     """자립형 HTML — PNG 를 data URI 로 품어 한 파일로 공유할 수 있게 한다."""
     body = _md_to_html(markdown, image_uris)
     return (
-        "<!doctype html>\n<html lang=\"ko\">\n<head>\n<meta charset=\"utf-8\">\n"
+        '<!doctype html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n'
         f"<title>{html_mod.escape(title)}</title>\n<style>{_CSS}</style>\n</head>\n<body>\n"
         f"<main>\n{body}\n</main>\n</body>\n</html>\n"
     )
@@ -972,12 +1075,25 @@ def load_metrics(path: Path) -> tuple[list[RunRecord], dict[str, object]]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="시나리오 5종 실행 → 궤적·지연 분포·지표 리포트")
-    ap.add_argument("--out", default=str(DEFAULT_OUT), help="산출물 디렉터리(기본 reports/day8)")
+    ap = argparse.ArgumentParser(
+        description="시나리오 5종 실행 → 궤적·지연 분포·지표 리포트"
+    )
+    ap.add_argument(
+        "--out", default=str(DEFAULT_OUT), help="산출물 디렉터리(기본 reports/day8)"
+    )
     ap.add_argument("--seed", type=int, default=SEED)
-    ap.add_argument("--watchdog", type=float, default=WATCHDOG_S * 1000.0, help="Watchdog 타임아웃 [ms]")
-    ap.add_argument("--metrics-in", default="", help="수집 대신 이 metrics.json 으로 렌더")
-    ap.add_argument("--no-metrics", action="store_true", help="metrics.json 을 쓰지 않는다")
+    ap.add_argument(
+        "--watchdog",
+        type=float,
+        default=WATCHDOG_S * 1000.0,
+        help="Watchdog 타임아웃 [ms]",
+    )
+    ap.add_argument(
+        "--metrics-in", default="", help="수집 대신 이 metrics.json 으로 렌더"
+    )
+    ap.add_argument(
+        "--no-metrics", action="store_true", help="metrics.json 을 쓰지 않는다"
+    )
     args = ap.parse_args(argv)
 
     if args.metrics_in:
@@ -998,7 +1114,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         write_metrics=not args.no_metrics,
     )
 
-    print(f"[report] {len(records)} scenarios from {source} · seed {seed} · watchdog {watchdog_ms:g} ms")
+    print(
+        f"[report] {len(records)} scenarios from {source} · seed {seed} · watchdog {watchdog_ms:g} ms"
+    )
     for row in (summary_row(record) for record in records):
         print(
             f"  {str(row['key']):<9} trips {row['trips']} · gap {_fmt_ms(row['gap_max_ms']):>7} · "  # type: ignore[arg-type]

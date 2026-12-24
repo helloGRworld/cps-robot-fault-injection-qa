@@ -41,7 +41,9 @@ from typing import Sequence
 import numpy as np
 
 DEFAULT_MODEL_PATH = Path(__file__).with_name("robot_model.xml")
-BASE_REST_HEIGHT = 0.0599  # 접지 정착 시 본체 원점 높이 [m] (MJCF 바퀴 반지름 0.06 기준)
+BASE_REST_HEIGHT = (
+    0.0599  # 접지 정착 시 본체 원점 높이 [m] (MJCF 바퀴 반지름 0.06 기준)
+)
 
 
 # ────────────────────────────── 설정 ──────────────────────────────
@@ -49,20 +51,20 @@ BASE_REST_HEIGHT = 0.0599  # 접지 정착 시 본체 원점 높이 [m] (MJCF �
 class LidarConfig:
     """2D LiDAR 스캔 파라미터."""
 
-    beams: int = 181          # 빔 개수 (181 → 1.5° 간격)
-    fov_deg: float = 270.0    # 시야각 [deg] (정면 기준 좌우 대칭)
-    max_range: float = 5.0    # 최대 측정 거리 [m]
-    min_range: float = 0.05   # 최소 측정 거리 [m]
+    beams: int = 181  # 빔 개수 (181 → 1.5° 간격)
+    fov_deg: float = 270.0  # 시야각 [deg] (정면 기준 좌우 대칭)
+    max_range: float = 5.0  # 최대 측정 거리 [m]
+    min_range: float = 0.05  # 최소 측정 거리 [m]
 
 
 @dataclass(frozen=True)
 class RobotGeometry:
     """MJCF 에서 읽어온 차동구동 기구 상수."""
 
-    wheel_radius: float       # 바퀴 반지름 r [m]
-    track_width: float        # 좌/우 바퀴 중심 거리 L [m]
-    max_wheel_speed: float    # 바퀴 각속도 상한 [rad/s]
-    max_linear_speed: float   # 환산된 선속도 상한 [m/s]
+    wheel_radius: float  # 바퀴 반지름 r [m]
+    track_width: float  # 좌/우 바퀴 중심 거리 L [m]
+    max_wheel_speed: float  # 바퀴 각속도 상한 [rad/s]
+    max_linear_speed: float  # 환산된 선속도 상한 [m/s]
     max_angular_speed: float  # 제자리 회전 각속도 상한 [rad/s]
 
 
@@ -74,16 +76,16 @@ class SimSample:
     x: float
     y: float
     yaw: float
-    v: float                  # 실측 선속도 [m/s]
-    w: float                  # 실측 각속도 [rad/s]
+    v: float  # 실측 선속도 [m/s]
+    w: float  # 실측 각속도 [rad/s]
     cmd_v: float
     cmd_w: float
-    wheel_left: float         # 좌 바퀴 각속도 [rad/s]
+    wheel_left: float  # 좌 바퀴 각속도 [rad/s]
     wheel_right: float
     odom_x: float
     odom_y: float
     odom_yaw: float
-    scan_min: float           # 스캔 최소 거리 [m]
+    scan_min: float  # 스캔 최소 거리 [m]
 
     def as_row(self) -> dict[str, float]:
         return {k: round(v, 6) for k, v in asdict(self).items()}
@@ -127,23 +129,35 @@ class HeadlessDiffDriveSim:
         self.lidar = lidar
         self.settle_steps = int(settle_steps)
 
-        self._substeps = max(1, int(round(self.control_period / self.model.opt.timestep)))
+        self._substeps = max(
+            1, int(round(self.control_period / self.model.opt.timestep))
+        )
         self.geometry = self._read_geometry()
 
         # 이름 → id 캐시 (매 스텝 문자열 조회를 피한다)
-        self._robot_body = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, "robot")
-        self._lidar_site = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SITE, "lidar_site")
+        self._robot_body = mujoco.mj_name2id(
+            self.model, mujoco.mjtObj.mjOBJ_BODY, "robot"
+        )
+        self._lidar_site = mujoco.mj_name2id(
+            self.model, mujoco.mjtObj.mjOBJ_SITE, "lidar_site"
+        )
         # 스캔 광선은 로봇 자신의 형체(하우징·바퀴)에 막히면 안 되므로 하우징 바디를 제외한다
-        self._lidar_body = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, "lidar")
+        self._lidar_body = mujoco.mj_name2id(
+            self.model, mujoco.mjtObj.mjOBJ_BODY, "lidar"
+        )
         self._free_qpos = self.model.jnt_qposadr[
             mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, "base_freejoint")
         ]
         self._wheel_dof = (
             self.model.jnt_dofadr[
-                mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, "wheel_left_joint")
+                mujoco.mj_name2id(
+                    self.model, mujoco.mjtObj.mjOBJ_JOINT, "wheel_left_joint"
+                )
             ],
             self.model.jnt_dofadr[
-                mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, "wheel_right_joint")
+                mujoco.mj_name2id(
+                    self.model, mujoco.mjtObj.mjOBJ_JOINT, "wheel_right_joint"
+                )
             ],
         )
         self._wheel_ctrl = (0, 1)  # actuator 순서 = MJCF 선언 순서(좌, 우)
@@ -200,7 +214,9 @@ class HeadlessDiffDriveSim:
         m = self.model
         left = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "wheel_left")
         right = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "wheel_right")
-        radius = float(m.geom_size[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "wheel_left")][0])
+        radius = float(
+            m.geom_size[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "wheel_left")][0]
+        )
         track = float(abs(m.body_pos[left][1] - m.body_pos[right][1]))
         act = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, "wheel_left_actuator")
         max_wheel = float(m.actuator_ctrlrange[act][1])
@@ -364,14 +380,16 @@ class HeadlessDiffDriveSim:
                 pnt,
                 vec,
                 self._geomgroup,
-                1,                 # 정적 지오메트리는 포함
+                1,  # 정적 지오메트리는 포함
                 self._lidar_body,  # 스캐너 하우징(자기 자신)은 제외
                 self._geomid,
             )
             if dist < 0:
                 ranges[i] = self.lidar.max_range
             else:
-                ranges[i] = float(np.clip(dist, self.lidar.min_range, self.lidar.max_range))
+                ranges[i] = float(
+                    np.clip(dist, self.lidar.min_range, self.lidar.max_range)
+                )
         return ranges
 
     # ── 로깅 ────────────────────────────────────────────────────
@@ -397,8 +415,16 @@ class HeadlessDiffDriveSim:
             "steps": len(samples),
             "sim_time_s": round(self.time, 3),
             "geometry": asdict(self.geometry),
-            "start_pose": [round(first.x, 4), round(first.y, 4), round(math.degrees(first.yaw), 2)],
-            "end_pose": [round(last.x, 4), round(last.y, 4), round(math.degrees(last.yaw), 2)],
+            "start_pose": [
+                round(first.x, 4),
+                round(first.y, 4),
+                round(math.degrees(first.yaw), 2),
+            ],
+            "end_pose": [
+                round(last.x, 4),
+                round(last.y, 4),
+                round(math.degrees(last.yaw), 2),
+            ],
             "delta_yaw_deg": round(math.degrees(_wrap_to_pi(last.yaw - first.yaw)), 2),
             "displacement_m": round(dist, 4),
             "odom_error_m": round(
@@ -422,7 +448,7 @@ def _quat_to_yaw(q: Sequence[float]) -> float:
 
 
 STRAIGHT_SPEED = 0.25  # [m/s]
-TURN_RATE = 0.8        # [rad/s]
+TURN_RATE = 0.8  # [rad/s]
 
 # 데모 경로: (duration[s], v[m/s], w[rad/s])
 DEMOS: dict[str, list[tuple[float, float, float]]] = {
@@ -432,7 +458,10 @@ DEMOS: dict[str, list[tuple[float, float, float]]] = {
     "square": [
         seg
         for _ in range(4)
-        for seg in ((0.4 / STRAIGHT_SPEED, STRAIGHT_SPEED, 0.0), (math.pi / 2 / TURN_RATE, 0.0, TURN_RATE))
+        for seg in (
+            (0.4 / STRAIGHT_SPEED, STRAIGHT_SPEED, 0.0),
+            (math.pi / 2 / TURN_RATE, 0.0, TURN_RATE),
+        )
     ],
     # 제자리 회전 — 오도메트리/자이로 대조
     "spin": [(1.0, 0.0, 0.8), (0.3, 0.0, 0.0)],
@@ -441,7 +470,9 @@ DEMOS: dict[str, list[tuple[float, float, float]]] = {
 }
 
 
-def _print_report(sim: HeadlessDiffDriveSim, samples: Sequence[SimSample], demo: str) -> None:
+def _print_report(
+    sim: HeadlessDiffDriveSim, samples: Sequence[SimSample], demo: str
+) -> None:
     s = sim.summary(samples)
     print(f"[{demo}] {s['model']} · {s['steps']} control ticks · {s['sim_time_s']} s")
     g = s["geometry"]
@@ -449,10 +480,18 @@ def _print_report(sim: HeadlessDiffDriveSim, samples: Sequence[SimSample], demo:
         f"  geometry: r={g['wheel_radius']:.3f} m, track={g['track_width']:.3f} m, "
         f"v_max={g['max_linear_speed']:.2f} m/s, w_max={g['max_angular_speed']:.2f} rad/s"
     )
-    print(f"  start  : x={s['start_pose'][0]:+.3f} y={s['start_pose'][1]:+.3f} yaw={s['start_pose'][2]:+.1f}°")
-    print(f"  end    : x={s['end_pose'][0]:+.3f} y={s['end_pose'][1]:+.3f} yaw={s['end_pose'][2]:+.1f}°")
-    print(f"  delta_yaw={s['delta_yaw_deg']:+.1f}°  displacement={s['displacement_m']:.3f} m  odom_err={s['odom_error_m']:.3f} m")
-    print(f"  mean|v|={s['mean_abs_v']:.3f} m/s  max|w|={s['max_abs_w']:.3f} rad/s  scan_min={s['scan_min_m']:.3f} m")
+    print(
+        f"  start  : x={s['start_pose'][0]:+.3f} y={s['start_pose'][1]:+.3f} yaw={s['start_pose'][2]:+.1f}°"
+    )
+    print(
+        f"  end    : x={s['end_pose'][0]:+.3f} y={s['end_pose'][1]:+.3f} yaw={s['end_pose'][2]:+.1f}°"
+    )
+    print(
+        f"  delta_yaw={s['delta_yaw_deg']:+.1f}°  displacement={s['displacement_m']:.3f} m  odom_err={s['odom_error_m']:.3f} m"
+    )
+    print(
+        f"  mean|v|={s['mean_abs_v']:.3f} m/s  max|w|={s['max_abs_w']:.3f} rad/s  scan_min={s['scan_min_m']:.3f} m"
+    )
     imu = sim.get_imu()
     print(
         f"  imu    : gyro={np.round(imu['imu_gyro'], 3)} rad/s  "
@@ -466,9 +505,13 @@ def _print_report(sim: HeadlessDiffDriveSim, samples: Sequence[SimSample], demo:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Headless MuJoCo diff-drive simulation")
+    parser = argparse.ArgumentParser(
+        description="Headless MuJoCo diff-drive simulation"
+    )
     parser.add_argument("--demo", choices=sorted(DEMOS) + ["scan"], default="straight")
-    parser.add_argument("--duration", type=float, default=None, help="데모 대신 고정 시간 주행")
+    parser.add_argument(
+        "--duration", type=float, default=None, help="데모 대신 고정 시간 주행"
+    )
     parser.add_argument("--linear", type=float, default=0.3, help="[m/s]")
     parser.add_argument("--angular", type=float, default=0.0, help="[rad/s]")
     parser.add_argument("--model", default=str(DEFAULT_MODEL_PATH))
@@ -488,7 +531,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.demo == "scan":
         scan = sim.get_scan()
-        print(f"scan: {scan.size} beams, min={scan.min():.3f} m, max={scan.max():.3f} m")
+        print(
+            f"scan: {scan.size} beams, min={scan.min():.3f} m, max={scan.max():.3f} m"
+        )
         print("first 8:", np.round(scan[:8], 3).tolist())
         return 0
 

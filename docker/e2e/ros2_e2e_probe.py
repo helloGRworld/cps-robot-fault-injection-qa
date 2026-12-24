@@ -54,12 +54,18 @@ def _write_artifacts(
     try:
         root = Path(directory)
         root.mkdir(parents=True, exist_ok=True)
-        (root / "probe.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+        (root / "probe.json").write_text(
+            json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
         with (root / "timeline.jsonl").open("w", encoding="utf-8") as fh:
             for event in timeline:
                 fh.write(json.dumps(event, ensure_ascii=False) + "\n")
-        (root / "topics.json").write_text(json.dumps(topics, ensure_ascii=False, indent=1), encoding="utf-8")
-        (root / "env.json").write_text(json.dumps(env, ensure_ascii=False, indent=1), encoding="utf-8")
+        (root / "topics.json").write_text(
+            json.dumps(topics, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+        (root / "env.json").write_text(
+            json.dumps(env, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
     except OSError as exc:  # 증적을 못 써도 판정은 바꾸지 않는다
         print(f"[e2e] 증적 쓰기 실패: {type(exc).__name__}: {exc}", file=sys.stderr)
 
@@ -108,13 +114,19 @@ def _wait_until(predicate, timeout: float, period: float = 0.05) -> bool:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ROS2 실환경 E2E 스모크 프로브")
     parser.add_argument("--duration", type=float, default=4.0, help="[s] 주행 구간")
-    parser.add_argument("--heartbeat", type=float, default=0.1, help="[s] /cmd_vel_in 재전송 주기")
+    parser.add_argument(
+        "--heartbeat", type=float, default=0.1, help="[s] /cmd_vel_in 재전송 주기"
+    )
     parser.add_argument("--linear", type=float, default=0.3, help="[m/s]")
     parser.add_argument("--watchdog-timeout", type=float, default=0.5, help="[s]")
-    parser.add_argument("--cmd-latency-ms", type=float, default=60.0, help="프록시가 주입하는 명령 지연")
+    parser.add_argument(
+        "--cmd-latency-ms", type=float, default=60.0, help="프록시가 주입하는 명령 지연"
+    )
     parser.add_argument("--json", action="store_true", help="결과를 JSON 한 줄로 출력")
     parser.add_argument(
-        "--artifacts-dir", default="", help="증적 디렉터리(probe.json · timeline.jsonl · topics.json · env.json)"
+        "--artifacts-dir",
+        default="",
+        help="증적 디렉터리(probe.json · timeline.jsonl · topics.json · env.json)",
     )
     args = parser.parse_args(argv)
 
@@ -124,7 +136,9 @@ def main(argv: list[str] | None = None) -> int:
 
     def mark(event: str, **fields: object) -> None:
         """타임라인 1줄 — 실패했을 때 '언제 무엇까지 갔나'를 복원하는 유일한 재료다."""
-        timeline.append({"t": round(time.time() - started, 4), "event": event, **fields})
+        timeline.append(
+            {"t": round(time.time() - started, 4), "event": event, **fields}
+        )
 
     try:
         import rclpy
@@ -156,7 +170,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         sim = HeadlessDiffDriveSim(control_period=0.02, lidar=LidarConfig(beams=181))
         bridge = ROS2BridgeNode(
-            sim, BridgeConfig(watchdog_timeout_s=args.watchdog_timeout), node_name="sim_bridge"
+            sim,
+            BridgeConfig(watchdog_timeout_s=args.watchdog_timeout),
+            node_name="sim_bridge",
         )
         proxy = FaultProxyNode(
             FaultConfig(cmd=LinkFault(latency_s=args.cmd_latency_ms / 1000.0)),
@@ -175,8 +191,12 @@ def main(argv: list[str] | None = None) -> int:
                 self.scan: list[object] = []
                 self.estop_state: list[object] = []
                 self.create_subscription(Odometry, "/odom_faulty", self.odom.append, 10)
-                self.create_subscription(LaserScan, "/scan_faulty", self.scan.append, 10)
-                self.create_subscription(Bool, "/estop_state", self.estop_state.append, 10)
+                self.create_subscription(
+                    LaserScan, "/scan_faulty", self.scan.append, 10
+                )
+                self.create_subscription(
+                    Bool, "/estop_state", self.estop_state.append, 10
+                )
 
             def send(self, linear: float) -> None:
                 msg = Twist()
@@ -199,7 +219,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.artifacts_dir:
             _write_artifacts(
                 args.artifacts_dir,
-                {"ok": False, "checks": {}, "notes": [], "error": f"노드 기동 실패: {type(exc).__name__}"},
+                {
+                    "ok": False,
+                    "checks": {},
+                    "notes": [],
+                    "error": f"노드 기동 실패: {type(exc).__name__}",
+                },
                 timeline,
                 {},
                 env,
@@ -210,7 +235,12 @@ def main(argv: list[str] | None = None) -> int:
             pass
         return EXIT_FAIL
 
-    mark("nodes_up", nodes=len(nodes), cmd_latency_ms=args.cmd_latency_ms, watchdog_s=args.watchdog_timeout)
+    mark(
+        "nodes_up",
+        nodes=len(nodes),
+        cmd_latency_ms=args.cmd_latency_ms,
+        watchdog_s=args.watchdog_timeout,
+    )
     spin_thread = threading.Thread(target=executor.spin, daemon=True)
     spin_thread.start()
 
@@ -218,12 +248,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         # ① DDS 발견 대기 — 구독이 붙기 전에 보낸 명령은 사라진다
         discovered = _wait_until(
-            lambda: monitor.count_subscribers("/cmd_vel_in") >= 1
-            and len(monitor.scan) >= 1,
+            lambda: (
+                monitor.count_subscribers("/cmd_vel_in") >= 1 and len(monitor.scan) >= 1
+            ),
             timeout=8.0,
         )
         result["notes"].append(f"discovery={'ok' if discovered else 'timeout'}")
-        mark("discovery", ok=discovered, cmd_vel_in_subs=monitor.count_subscribers("/cmd_vel_in"))
+        mark(
+            "discovery",
+            ok=discovered,
+            cmd_vel_in_subs=monitor.count_subscribers("/cmd_vel_in"),
+        )
         if not discovered:
             result["checks"]["discovery"] = False
             raise AssertionError("/cmd_vel_in 구독자·텔레메트리가 8 s 안에 붙지 않았다")
@@ -239,7 +274,9 @@ def main(argv: list[str] | None = None) -> int:
         driven = monitor.odom[start:]
         positions = [(m.pose.pose.position.x, m.pose.pose.position.y) for m in driven]
         travel = (
-            math.hypot(positions[-1][0] - positions[0][0], positions[-1][1] - positions[0][1])
+            math.hypot(
+                positions[-1][0] - positions[0][0], positions[-1][1] - positions[0][1]
+            )
             if len(positions) >= 2
             else 0.0
         )
@@ -247,9 +284,16 @@ def main(argv: list[str] | None = None) -> int:
         result["checks"]["scan_faulty_messages"] = len(monitor.scan)
         result["checks"]["travel_m"] = round(travel, 4)
         result["checks"]["moved"] = travel > 0.3
-        mark("drive_end", travel_m=round(travel, 4), odom=len(driven), scan=len(monitor.scan))
+        mark(
+            "drive_end",
+            travel_m=round(travel, 4),
+            odom=len(driven),
+            scan=len(monitor.scan),
+        )
         if not result["checks"]["moved"]:
-            raise AssertionError(f"명령이 흘렀는데 로봇이 {travel:.3f} m 밖에 안 움직였다")
+            raise AssertionError(
+                f"명령이 흘렀는데 로봇이 {travel:.3f} m 밖에 안 움직였다"
+            )
 
         # ③ E-Stop — 1 초 안에 정지 + /estop_state true
         mark("estop_on")
@@ -259,12 +303,22 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(0.05)
         _wait_until(lambda: len(monitor.odom) > len(driven) + 10, timeout=1.5)
         time.sleep(0.4)
-        tail = [(m.pose.pose.position.x, m.pose.pose.position.y) for m in monitor.odom[-15:]]
-        drift = max((math.hypot(x - at_estop[0], y - at_estop[1]) for x, y in tail), default=9.9)
+        tail = [
+            (m.pose.pose.position.x, m.pose.pose.position.y) for m in monitor.odom[-15:]
+        ]
+        drift = max(
+            (math.hypot(x - at_estop[0], y - at_estop[1]) for x, y in tail), default=9.9
+        )
         result["checks"]["stop_drift_m"] = round(drift, 4)
         result["checks"]["stopped"] = drift < 0.05
-        result["checks"]["estop_state_true"] = any(bool(m.data) for m in monitor.estop_state)
-        mark("estop_hold", drift_m=round(drift, 4), estop_state_msgs=len(monitor.estop_state))
+        result["checks"]["estop_state_true"] = any(
+            bool(m.data) for m in monitor.estop_state
+        )
+        mark(
+            "estop_hold",
+            drift_m=round(drift, 4),
+            estop_state_msgs=len(monitor.estop_state),
+        )
         if not result["checks"]["stopped"]:
             raise AssertionError(f"E-Stop 후에도 {drift:.3f} m 움직였다")
         if not result["checks"]["estop_state_true"]:
@@ -281,10 +335,13 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(args.heartbeat)
         time.sleep(0.3)
         after = [
-            (m.pose.pose.position.x, m.pose.pose.position.y) for m in monitor.odom[resumed_from:]
+            (m.pose.pose.position.x, m.pose.pose.position.y)
+            for m in monitor.odom[resumed_from:]
         ]
         resumed = (
-            math.hypot(after[-1][0] - after[0][0], after[-1][1] - after[0][1]) if len(after) >= 2 else 0.0
+            math.hypot(after[-1][0] - after[0][0], after[-1][1] - after[0][1])
+            if len(after) >= 2
+            else 0.0
         )
         result["checks"]["resumed_m"] = round(resumed, 4)
         result["checks"]["resumed"] = resumed > 0.1
@@ -295,8 +352,14 @@ def main(argv: list[str] | None = None) -> int:
         # ⑤ 프록시 통계 — 주입이 실제로 걸렸는가
         report = proxy.report()
         result["proxy"] = {
-            "cmd": {k: report["channels"]["cmd_vel"][k] for k in ("sent", "delivered", "dropped")},
-            "odom": {k: report["channels"]["odom"][k] for k in ("sent", "delivered", "dropped")},
+            "cmd": {
+                k: report["channels"]["cmd_vel"][k]
+                for k in ("sent", "delivered", "dropped")
+            },
+            "odom": {
+                k: report["channels"]["odom"][k]
+                for k in ("sent", "delivered", "dropped")
+            },
             "delay_ms": report["channels"]["cmd_vel"]["delay_ms"],
         }
         result["ok"] = True

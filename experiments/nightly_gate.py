@@ -402,8 +402,8 @@ MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         mid="estop-qos-volatile",
         path="sim/ros2_bridge.py",
-        old="depth=1, history=HistoryPolicy.KEEP_LAST, durability=DurabilityPolicy.TRANSIENT_LOCAL",
-        new="depth=1, history=HistoryPolicy.KEEP_LAST, durability=DurabilityPolicy.VOLATILE",
+        old="durability=DurabilityPolicy.TRANSIENT_LOCAL,",
+        new="durability=DurabilityPolicy.VOLATILE,",
         why="늦게 붙은 모니터가 마지막 E-Stop 상태를 놓친다",
     ),
     Mutant(

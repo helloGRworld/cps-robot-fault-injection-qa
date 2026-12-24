@@ -67,10 +67,20 @@ MUTANTS: list[dict] = [
         "why": "새 명령이 와도 정지 상태에서 복귀하지 않는다(한 번 멈추면 끝).",
         "old": """        if self._state is SafetyState.WATCHDOG_STOP:
             self.stats.watchdog_recoveries += 1
-            self._transition(SafetyState.NOMINAL, now, "watchdog_recovered", f"cmd={effective.as_tuple()}")""",
+            self._transition(
+                SafetyState.NOMINAL,
+                now,
+                "watchdog_recovered",
+                f"cmd={effective.as_tuple()}",
+            )""",
         "new": """        if False:  # 뮤턴트: 복귀 경로 제거
             self.stats.watchdog_recoveries += 1
-            self._transition(SafetyState.NOMINAL, now, "watchdog_recovered", f"cmd={effective.as_tuple()}")""",
+            self._transition(
+                SafetyState.NOMINAL,
+                now,
+                "watchdog_recovered",
+                f"cmd={effective.as_tuple()}",
+            )""",
     },
     {
         "id": "M04",
@@ -111,10 +121,18 @@ MUTANTS: list[dict] = [
         "name": "nan_resets_watchdog",
         "why": "NaN 명령을 '수신'으로 쳐서 Watchdog 시계를 리셋한다(최악의 조합).",
         "old": """            self.stats.cmd_vel_invalid += 1
-            self._log(now, "cmd_vel_invalid", f"linear={cmd.linear_x!r} angular={cmd.angular_z!r}")
+            self._log(
+                now,
+                "cmd_vel_invalid",
+                f"linear={cmd.linear_x!r} angular={cmd.angular_z!r}",
+            )
             return Twist()""",
         "new": """            self.stats.cmd_vel_invalid += 1
-            self._log(now, "cmd_vel_invalid", f"linear={cmd.linear_x!r} angular={cmd.angular_z!r}")
+            self._log(
+                now,
+                "cmd_vel_invalid",
+                f"linear={cmd.linear_x!r} angular={cmd.angular_z!r}",
+            )
             self._last_cmd_t = now  # 뮤턴트: 거부했지만 시계는 리셋
             return Twist()""",
     },
@@ -122,7 +140,9 @@ MUTANTS: list[dict] = [
         "id": "M08",
         "name": "no_speed_clamp",
         "why": "브리지 단 속도 상한 포화를 없앤다(기구 상한 1.5 m/s 까지 그대로 통과).",
-        "old": "effective, clamped = cmd.saturated(self.config.max_linear_speed, self.config.max_angular_speed)",
+        "old": """        effective, clamped = cmd.saturated(
+            self.config.max_linear_speed, self.config.max_angular_speed
+        )""",
         "new": "effective, clamped = cmd.saturated(1e9, 1e9)  # 뮤턴트: 포화 없음",
     },
 ]
