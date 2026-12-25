@@ -1956,3 +1956,48 @@ python3 -m pytest tests/unit/test_uds_diagnostics.py -q                # 75 pass
 | 게이트 | `gate_uds02.py` 90개 검사 | **90/90 PASS** (isotp 9 · protocol 14 · normal 10 · scenario 34 · control 17 · contract 5 · replay 1) · 단위 테스트 75개 |
 
 핵심 교훈: ① **탐지 사유가 먼저 갈린다** — "응답 없음" 하나도 P2 50 ms(응답 지연 · 0x78 누락 · 응답 유실), 0x78 뒤 P2* 5,000 ms, FF 뒤 N_Cr 1,000 ms 로 문이 셋이다. 0x78(ResponsePending)을 보내면 60~95 ms 느린 서비스도 정상이고(빠른 응답 최대 17.484 ms < P2), 0x78 을 빠뜨리면 같은 지연이 P2 위반이 된다. ② **디바운스 문턱은 선형이 아니다** — 실패 2·정상 1 채터링 90표본은 Failed(3 연속)에조차 못 가고, 3표본 Failed(0x27) → 6표본 Confirmed(0xAF) → 정상 3표본 Healed(0x28)다. 정상 표본에서 실패 카운터를 리셋하지 않는 결함은 8표본 만에 Confirmed 되고 907.57 ms 뒤 관측된다. ③ **보안은 세션 수명과 묶여 있다** — S3 5,000 ms 를 넘기면 Extended 복귀와 보안 해제가 같이 일어나 보호 DID 가 다시 NRC 0x33 이 된다. 이 복귀를 빠뜨리면 잠금 해제된 보정 서명이 그대로 읽힌다. ④ **Clear 는 조건이 둘이다** — 차속 0 km/h 와 고장 지속 아님(testFailed 0). 하나라도 어기면 NRC 0x22 이고 둘 다 맞으면 0x54 뒤 기록 0건이다. 한계: 실제 차량·ECU·게이트웨이·진단기·HIL 측정이 아니고 ISO 14229-1·ISO 15765-2 전 규격 인증도 아니다(서비스 부분집합 0x10·0x14·0x19·0x22·0x27·0x3E · 단순화한 DTC 상태 규칙 · 공개 모의 Seed/Key · 응답 지연 분포 합성). CAN FD·24비트 DID·NRC 우선순위 규칙 전체·AUTOSAR Dem/DCM 스택 실측은 범위 밖이다. 다음 편 후보: UDS 0x19 0x04 스냅샷 기록과 0x2E WriteDataByIdentifier 조건부 쓰기, ISO-TP 블록 크기(BS>0) 흐름 제어와 WAIT 프레임, ClearDTC 뒤 재발생 cycle 규칙.
+
+## 55. 가상 AUTOSAR E2E Profile 1·2·5 종단간 보호 검증과 결함 주입 (차량 SW QA #3)
+
+```bash
+python3 experiments/vehicle_sw/e2e_protection/e2e_sim.py \
+    --json reports/vehicle-sw-e2e03/run.json   # ~5.1 s
+python3 experiments/vehicle_sw/e2e_protection/gate_e2e03.py \
+    --from-json reports/vehicle-sw-e2e03/run.json \
+    --gate-json reports/vehicle-sw-e2e03/gate.json \
+    --txt reports/vehicle-sw-e2e03/gate-run.txt   # 115/115 PASS (codec 12 · protocol 19 · normal 9 · scenario 66 · contract 8 · replay 1)
+python3 -m pytest tests/unit/test_e2e_protection.py -q                # 69 passed
+```
+
+차량 SW QA 시리즈의 세 번째 실험이다. 실제 차량·ECU·CANoe·상용 AUTOSAR E2E 스택·ISO 26262 기능안전 인증 없이 표준 라이브러리만으로 E2E(End-to-End) 보호 필드(DataID · Alive/Sequence Counter · CRC-8/SAE-J1850 · CRC-16/CCITT-FALSE)와 수신 상태기(OK · REPEATED · WRONG_SEQUENCE · ERROR · INITIAL · OK_SOME_LOST)를 만들고, 고정 시드(SplitMix64 · 20261227+)로 결함 14종을 주입해 수신 상태가 얼마나 정확히 잡아내는지 쟀다. 정상 시퀀스는 P01·P02·P05 각 200회 × 400프레임, 결함 시나리오는 14종 × 200회 + 같은 시드 정상 대조 200회다. 프로파일은 P01(데이터 8바이트 · DataID 0x0012 하위 니블 4비트 · 카운터 4비트 mod 16 · CRC-8 · 10바이트 · MaxDeltaCounter 1) · P02(12바이트 · DataID 0x1234 16비트 · 카운터 8비트 mod 64 · CRC-8 · 14바이트 · MaxDeltaCounter 3 · WindowSize 10 · MaxNoNewOrRepeatedData 15) · P05(16바이트 · DataID 0x2234 · 카운터 8비트 mod 256 · CRC-16/CCITT-FALSE · 19바이트 · MaxDeltaCounter 1 · Offset 2)이고, SyncCounterInit 은 0 이다.
+
+| 시나리오 | 프로파일 | 결함 주입 | 탐지 | 지연 중앙 ms (min~max) | 대조 오탐 |
+|---|---|---|---|---|---|
+| single_bit_flip | P01 | 데이터 1비트 반전 | 200/200 | 0.273 (0.002~0.497) | 0/200 |
+| burst_bit_flip | P02 | 연속 5프레임 1~2비트 반전 | 200/200 | 0.271 (0.001~10.424) | 0/200 |
+| counter_skip | P01 | 카운터 +2 건너뜀(delta 2 > 1) | 200/200 | 0.25 (0.002~0.5) | 0/200 |
+| counter_stuck | P01 | 카운터 20프레임 동결 | 200/200 | 0.22 (0.0~0.5) | 0/200 |
+| repeated_frame | P05 | 직전 프레임 재전송 | 200/200 | 0.261 (0.0~0.496) | 0/200 |
+| delayed_out_of_order | P05 | frame 6 을 95 ms 로 지연 | 200/200 | 10.255 (10.001~10.492) | 0/200 |
+| dataid_mismatch | P02 | 틀린 DataID 0x1235 로 CRC | 200/200 | 0.255 (0.001~0.499) | 0/200 |
+| silent_loss_beyond_window | P02 | 13프레임 무음 손실 → delta 14 | 200/200 | 130.244 (130.003~130.498) | 0/200 |
+| sync_recovery_failure | P02 | 재시작 뒤 SyncCounterInit 재동기 누락 | 200/200 | 0.248 (0.001~0.499) | 0/200 |
+| spoofed_crc_wrong_dataid | P05 | DataID 0x9999 로 CRC 재계산 | 200/200 | 0.263 (0.005~0.499) | 0/200 |
+| partial_burst_loss | P02 | 2프레임 손실 → delta 3 OK_SOME_LOST | 200/200 | 20.266 (20.0~20.5) | 0/200 |
+| no_new_data_timeout | P02 | 카운터 20프레임 정지 | 200/200 | 0.209 (0.0~0.496) | 0/200 |
+| dataid_low_nibble_collision | P01 | DataID 0x0012→0x0042(하위 니블 동일) | 0/200 | 검출 없음(한계) | 0/200 |
+| crc_check_skipped | P05 | 수신기 CRC 검사 누락 + 1비트 반전 | 0/200 | 검출 없음(한계) | 0/200 |
+
+`e2e_profiles.py` 는 CRC-8/SAE-J1850(poly 0x1D · init 0xFF · xorout 0xFF · `123456789` → 0x4B)과 CRC-16/CCITT-FALSE(poly 0x1021 · init 0xFFFF · `123456789` → 0x29B1), 프레임 보호 `protect`·파싱 `parse`, 수신 상태기 `E2eReceiver` 를 제공한다. 프레임 벡터는 P01 `050001020304050607BB` · P02 `07000102030405060708090A0B0F` · P05 `09000102030405060708090A0B0C0D0E0F499E` 이다. 수신 상태는 INITIAL → 동기(카운터 == SyncCounterInit 또는 delta ≤ MaxDeltaCounter) OK, delta 1 OK, delta 0 REPEATED, delta > MaxDeltaCounter WRONG_SEQUENCE(받은 카운터로 재동기), CRC·길이 오류 ERROR, P02 1 < delta ≤ MaxDeltaCounter OK_SOME_LOST, P02 MaxNoNewOrRepeatedData 15 초과 ERROR 로 판정한다. 수신기 결함 스위치 `skip_crc_check`·`skip_resync` 2종이 있다. `e2e_sim.py` 는 도착 지터 0~0.5 ms·프레임 주기 10 ms·무작위 데이터로 정상·결함 스트림을 만들고 상태 기록에서 첫 이상(REPEATED · WRONG_SEQUENCE · ERROR · OK_SOME_LOST)까지의 지연을 잰다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-25, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261227 · 합성 시뮬레이션) |
+|---|---|---|
+| 정상 시퀀스 | 오탐률 · 프레임 | P01 · P02 · P05 각 200회 × 400프레임 = 600회 · **0/600 (0.0 %)** · Wilson 95 % 상한 **0.6362 %** · 240,000프레임 전부 OK · CRC 통과 100 % · 카운터 랩 6,200회(P01 4,800 · P02 1,200 · P05 200) · OK 최대 delta 1 |
+| 비트 반전 | 단일 · 연속 5프레임 | single_bit_flip 200/200 0.273 ms (0.002~0.497) ERROR/crc_mismatch · burst_bit_flip 200/200 0.271 ms (0.001~10.424) ERROR/crc_mismatch — 같은 비트에 겹친 2비트가 상쇄되면 다음 프레임에서 검출 |
+| 카운터 이상 | 건너뜀 · 동결 · 재전송 | counter_skip 200/200 0.25 ms WRONG_SEQUENCE/counter_delta · counter_stuck 200/200 0.22 ms REPEATED/counter_repeated · repeated_frame 200/200 0.261 ms REPEATED/counter_repeated |
+| 순서·지연 | 지연 도착 · 무음 손실 | delayed_out_of_order 200/200 10.255 ms (10.001~10.492) — 먼저 온 frame 7 의 delta 2 · silent_loss_beyond_window 200/200 130.244 ms (130.003~130.498) WRONG_SEQUENCE/counter_delta_beyond_window · partial_burst_loss 200/200 20.266 ms (20.0~20.5) OK_SOME_LOST/some_lost |
+| DataID·위조 | 불일치 · 위조 CRC · 재동기 · 새 데이터 초과 | dataid_mismatch 200/200 0.255 ms ERROR/crc_mismatch · spoofed_crc_wrong_dataid 200/200 0.263 ms ERROR/crc_mismatch · sync_recovery_failure 200/200 0.248 ms WRONG_SEQUENCE/counter_delta_beyond_window · no_new_data_timeout 200/200 0.209 ms REPEATED/counter_repeated + 150.226 ms (frame 25) ERROR/max_no_new_or_repeated_exceeded |
+| 의도된 한계 | 상태만 보는 검증기의 미탐 | dataid_low_nibble_collision(P01 0x0012→0x0042) **0/200** · crc_check_skipped(skip_crc_check) **0/200** — 수신 상태는 전부 OK |
+| 합계 · 게이트 | 검출 대상 · 대조 · 계약 | 검출 대상 12종 × 200회 = **2,400/2,400 (100.0 %)** · 같은 시드 대조 오탐 **0/2,800** · **115/115 PASS** (codec 12 · protocol 19 · normal 9 · scenario 66 · contract 8 · replay 1) · 단위 테스트 69개 |
+
+핵심 교훈: ① **탐지 사유가 먼저 갈린다** — 같은 카운터 이상도 delta 0 은 REPEATED(리플레이·동결), delta > MaxDeltaCounter 는 WRONG_SEQUENCE(건너뜀·순서 뒤바뀜·무음 손실), P02 1 < delta ≤ MaxDeltaCounter 는 OK_SOME_LOST 다. ② **DataID 가 CRC 에 들어가는 비트 수가 한계를 정한다** — P01 은 하위 니블 4비트만 CRC 에 넣어 0x0012→0x0042 를 못 잡고(0/200), P02·P05 는 16비트 전체를 덮는다. 위조 프레임이 DataID 0x9999 로 CRC 를 다시 계산해도 수신 기대 DataID 와 어긋나 ERROR 다. ③ **무음 손실은 다음 프레임이 온 뒤에야 보인다** — 13프레임 손실은 130.244 ms 에 WRONG_SEQUENCE, 2프레임 손실은 20.266 ms 에 OK_SOME_LOST, 지연 도착은 먼저 온 frame 7 의 delta 2 로 10.255 ms 에 잡힌다. ④ **상태 스트림으로는 CRC 검사 누락 결함을 못 본다** — 수신기가 CRC 를 건너뛰면 1비트 반전 프레임이 OK 로 통과한다(0/200). 한계: 실제 차량·ECU·게이트웨이·상용 AUTOSAR E2E 스택 실측이 아니고 ISO 26262·AUTOSAR 적합성 인증도 아니다 — AUTOSAR E2E Profile 1·2·5 의 파라미터·상태 이름을 빌린 학습용 단순화 모델이며 카운터 mod(16·64·256)·WRONG_SEQUENCE 뒤 재동기·OK_SOME_LOST·MaxNoNewOrRepeatedData·Offset 규칙은 명세 원문과 다를 수 있다. CRC 검출 능력은 단일 비트·8비트 버스트·16바이트 전 바이트 변화에 대해서만 확인했다. 다음 편 후보: E2E Profile 4·7(CRC-32) 비교, 다중 프레임 페이로드(>8바이트) 분할 시 DataID·카운터 배치, 게이트웨이 전달(Offset·변환)에서 동시 2결함 우선순위.
