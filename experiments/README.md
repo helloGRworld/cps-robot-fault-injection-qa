@@ -1862,3 +1862,46 @@ python3 -m pytest tests/unit/test_drift_prior_gate.py -q                        
 | 스윕 | 드리프트 σ0.60 / 버스트 λ0.30 / 램프 p_end 8 % | EB_X 17.2/27.1/69.5 · EB_X_DR 11.3/14.7/64.6 · EB_X_CF 10.6/14.3/67.5 · EB_X_DS_CM 13.0/12.5/67.8 · EB_X_DS 6.0/7.9/53.9 % |
 
 `drift_prior_gate.py` 는 #24 조건부 기울기 스크린의 K 조건부 정규점수(`cond_z`)를 지표 방향으로 모아 평균·산포 통계를 만들고, 캘리브레이션 드리프트 블록으로 EB-X 슬랩을 따로 적합해 스트림 사후 P_D 를 계산한다. `gate26.py` 는 8규칙×8기준 점수판에 더해 이번 편의 수치 계약 16개(평균 스크린 승수 > 중앙값, P_D 선택도, EB_X_CF·EB_X_DR 의 검출 지킴 등)를 검산하고 하나라도 깨지면 종료 코드 1을 낸다. 핵심 교훈: ① **조건부 지표 산포는 드리프트를 단일 지표 회귀와 가른다** — 최댓값 1개를 뺀 평균 z² 은 G2 54.5 % · B1 9.2 % 로 켜져, 하한을 드리프트에만 걸어 α drift 를 7.24 → 4.65 % 낮추면서 B1 89.5 %·B4 67.4 % 를 지켰다(EB_X_PF 는 2.9 % / 82.5 % / 59.9 %). ② **드리프트 인식 사전분포는 소프트 혼합으로는 부족하다** — P_D 는 G2 80.7 % · G1 3.3 % 로 선택적이지만 B1 도 16.1 % 켜지고(풀링 시간 분산), 섞어도 α drift 4.3 % 에 그친다. ③ **평균 풀링은 판별력을 올리고 버스트 민감도를 판다** — G2/G1 승수 1.59 → 2.02, G0 8.7 → 5.5 %, 대가로 G3 97.0 %; 가드로 택하면 스크린이 G2 에 덜 켜져(17.3 % vs 48.0 %) α drift 가 오히려 4.2 → 5.7 % 로 나빠진다. 한계: S_scatter 트리거는 열람당 영가설 5 %(sticky 24 %)를 쓰는 한 G2 54.5 % 가 천장이고, 드리프트 슬랩이 안정 슬랩과 거의 같은 모양이라 P_D 의 선택도는 yt 풀링에 막힌다. 다음 편(#27) 후보: q=0.10 트리거 + 평균(z²) 스크린 2단 열쇠의 조건부 하한, 또는 조건부 평균 z² 이 ρ20 대신 경계를 정하는 지표별 사상, 혹은 스트림 우도에서 풀링 `yt` 를 빼낸 드리프트 사후.
+
+## 53. 가상 CAN 신호 결함 주입과 Fail-safe 검증 (차량 SW QA #1)
+
+```bash
+python3 experiments/vehicle_sw/can_fault_injection/fault_injection.py \
+    --json reports/vehicle-sw-can01/run.json   # ~13 s
+python3 experiments/vehicle_sw/can_fault_injection/gate_can01.py \
+    --from-json reports/vehicle-sw-can01/run.json \
+    --gate-json reports/vehicle-sw-can01/gate.json \
+    --txt reports/vehicle-sw-can01/gate-run.txt   # 38/38 PASS (codec 10 · adapter 2 · normal 4 · scenario 21 · replay 1)
+python3 -m pytest tests/unit/test_can_fault_injection.py -q                # 29 passed
+```
+
+차량 도메인 포트폴리오의 첫 실험이다. 실제 차량·ECU·CANoe/CAPL·HIL 없이 표준 라이브러리만으로 가상 CAN 버스와 DBC 신호 코덱(리틀 엔디안 Intel · 빅 엔디안 Motorola · 부호 있는 2의 보수 · 스케일·오프셋 · 물리값 범위 · CRC-8/SAE-J1850 · Alive Counter mod 16)을 만들고, 차량 제어 프레임 3개(VEH_DYN 0x120 10 ms · VEH_TQ 0x121 20 ms · VEH_BRK 0x122 20 ms, 신호 13개)에 결함 7종을 고정 시드(SplitMix64 · 20261225+)로 주입해 수신측 Fail-safe 모니터의 탐지율·오탐률·탐지 지연(ms)·Fail-safe 진입 시점을 실측했다. 정상 트래픽은 200회 × 5,000 ms(가상 시간) = 200,000프레임, 결함 시나리오는 각 200회(첫 결함 프레임 예정 시각 500 ms 고정)다.
+
+| 시나리오 | 메시지 (주기) | 탐지율 | 지연 중앙 ms (min~max) | 진입 프레임 | 사유 |
+|---|---|---|---|---|---|
+| frame_drop (5프레임 누락) | VEH_DYN (10 ms) | 200/200 | 20.788 (20.034~21.92) | 0 | TIMEOUT |
+| jitter_stretch (10→22 ms × 4) | VEH_DYN (10 ms) | 200/200 | 34.493 (34.001~34.997) | 2 | JITTER |
+| alive_stuck (값 반복) | VEH_TQ (20 ms) | 200/200 | 20.486 (20.005~20.999) | 2 | ALIVE_STUCK |
+| alive_skip (+2씩 증가) | VEH_BRK (20 ms) | 200/200 | 20.487 (20.007~21.0) | 2 | ALIVE_SKIP |
+| crc_corrupt (XOR 0x5A) | VEH_TQ (20 ms) | 200/200 | 20.437 (20.001~20.987) | 2 | CRC |
+| range_violation (300 bar > 250) | VEH_BRK (20 ms) | 200/200 | 0.477 (0.01~0.99) | 1 | RANGE |
+| stuck_at (5프레임 동결) | VEH_DYN (10 ms) | 200/200 | 40.502 (40.005~40.999) | 5 | STUCK_AT |
+
+`dbc.py` 는 CRC-8/SAE-J1850(poly 0x1D · init 0xFF · xorout 0xFF · `123456789` → 0x4B)과 비트 배치(VEH_SPEED 0\|16@1 · STEER_ANGLE 16\|16@1 오프셋 −780 · BRAKE_PRESS 32\|12@1 · TQ_REQ 7\|12@0 부호 · BRK_PRESSURE 15\|16@0 · ALIVE_CNT 4비트 · CRC8 56\|8), `VirtualCanBus`·`VirtualBusAdapter`, python-can 지연 import `PythonCanAdapter`·`open_socketcan` 어댑터를 제공한다. `fault_injection.py` 의 `FailSafeMonitor` 는 1 ms 틱 타임아웃 → CRC(2회 연속) → 지터(2회 연속) → Alive 정지/건너뜀(2회 연속) → 물리값 범위(1회) → 스턱(5프레임 동결) 순서로 검사하고 한 번 진입하면 래치한다. 정상 트래픽은 신호마다 3 LSB 표준편차 잡음과 예정 시각 + 0..1 ms 도착 지연을 넣었다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-25, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261225+ · 합성 시뮬레이션) |
+|---|---|---|
+| 정상 트래픽 | 오탐률 · 프레임 | 200회 × 5,000 ms · 200,000프레임 · **0/200 (0.0 %)** · Wilson 95 % 상한 **1.8846 %** · 정상 프레임 100 % CRC·Alive·범위 통과 |
+| frame_drop | VEH_DYN 500~540 ms 5프레임 누락 → 30 ms 타임아웃 | 200/200 · 지연 중앙 20.788 ms(20.034~21.92) · 2.08주기 · 진입 520.788 ms · TIMEOUT |
+| jitter_stretch | VEH_DYN 주기 22 ms × 4 → 15 ms 상한 2회 위반 | 200/200 · 지연 중앙 34.493 ms(34.001~34.997) · 2프레임째 · 진입 534.493 ms · JITTER |
+| alive_stuck | VEH_TQ Alive Counter 8 고정 | 200/200 · 지연 중앙 20.486 ms(20.005~20.999) · 2프레임째 · 진입 520.486 ms · ALIVE_STUCK |
+| alive_skip | VEH_BRK Alive Counter +2씩(홀수 누락) | 200/200 · 지연 중앙 20.487 ms(20.007~21.0) · 2프레임째 · 진입 520.487 ms · ALIVE_SKIP |
+| crc_corrupt | VEH_TQ 3프레임 CRC 바이트 XOR 0x5A | 200/200 · 지연 중앙 20.437 ms(20.001~20.987) · 2프레임째 · 진입 520.437 ms · CRC |
+| range_violation | VEH_BRK BRK_PRESSURE 300.00 bar(최대 250) | 200/200 · 지연 중앙 0.477 ms(0.01~0.99) · 1프레임째 · 진입 500.477 ms · RANGE |
+| stuck_at | VEH_DYN 물리 신호 3개 490 ms 값으로 동결 | 200/200 · 지연 중앙 40.502 ms(40.005~40.999) · 5프레임째 · 진입 540.502 ms · STUCK_AT |
+| Fail-safe 명령 | 진입 시 제어 명령 | 7시나리오 × 200회 = 1,400회 전부 **SAFE_STATE**(TQ_REQ=0 · TQ_EN=0) |
+| 코덱 계약 | CRC 검산 · 비트 플립 · 엔디안 · 왕복 | 0x4B · 단일 비트 플립 64/64 · 부호 TQ_REQ −25.0 → F0 60 · 왕복 32/32 · 범위 이탈 300 bar 거부/허용 |
+| 어댑터 · 재현 | 가상 버스 왕복 · python-can 가짜 Bus 변환 · 같은 시드 재실행 | 왕복 일치 · 송신 id 0x120 → 수신 0x121 · t 1250.0 ms · 같은 시드 동일 진입 시각 |
+| 게이트 | `gate_can01.py` | **38/38 PASS** (codec 10 · adapter 2 · normal 4 · scenario 21 · replay 1) · 단위 테스트 29개 |
+
+핵심 교훈: ① **검출 사유가 먼저 갈린다** — 같은 5프레임 누락도 30 ms 타임아웃이 520.788 ms 에 잡고, 주기를 22 ms 로 늘리면 타임아웃(30 ms) 전에 지터 위반 2회(34.493 ms)가 잡는다. 장애 종류마다 먼저 켜지는 문이 다르다. ② **디바운스 2회의 가격은 한 주기다** — CRC·Alive·지터는 2회 연속 위반에서 Fail-safe 로 들어가 20 ms 주기 메시지는 20.4~20.5 ms, 10 ms 주기 지터는 34.5 ms 가 걸린다. ③ **물리값 범위 위반은 즉시다** — 300 bar 프레임 한 장이 도착하자마자(0.477 ms) RANGE 로 들어갔다. ④ **정상 잡음으로는 오탐이 없다** — 3 LSB 잡음 + 0..1 ms 지연에서 200,000프레임 동안 스턱·지터·타임아웃·CRC·Alive·범위 오탐 0회. 한계: 실제 차량·ECU·HIL 수치가 아니고 `python-can`/`vcan0`(SocketCAN) 왕복은 CI 에 python-can 이 없어 미실행이다(`PythonCanAdapter` 변환은 가짜 Bus·Message 로만 검증, `open_socketcan()` 은 호스트 확장 지점). ISO 26262·AUTOSAR E2E 적합성 검증도 아니다. 다음 편 후보: `python-can`+vcan0 왕복 실측, E2E Profile 1 의 Data ID·시퀀스 오류 카운트 추가, 결함 동시 2종(누락+CRC)에서 우선순위 판정.
