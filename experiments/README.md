@@ -2182,7 +2182,7 @@ python3 -m pytest tests/unit/test_time_sync_gptp.py -q                # 124 pass
 
 ```bash
 python3 experiments/vehicle_sw/hil_sensor_plausibility/hil_sim.py \
-    --json reports/vehicle-sw-hil08/run.json   # ~61.7 s
+    --json reports/vehicle-sw-hil08/run.json   # ~63.0 s
 python3 experiments/vehicle_sw/hil_sensor_plausibility/gate_hil08.py \
     --from-json reports/vehicle-sw-hil08/run.json \
     --gate-json reports/vehicle-sw-hil08/gate.json \

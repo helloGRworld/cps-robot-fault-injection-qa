@@ -115,7 +115,7 @@ APS1·APS2 · 브레이크 페달 BPP · 스로틀 피드백 TPS)과 4륜 휠 �
 - 게이트: **502/502 PASS** (codec 74 · monitor 55 · normal 50 · scenario 247 ·
   contract 72 · replay 4). 단위 테스트: `tests/unit/test_hil_sensor_plausibility.py`
   **140개**.
-- 실행 시간: 시뮬레이션 약 61.7초.
+- 실행 시간: 시뮬레이션 약 63.0초.
 
 ## 핵심 교훈
 
@@ -175,7 +175,7 @@ APS1·APS2 · 브레이크 페달 BPP · 스로틀 피드백 TPS)과 4륜 휠 �
 
 ```bash
 python3 experiments/vehicle_sw/hil_sensor_plausibility/hil_sim.py \
-    --json reports/vehicle-sw-hil08/run.json            # ~61.7 s
+    --json reports/vehicle-sw-hil08/run.json            # ~63.0 s
 python3 experiments/vehicle_sw/hil_sensor_plausibility/gate_hil08.py \
     --from-json reports/vehicle-sw-hil08/run.json \
     --gate-json reports/vehicle-sw-hil08/gate.json \
