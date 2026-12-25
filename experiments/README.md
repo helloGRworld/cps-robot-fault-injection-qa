@@ -1905,3 +1905,54 @@ python3 -m pytest tests/unit/test_can_fault_injection.py -q                # 29 
 | 게이트 | `gate_can01.py` | **38/38 PASS** (codec 10 · adapter 2 · normal 4 · scenario 21 · replay 1) · 단위 테스트 29개 |
 
 핵심 교훈: ① **검출 사유가 먼저 갈린다** — 같은 5프레임 누락도 30 ms 타임아웃이 520.788 ms 에 잡고, 주기를 22 ms 로 늘리면 타임아웃(30 ms) 전에 지터 위반 2회(34.493 ms)가 잡는다. 장애 종류마다 먼저 켜지는 문이 다르다. ② **디바운스 2회의 가격은 한 주기다** — CRC·Alive·지터는 2회 연속 위반에서 Fail-safe 로 들어가 20 ms 주기 메시지는 20.4~20.5 ms, 10 ms 주기 지터는 34.5 ms 가 걸린다. ③ **물리값 범위 위반은 즉시다** — 300 bar 프레임 한 장이 도착하자마자(0.477 ms) RANGE 로 들어갔다. ④ **정상 잡음으로는 오탐이 없다** — 3 LSB 잡음 + 0..1 ms 지연에서 200,000프레임 동안 스턱·지터·타임아웃·CRC·Alive·범위 오탐 0회. 한계: 실제 차량·ECU·HIL 수치가 아니고 `python-can`/`vcan0`(SocketCAN) 왕복은 CI 에 python-can 이 없어 미실행이다(`PythonCanAdapter` 변환은 가짜 Bus·Message 로만 검증, `open_socketcan()` 은 호스트 확장 지점). ISO 26262·AUTOSAR E2E 적합성 검증도 아니다. 다음 편 후보: `python-can`+vcan0 왕복 실측, E2E Profile 1 의 Data ID·시퀀스 오류 카운트 추가, 결함 동시 2종(누락+CRC)에서 우선순위 판정.
+
+## 54. 가상 UDS 진단 세션 · DTC 디바운싱 · NRC 결함 주입 (차량 SW QA #2)
+
+```bash
+python3 experiments/vehicle_sw/uds_diagnostics/uds_sim.py \
+    --json reports/vehicle-sw-uds02/run.json   # ~0.3 s
+python3 experiments/vehicle_sw/uds_diagnostics/gate_uds02.py \
+    --from-json reports/vehicle-sw-uds02/run.json \
+    --gate-json reports/vehicle-sw-uds02/gate.json \
+    --txt reports/vehicle-sw-uds02/gate-run.txt   # 90/90 PASS (isotp 9 · protocol 14 · normal 10 · scenario 34 · control 17 · contract 5 · replay 1)
+python3 -m pytest tests/unit/test_uds_diagnostics.py -q                # 75 passed
+```
+
+차량 SW QA 시리즈의 두 번째 실험이다. 실제 차량·ECU·CANoe/vTESTstudio·OEM Seed/Key 알고리즘·ISO 14229 전 규격 인증 없이 표준 라이브러리만으로 가상 ISO-TP 채널(단일 프레임 ≤7바이트 · 첫 프레임 12비트 길이 ≤4,095 · 연속 프레임 1..15→0 · 흐름 제어 CTS/WAIT/OVFLW · 0xCC 패딩)과 UDS(ISO 14229 스타일) 진단 서버를 만들고, 고정 시드(SplitMix64 · 20261226+)로 결함 16종을 17개 시나리오로 주입해 테스터가 정확히 검출하는지 쟀다. 정상 대조는 진단 시퀀스 12요청 × 200회와 DTC 수명주기 200회, 결함 시나리오는 17종 × 200회 + 같은 시드의 정상 대조 200회다.
+
+| 시나리오 | 결함 주입 | 탐지 | 지연 중앙 ms (min~max) | 대조 오탐 |
+|---|---|---|---|---|
+| s3_timeout_bypass | S3 5,000 ms 뒤 Default 복귀·보안 잠금 누락 | 200/200 | 278.14 (63.387~510.167) | 0/200 |
+| nrc_misclassify | NRC 오분류(0x13↔0x12 · 0x7E/0x7F→0x11), 탐침 12종 | 200/200 | 24.905 (14.765~33.4) | 0/200 |
+| protected_did_bypass | 잠금 상태에서 0xF1A0 응답(0x33 누락) | 200/200 | 12.18 (7.547~17.481) | 0/200 |
+| security_lockout_missing | 틀린 키 3회 뒤 10,000 ms 잠금 누락 | 200/200 | 87.403 (70.601~104.962) | 0/200 |
+| dtc_debounce_chatter | 채터링(실패 2·정상 1 × 30주기)에서 오확정(8표본) | 200/200 | 907.57 (902.208~912.191) | 0/200 |
+| dtc_confirm_early | 연속 실패 5표본에서 Confirmed | 200/200 | 57.12 (52.244~62.182) | 0/200 |
+| dtc_confirm_late | 연속 실패 6표본에서 Confirmed 없음 | 200/200 | 84.41 (75.375~93.498) | 0/200 |
+| dtc_heal_stuck | 정상 3표본에도 testFailed 유지 | 200/200 | 131.404 (118.884~142.938) | 0/200 |
+| dtc_heal_early | 정상 1표본 만에 Healed | 200/200 | 77.077 (72.25~82.184) | 0/200 |
+| dtc_clear_while_driving | 30 km/h 에서 ClearDTC 허용 | 200/200 | 6.684 (2.313~12.171) | 0/200 |
+| dtc_clear_active_fault | 고장 지속 중 ClearDTC 허용 | 200/200 | 7.127 (2.282~12.117) | 0/200 |
+| dtc_clear_healed_refused | 정지·정상인데 ClearDTC 거부 | 200/200 | 7.518 (2.237~12.171) | 0/200 |
+| p2_response_delay | 0x78 없이 응답 +60~100 ms (P2 초과) | 200/200 | 50.0 (50.0~50.0) | 0/200 |
+| p2_pending_missing | 0x78 누락 후 응답 60~95 ms (P2 초과) | 200/200 | 50.0 (50.0~50.0) | 0/200 |
+| p2star_timeout | 0x78 뒤 최종 응답 +5,100~5,300 ms (P2* 초과) | 200/200 | 5006.81 (5003.235~5010.176) | 0/200 |
+| isotp_cf_loss | 20바이트 응답 CF 2 유실 → N_Cr | 200/200 | 1007.157 (1002.503~1012.436) | 0/200 |
+| response_lost | 응답 전체 유실 → P2 | 200/200 | 50.0 (50.0~50.0) | 0/200 |
+
+`isotp.py` 는 SF/FF/CF/FC 코덱과 재조립기를 제공한다. PCI 벡터: `0x22 0xF1 0x90` → `03 22 F1 90 CC CC CC CC`, 20바이트 → FF `10 14` + CF `21` `22`, 120바이트 → CF 17장(1..15→0→1), 4,095바이트 허용·4,096바이트 거부, FC CTS `30 00 05`. `uds_server.py` 의 `UdsServer` 는 서비스 0x10(Default 0x01 · Extended 0x03 · S3 5,000 ms) · 0x22 ReadDataByIdentifier(공개 F190 VIN 17바이트 · F187 부품 번호 11바이트 · F195 · 0100, 보호 F1A0 보정 서명 16바이트) · 0x19 ReadDTCInformation(0x02 상태 마스크 · 0x01 개수) · 0x14 ClearDiagnosticInformation · 0x27 SecurityAccess(모의 Seed/Key `rotl32(seed,5) XOR 0x5A5A5A5A`, seed `0x12345678` → key `0x1CD09558`, 틀린 키 3회 → 10,000 ms 잠금 NRC 0x37) · 0x3E TesterPresent(0x80 억제 비트)를 처리하고 NRC 0x11·0x12·0x13·0x22·0x24·0x31·0x33·0x35·0x37·0x78·0x7E·0x7F 를 돌려준다. `DtcDebouncer` 는 Fault Counter 기반으로 연속 실패 3표본 Failed(0x27) → 6표본 Confirmed(0xAF) → 연속 정상 3표본 Healed(0x28, confirmed 유지) → Clear 0x00 전이를 한다. `uds_sim.py` 의 `transact()` 는 이벤트 시뮬레이션으로 SF/FF/CF 프레임과 FC 핸드셰이크, P2 50 ms · P2* 5,000 ms · N_Cr 1,000 ms 타이머를 재현한다. 빠른 응답은 2~12 ms, 느린 서비스(0x19 0x02 · 0x27 0x01)는 0x78(3~10 ms) 뒤 최종 60~95 ms 다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-26, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261226 · 합성 시뮬레이션) |
+|---|---|---|
+| 정상 진단 시퀀스 | 이상률 · 요청 · 관측 | 0/200 (0.0 %, Wilson 95 % 상한 1.8846 %) · 요청 2,400 · 타임아웃 0 · 0x78 pending 400 · 멀티프레임 600 · 빠른 최대 17.484 ms < P2 50 · 느린 최대 95.199 ms < P2* 5,000 |
+| 정상 응답 지연(중앙 ms) | 빠른 · 멀티프레임 · 느린 | 읽기(잠금) 7.143 · 대화 세션 진입 7.065 · Key 6.885 · TesterPresent 7.141 · Default 복귀 7.293 · Clear in Default 6.529 / VIN 12.439 · 부품 번호 12.357 · 보호 DID 12.474 / Seed 78.368 (60.412~95.199) · ReadDTC 77.124 (60.265~95.154) |
+| 정상 DTC 수명주기 | 이상 · 상태 바이트 | 0/200 (0.0 %) · Failed 3표본 · Confirmed 6표본 0xAF · Healed 9표본 0x28 · Clear 뒤 기록 0건 |
+| S3 타임아웃 | 복귀·잠금 누락 탐지 | 200/200 · 지연 중앙 278.14 ms (63.387~510.167, S3 5,000 ms + idle 50~500 ms + 응답) · 대조 0/200 (보호 DID 0x33 · Seed 0x7E) |
+| NRC 오분류 | 탐침 12종(0x11·0x12·0x13·0x31·0x7E·0x7F) | 200/200 · 지연 24.905 ms (14.765~33.4) · 첫 불일치 탐침 2(`session_len_error` 기대 0x13 → 수신 0x12) · 대조 12/12 통과 |
+| 보안 접근 | 보호 DID · 실패 잠금 | `protected_did_bypass` 200/200 12.18 ms (7.547~17.481) · `security_lockout_missing` 200/200 87.403 ms (70.601~104.962) · 대조 0/200 |
+| DTC 디바운스 | 채터링 · 조기/지연 확정 · Healed | 채터링 오확정 8표본 → 200/200 907.57 ms (902.208~912.191) · 조기 Confirmed 5표본 57.12 ms (52.244~62.182) · 지연 Confirmed 6표본 미진입 84.41 ms (75.375~93.498) · Healed 정지 131.404 ms (118.884~142.938) · Healed 조기 1표본 77.077 ms (72.25~82.184) · 대조 모두 0/200 |
+| ClearDTC 조건 | 주행 · 고장 지속 · 조건 충족 거부 | 200/200 씩 · 6.684 / 7.127 / 7.518 ms (2.2~12.2) · 대조 0x22 + 기록 유지 또는 0x54 + 기록 0건 |
+| 응답 시간·프레임 | P2 · 0x78 누락 · P2* · N_Cr · 응답 유실 | 200/200 씩 · 50.0 / 50.0 / 5006.81 (5003.235~5010.176) / 1007.157 (1002.503~1012.436) / 50.0 ms · 대조 모두 정상 응답 |
+| 게이트 | `gate_uds02.py` 90개 검사 | **90/90 PASS** (isotp 9 · protocol 14 · normal 10 · scenario 34 · control 17 · contract 5 · replay 1) · 단위 테스트 75개 |
+
+핵심 교훈: ① **탐지 사유가 먼저 갈린다** — "응답 없음" 하나도 P2 50 ms(응답 지연 · 0x78 누락 · 응답 유실), 0x78 뒤 P2* 5,000 ms, FF 뒤 N_Cr 1,000 ms 로 문이 셋이다. 0x78(ResponsePending)을 보내면 60~95 ms 느린 서비스도 정상이고(빠른 응답 최대 17.484 ms < P2), 0x78 을 빠뜨리면 같은 지연이 P2 위반이 된다. ② **디바운스 문턱은 선형이 아니다** — 실패 2·정상 1 채터링 90표본은 Failed(3 연속)에조차 못 가고, 3표본 Failed(0x27) → 6표본 Confirmed(0xAF) → 정상 3표본 Healed(0x28)다. 정상 표본에서 실패 카운터를 리셋하지 않는 결함은 8표본 만에 Confirmed 되고 907.57 ms 뒤 관측된다. ③ **보안은 세션 수명과 묶여 있다** — S3 5,000 ms 를 넘기면 Extended 복귀와 보안 해제가 같이 일어나 보호 DID 가 다시 NRC 0x33 이 된다. 이 복귀를 빠뜨리면 잠금 해제된 보정 서명이 그대로 읽힌다. ④ **Clear 는 조건이 둘이다** — 차속 0 km/h 와 고장 지속 아님(testFailed 0). 하나라도 어기면 NRC 0x22 이고 둘 다 맞으면 0x54 뒤 기록 0건이다. 한계: 실제 차량·ECU·게이트웨이·진단기·HIL 측정이 아니고 ISO 14229-1·ISO 15765-2 전 규격 인증도 아니다(서비스 부분집합 0x10·0x14·0x19·0x22·0x27·0x3E · 단순화한 DTC 상태 규칙 · 공개 모의 Seed/Key · 응답 지연 분포 합성). CAN FD·24비트 DID·NRC 우선순위 규칙 전체·AUTOSAR Dem/DCM 스택 실측은 범위 밖이다. 다음 편 후보: UDS 0x19 0x04 스냅샷 기록과 0x2E WriteDataByIdentifier 조건부 쓰기, ISO-TP 블록 크기(BS>0) 흐름 제어와 WAIT 프레임, ClearDTC 뒤 재발생 cycle 규칙.
