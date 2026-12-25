@@ -2001,3 +2001,46 @@ python3 -m pytest tests/unit/test_e2e_protection.py -q                # 69 passe
 | 합계 · 게이트 | 검출 대상 · 대조 · 계약 | 검출 대상 12종 × 200회 = **2,400/2,400 (100.0 %)** · 같은 시드 대조 오탐 **0/2,800** · **115/115 PASS** (codec 12 · protocol 19 · normal 9 · scenario 66 · contract 8 · replay 1) · 단위 테스트 69개 |
 
 핵심 교훈: ① **탐지 사유가 먼저 갈린다** — 같은 카운터 이상도 delta 0 은 REPEATED(리플레이·동결), delta > MaxDeltaCounter 는 WRONG_SEQUENCE(건너뜀·순서 뒤바뀜·무음 손실), P02 1 < delta ≤ MaxDeltaCounter 는 OK_SOME_LOST 다. ② **DataID 가 CRC 에 들어가는 비트 수가 한계를 정한다** — P01 은 하위 니블 4비트만 CRC 에 넣어 0x0012→0x0042 를 못 잡고(0/200), P02·P05 는 16비트 전체를 덮는다. 위조 프레임이 DataID 0x9999 로 CRC 를 다시 계산해도 수신 기대 DataID 와 어긋나 ERROR 다. ③ **무음 손실은 다음 프레임이 온 뒤에야 보인다** — 13프레임 손실은 130.244 ms 에 WRONG_SEQUENCE, 2프레임 손실은 20.266 ms 에 OK_SOME_LOST, 지연 도착은 먼저 온 frame 7 의 delta 2 로 10.255 ms 에 잡힌다. ④ **상태 스트림으로는 CRC 검사 누락 결함을 못 본다** — 수신기가 CRC 를 건너뛰면 1비트 반전 프레임이 OK 로 통과한다(0/200). 한계: 실제 차량·ECU·게이트웨이·상용 AUTOSAR E2E 스택 실측이 아니고 ISO 26262·AUTOSAR 적합성 인증도 아니다 — AUTOSAR E2E Profile 1·2·5 의 파라미터·상태 이름을 빌린 학습용 단순화 모델이며 카운터 mod(16·64·256)·WRONG_SEQUENCE 뒤 재동기·OK_SOME_LOST·MaxNoNewOrRepeatedData·Offset 규칙은 명세 원문과 다를 수 있다. CRC 검출 능력은 단일 비트·8비트 버스트·16바이트 전 바이트 변화에 대해서만 확인했다. 다음 편 후보: E2E Profile 4·7(CRC-32) 비교, 다중 프레임 페이로드(>8바이트) 분할 시 DataID·카운터 배치, 게이트웨이 전달(Offset·변환)에서 동시 2결함 우선순위.
+
+## 56. 가상 차량 OTA/부트로더 A/B 슬롯·안티롤백·전원 차단 복구 검증과 결함 주입 (차량 SW QA #4)
+
+```bash
+python3 experiments/vehicle_sw/ota_rollback/ota_sim.py \
+    --json reports/vehicle-sw-ota04/run.json   # ~13.4 s
+python3 experiments/vehicle_sw/ota_rollback/gate_ota04.py \
+    --from-json reports/vehicle-sw-ota04/run.json \
+    --gate-json reports/vehicle-sw-ota04/gate.json \
+    --txt reports/vehicle-sw-ota04/gate-run.txt   # 106/106 PASS (codec 21 · protocol 20 · normal 7 · scenario 48 · contract 9 · replay 1)
+python3 -m pytest tests/unit/test_ota_rollback.py -q                # 93 passed
+```
+
+차량 SW QA 시리즈의 네 번째 실험이다. 실제 차량·ECU·하드웨어 HSM·상용 부트로더·ISO 24089 인증 없이 표준 라이브러리만으로 OTA 이미지(헤더 48바이트 + 모의 HMAC-SHA256 서명 32바이트 + 페이로드 16,384바이트 = 16,464바이트·4,096바이트 5청크), A/B 슬롯 플래시, 메타데이터 2뱅크(CRC-32 + JSON, 레코드 361바이트), 부트로더 상태기(BOOT_OK · TRIAL_BOOT · COMMITTED · ROLLED_BACK · SAFE_RECOVERY)를 만들고, 고정 시드(SplitMix64 · 20261228+)로 정상 시퀀스 3갈래 × 200회와 결함 12종 × 200회 + 같은 시드 정상 대조 200회/종을 돌렸다. 서명 키는 공개된 모의 테스트 키(26바이트)이고 가상 시계 상수(메타 로드 3 · 쓰기 8 · 재읽기 3 · 지우기 15 · 청크 쓰기 20 · 검증 12 · 부팅 250 · 건강 검사 100 · 워치독 300 · 재부팅 100 · 동작 지터 0~1 ms)는 합성 값이다.
+
+| 시나리오 | 결함 주입 | 탐지 | 복구 | 지연 중앙 ms (min~max) | 최종 상태 | 대조 오탐 |
+|---|---|---|---|---|---|---|
+| download_truncation | 헤더 뒤 임의 위치에서 잘림 | 200/200 | 200/200 | 12.475 (12.009~12.998) | A:v1 | 0/200 |
+| image_hash_tamper | 페이로드 1비트 변조 | 200/200 | 200/200 | 12.532 (12.005~12.997) | A:v1 | 0/200 |
+| bad_signature | 서명 1비트 변조 | 200/200 | 200/200 | 12.494 (12.001~12.995) | A:v1 | 0/200 |
+| anti_rollback_downgrade | v2 커밋 뒤 구버전 v1(sec 1) | 200/200 | 200/200 | 12.482 (12.002~12.984) | B:v2 | 0/200 |
+| incompatible_hw_id | HW02용 이미지 | 200/200 | 200/200 | 12.506 (12.002~12.995) | A:v1 | 0/200 |
+| metadata_crc_corruption | 활성 메타데이터 뱅크 1비트 | 200/200 | 200/200 | 104.031 (103.077~104.922) | B:v2 | 0/200 |
+| power_loss_mid_write | 스테이징 1~4청크 뒤 차단 | 200/200 | 200/200 | 119.554 (118.283~120.699) | B:v2 | 0/200 |
+| power_loss_before_boot_commit | 커밋 직전 차단 2회 | 200/200 | 200/200 | 579.861 (577.944~582.185) | A:v1 | 0/200 |
+| watchdog_boot_loop_auto_rollback | 건강 검사 2회 실패 | 200/200 | 200/200 | 1281.5 (1278.861~1284.071) | A:v1 | 0/200 |
+| slot_swap_stuck | 커밋 쓰기 유실 | 200/200 | 200/200 | 11.974 (11.072~12.935) | B:v2 | 0/200 |
+| double_fault_both_slots_unbootable | 양 슬롯 비트 로트 | 200/200 | **0/200** | 137.544 (136.195~138.905) | SAFE_RECOVERY | 0/200 |
+| torn_metadata_write | 커밋 쓰기 중 찢김 | 200/200 | 200/200 | 12.043 (11.074~12.868) | B:v2 | 0/200 |
+
+`bootloader.py` 는 이미지 형식(magic `OTA4` · hw_id `HW01` · image_version · security_version · payload_len · payload_sha256 32바이트 · HMAC-SHA256 서명 32바이트)과 검증 순서(길이·매직 → payload_len → HW ID → 안티롤백 → 페이로드 해시 → 서명), `MetadataStore`(두 뱅크를 번갈아 쓰고 CRC-32 가 맞는 레코드 중 seq 최대를 고름 — 최신 뱅크가 깨지면 한 번의 쓰기 이전 상태인 백업 뱅크로 폴백), `BootloaderDevice`(부팅 한 번 = 메타데이터 로드 → 끊긴 스테이징 정리 → 후보 검증 → 시험 부팅·커밋·롤백·SAFE_RECOVERY, `ota_stage` 검증 → 비활성 슬롯 지우기·쓰기 → 재읽기 검증 → pending 기록)를 제공한다. `MAX_TRIAL_BOOTS = 2` — 워치독 만료와 커밋 직전 전원 차단을 같은 실패로 세고, 두 번 넘기면 세 번째 부팅에서 pending 슬롯을 `INVALID` 로 바꾸고 활성 슬롯으로 롤백한다. 커밋 뒤 재읽기에서 활성 슬롯이 그대로면 `commit_not_persisted`(슬롯 스와프 미반영)다. `ota_sim.py` 는 정상 시퀀스 3갈래(normal_update_commit — v2→v3 슬롯 교대 2연속 커밋, normal_rollback_watchdog — 건강 검사 실패 → 워치독 2회 → `trial_exhausted` 롤백, normal_idle_boot)와 결함 12종, 같은 시드 정상 대조를 돌린다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-25, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261228 · 합성 시뮬레이션) |
+|---|---|---|
+| 정상 시퀀스 3갈래 | 오탐률 · 커밋·롤백 | normal_update_commit 200회(커밋 400회, A→B→A · 안티롤백 1→2→3) · normal_rollback_watchdog 200회(워치독 2회 → A:v1 · B INVALID · 안티롤백 1 유지) · normal_idle_boot 200회 = **0/600 (0.0 %)** · Wilson 95 % 상한 **0.6362 %** |
+| 검증 거부 5종 | 잘림 · 해시 · 서명 · 안티롤백 · HW ID | download_truncation 200/200 12.475 ms · image_hash_tamper 200/200 12.532 ms · bad_signature 200/200 12.494 ms · anti_rollback_downgrade 200/200 12.482 ms · incompatible_hw_id 200/200 12.506 ms — 전부 A:v1(안티롤백은 B:v2) 유지 · 대조 오탐 0/200씩 |
+| 메타데이터 | 손상 · 찢긴 쓰기 | metadata_crc_corruption 200/200 104.031 ms (103.077~104.922) · torn_metadata_write 200/200 12.043 ms (11.074~12.868, `metadata_crc_fallback` 2회) — 백업 뱅크 폴백 → 재시험 1회 → 재커밋 B:v2 |
+| 전원 차단 | 스테이징 중 · 커밋 직전 2회 | power_loss_mid_write 200/200 119.554 ms (118.283~120.699) — 끊긴 B 정리(`dirty_staging_erased`) → 재시도 커밋 B:v2 · power_loss_before_boot_commit 200/200 579.861 ms (577.944~582.185) — 시험 한도 소진(`trial_exhausted`) → A:v1 롤백 |
+| 부팅 루프 · 커밋 미반영 | 워치독 · 슬롯 스와프 | watchdog_boot_loop_auto_rollback 200/200 1281.5 ms (1278.861~1284.071) — 부팅 3회 · trial_exhausted → A:v1 · slot_swap_stuck 200/200 11.974 ms (11.072~12.935) — `commit_not_persisted` → 2번째 시험에서 커밋 B:v2 |
+| 의도된 한계 | 이중 고장(양 슬롯 비트 로트) | double_fault_both_slots_unbootable — 탐지 200/200 (`hash_mismatch` 2회 → `both_slots_invalid`) · SAFE_RECOVERY 200/200 · **자동 복구 0/200** |
+| 합계 · 게이트 | 탐지 · 복구 · 대조 · 계약 | 탐지 12종 × 200회 = **2,400/2,400 (100.0 %)** · 자동 복구 대상 11종 = **2,200/2,200 (100.0 %)** · 전체 복구 2,200/2,400 = 91.6667 % · 같은 시드 대조 오탐 **0/2,400** · **106/106 PASS** (codec 21 · protocol 20 · normal 7 · scenario 48 · contract 9 · replay 1) · 단위 테스트 93개 |
+
+핵심 교훈: ① **탐지 시점이 단계마다 다르다** — 검증 거부 5종은 OTA 검증에서 바로(약 12.5 ms), 메타데이터 손상은 재부팅 뒤 로드(약 104 ms), 스테이징 중 전원 차단은 다음 부팅의 더러운 슬롯 정리(약 120 ms), 시험 한도·워치독 롤백은 3번째 부팅(약 580~1,282 ms)에서 난다. ② **백업 뱅크는 한 번의 쓰기 이전 상태다** — 커밋 직후 최신 뱅크가 깨지면 직전 상태(시험 1회 완료)로 돌아가 새 슬롯을 한 번 더 시험 부팅해 재커밋한다. ③ **전원 차단도 시험 실패로 센다** — 커밋 직전 전원이 두 번 끊기면 세 번째 부팅에서 `trial_exhausted` 로 구 슬롯 v1 이 부팅하고, 커밋 쓰기 한 번 유실은 2번째 시험에서 커밋에 성공한다(`dropped_commit_write_recovery`). ④ **안티롤백은 롤백의 반대편에 있다** — 커밋 전에는 구 슬롯으로 롤백할 수 있지만 커밋으로 `anti_rollback_version` 이 오른 뒤에는 구 슬롯 v1 이 `anti_rollback` 으로 거부된다 — 커밋 뒤 활성 슬롯이 손상되면 폴백 없이 SAFE_RECOVERY(`anti_rollback_blocks_old_slot_at_boot`). ⑤ **자동 복구의 끝은 SAFE_RECOVERY다** — 양 슬롯 검증 실패는 탐지 200/200 이지만 자동 복구 0/200 이고, 게이트가 탐지와 복구를 따로 고정한다. 한계: 실제 차량·ECU·게이트웨이·플래시·하드웨어 HSM·상용 부트로더 실측이 아니고 ISO 24089·UNECE R156 인증도 아니다 — 서명은 HMAC-SHA256 공개 모의 테스트 키라 ECDSA/RSA·키 보관·키 회전·인증서 사슬·보안 부팅 체인은 모델링하지 않았고, 가상 시계 상수·동작 지터 0~1 ms·16 KB 합성 페이로드·4,096바이트 5청크는 모의 값이다. 메타데이터는 2뱅크 직전 상태 폴백만 구현했다(이중 쓰기·저널링·타임스탬프 단조성 없음). 커밋 뒤 안티롤백이 구 슬롯 폴백을 막는 것은 이 모델의 설계이며 실제 OEM 정책은 다를 수 있다. 다음 편 후보: secure boot 체인(부트로더→앱 이미지 단계별 검증)과 키 ID·키 회전, 커밋 직후 두 뱅크 동시 쓰기(저널) 방식 비교, 배터리 저전압·플래시 쓰기 중 읽기 방해(전류 강하) 주입.
