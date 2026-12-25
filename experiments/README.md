@@ -2265,3 +2265,28 @@ python3 -m pytest tests/unit/test_ftti_safety_budget.py -q                # 120 
 | 합계 · 게이트 | 탐지·복구·계약 | 탐지 12종 × 200회 = **2,400/2,400 (100.0 %)** · 복구 **2,400/2,400 (100.0 %)** · 한계 1종 0/200 · 같은 시드 대조 오탐 **0/2,600** · **625/625 PASS** (model 86 · monitor 63 · normal 75 · scenario 260 · contract 137 · replay 4) · 단위 테스트 120개 |
 
 핵심 교훈: ① **예산은 합 + 여유로 본다** — FDTI 50~54·FRTI 31~32 ms 는 각각 예산(60·40) 안이지만 합 81~86 ms 가 여유 한계 80 ms 를 넘어 `ftti_margin_violation` 이다. ② **탐지 지연은 문마다 다르다** — 지터 3~7 ms · 리던던트 5~10 ms · E2E 11~18 ms · 정지 11~15 ms · 워치독 16~20 ms · 진단 주기 36~40 ms · 고착 41~46 ms · LFT 2~51 ms · FMEDA 검사 1~20 ms 이고 예산 시나리오는 에피소드가 완결돼야(FDTI+FRTI) 울린다. ③ **승인(ack)과 도달(reached)을 나눈다** — 안전 상태가 늦는 것(지연 45 ms)과 승인이 아예 없는 것(고착)을 구분하고, 승인 타임아웃 30 ms 는 FRTI 예산 40 ms 안에 두어 고착을 예산 초과로 세기 전에 잡는다. ④ **판정 순서가 사유를 가른다** — FDTI 초과와 FRTI 초과가 겹치면 FDTI, SPFM·LFM·PMHF 가 같이 무너지면 SPFM, 워치독과 우선순위 역전은 먼저 시간이 도달하는 쪽(정지 15 ms < 워치독 20 ms)이 래치되며 래치 중 다른 조건은 새 탐지로 세지 않는다. ⑤ **잠재 다중점 결함은 주기 LFT 가 본다** — 비교기가 조용히 죽어도 정상 경로는 멀쩡해 보이고, 50 ms 주기 LFT 가 2 ms 만에 판정해 2~51 ms 안에 잡으며 LFM 95.27 %(≥ 60 %)로 커버리지를 지탱한다. ⑥ **공통 원인 이득 오차는 이 모델이 못 본다** — 두 경로가 같은 방향으로 7 % 기울면 정합·교차검사·같은 레퍼런스 어느 것도 울리지 않아 의도된 한계(0/200)로 게이트에 고정했다. 한계: 실제 차량·ECU·ISO 26262 적합성 인증·FMEDA 실측이 아니라 표준 라이브러리 합성 시뮬레이션이고 시간 상수·FIT·DC 는 합성 값이며 ASIL B 목표 수치는 스타일 참고용이다. 안전 메커니즘은 진단 주기·디바운스·버스 3 ms·액추에이터 지연 12 ms·드라이버 주기 2 ms 양자화의 1차 시간 모델뿐이고 하드웨어 아키텍처(FMEDA 안전 메커니즘 분해·DIA)와 소프트웨어 흐름은 모델링하지 않았다. 결함 주입은 시간·설정·커버리지 수준이고 전기적 결함·물리 신호는 다른 편(#8)의 범위다. E2E 는 CRC·지연·타임아웃 3값만 보고 카운터·시퀀스·데이터 ID 는 다루지 않았으며 PMHF 는 합성 λ·DC 곱셈으로 계산해 FMEDA 도구 절차를 재현하지 않았다. 공통 원인 이득 오차(×1.07)는 의도된 한계(0/200)이고 랜덤 퍼징·다중 결함 동시 주입은 이번 편에 넣지 않았다. 다음 편 후보: 안전 상태 전이 시퀀스(다단 안전 상태·재시도 정책), E2E 카운터·데이터 ID·시퀀스 검증, FMEDA 안전 메커니즘 분해(DIA)와 잠재 고장 노출 시간(LFT 주기 최적화), 다중 결함 동시 주입(공통 원인·우선순위 역전+워치독).
+
+## 62. 가상 회귀 스위트 플레이키(Flaky) 진단·시드 재현·최소 반례 축소(ddmin) (차량 SW QA #10)
+
+```bash
+python3 experiments/vehicle_sw/flaky_delta_debug/flaky_sim.py \
+    --json reports/vehicle-sw-flaky10/run.json   # ~4.2 s
+python3 experiments/vehicle_sw/flaky_delta_debug/gate_flaky10.py \
+    --from-json reports/vehicle-sw-flaky10/run.json \
+    --gate-json reports/vehicle-sw-flaky10/gate.json \
+    --txt reports/vehicle-sw-flaky10/gate-run.txt   # 731/731 PASS (model 164 · ddmin 35 · normal 30 · scenario 425 · contract 69 · replay 8)
+python3 -m pytest tests/unit/test_flaky_delta_debug.py -q                # 193 passed
+```
+
+차량 SW QA 시리즈의 열 번째 실험이다. 실제 차량·실제 CI 인프라·상용 테스트 프레임워크 없이 표준 라이브러리만으로 가상 회귀 스위트(테스트 24개)의 플레이키 패턴 12종 + 의도된 한계 1종을 돌렸다. 실패한 실행의 이벤트 트레이스(길이 38~53)를 오라클로 부분집합 재실행하고 Zeller 의 ddmin(Delta Debugging)으로 1-최소 반례(1~3개)를 찾는다. 패턴은 timing_jitter_race · order_dependent_state_leak · async_callback_reorder · uninitialized_buffer_flake · shared_temp_resource_contention · clock_boundary_rounding · seed_dependent_rare_fault · retry_masks_real_bug · intermittent_bus_drop · timeout_threshold_border · two_event_interaction_bug · three_event_min_repro 이고 한계는 background_bitflip_rare_unseen(1/5000)이다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-25, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261234 · 합성 시뮬레이션) |
+|---|---|---|
+| 정상 스위트 3갈래 × 200회 | 오탐·테스트 실행 | normal_stable_suite · normal_benign_jitter(2 ms ≤ 한계 5 ms) · normal_ordered_callback(콜백 A → B) = **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** · 테스트 실행 14,400회 실패 0 · 트레이스 길이 40~47 |
+| 플레이키 패턴 12종 × 200회 | 재현율·Wilson 95 % | 재현 **261/2,400 (10.875 %)** · 스위트 표시 실패 224(retry 37회는 진단 모드에서만) · 패턴별 재현율 5.5~18.5 %: async_callback_reorder 33/200(16.5 %) · timing_jitter_race 29/200(14.5 %) · timeout_threshold_border 24/200(12.0 %) · order_dependent_state_leak 22/200(11.0 %) · shared_temp_resource_contention 22/200(11.0 %) · clock_boundary_rounding 21/200(10.5 %) · uninitialized_buffer_flake 17/200(8.5 %) · seed_dependent_rare_fault 16/200(8.0 %) · two_event_interaction_bug 16/200(8.0 %) · intermittent_bus_drop 13/200(6.5 %) · three_event_min_repro 11/200(5.5 %) · retry_masks_real_bug 37/200(18.5 %) |
+| ddmin 최소 반례 | 원본 → 최소·축소율·호출 | ddmin 261회 전부 1-최소 검증 · 서명 일치 261/261 · 분류 261/261 · 원본 평균 45.364 → 최소 평균 1.889 (**평균 축소율 95.845 %**) · 오라클 호출 합 14,287(평균 54.739) · 한 이벤트 9회(축소 97.647~97.619 %) · 두 이벤트 60~72회 · 세 이벤트 121회(축소 94.0 %) |
+| 안정 재현 · 시드 | 새 환경 시드 재주입 | 최소 반례를 새 환경 시드 200개로 다시 주입 → **52,200/52,200 재현** · 같은 시드 재실행 동일 2,600/2,600 · 같은 시드 정상 대조 오탐 0/2,600 |
+| 의도된 한계 | 초희귀 1/5000 비트플립 | background_bitflip_rare_unseen — 재현 **0/200**, ddmin·분류 0회(200회 시행이 못 보는 재현율) |
+| 합계 · 게이트 | 계약 | **731/731 PASS** (model 164 · ddmin 35 · normal 30 · scenario 425 · contract 69 · replay 8) · 단위 테스트 193개 |
+
+핵심 교훈: ① 같은 시드는 같은 결과를 낸다(2,600/2,600) — 실패 시드를 잡으면 재현된다. ② ddmin 최소 반례는 새 환경 시드 200개에서도 52,200/52,200 재현되는 안정 반례이고, 재현율(5.5~18.5 %)과 안정 재현율(100 %)은 다른 숫자다. ③ 축소율은 길이가 아니라 핵심 이벤트 수가 정한다 — 1개면 호출 9회, 3개면 121회다. ④ 재시도가 덮은 실패는 스위트에서 보이지 않는다 — retry_masks_real_bug 는 스위트 표시 실패 0/200, 재시도 끈 진단 재실행 재현 37/200. ⑤ 양성 변동(2 ms 지터 ≤ 한계 5 ms, 콜백 A → B)은 정상 600회 오탐 0으로 구분된다. ⑥ 최소 반례의 잔여 이벤트 서명으로 12종을 261/261 분류했다. ⑦ 1/5000 비트플립은 200회에서 0/200 — 너무 희귀한 플레이키는 재현 시행이 못 본다. 한계: 실제 차량·실제 CI 인프라·상용 테스트 프레임워크가 아니라 표준 라이브러리 합성 시뮬레이션이고 확률·임계·트레이스 길이는 합성 값이다. 실패 조건은 이벤트 트레이스 위의 합성 오라클(선행 관계 6 · 동시 존재 4 · 단일 3)이고 실제 코드 타이밍·메모리·스케줄러는 모델링하지 않았다. ddmin 은 이벤트 부분집합 축소만 하고 코드 diff 축소·실행 순서 셔플링·테스트 격리 실험은 넣지 않았다. 배경 비트플립은 의도된 한계(0/200)이고 병렬 실행 경합·네트워크 지연 같은 축은 이번 편에 넣지 않았다. 다음 편 후보: 테스트 실행 순서 셔플링·격리 실험(polluter/victim 짝 찾기), 코드 diff 축소(라인 단위 ddmin), 병렬 워커 경합·리소스 락 플레이키, 플레이키 이력 저장소와 재발 추적.
