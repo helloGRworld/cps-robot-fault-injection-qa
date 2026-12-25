@@ -45,7 +45,7 @@ from typing import Any
 if str(Path(__file__).resolve().parents[3]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from experiments.vehicle_sw.ftti_safety_budget.ftti_model import (  # noqa: E402
+from experiments.vehicle_sw.ftti_safety_budget.ftti_model import (
     ACTUATOR_LAG_MS,
     BUDGET_REASONS,
     BUS_MS,
