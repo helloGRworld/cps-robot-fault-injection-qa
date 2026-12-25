@@ -112,7 +112,7 @@ IEEE 802.1AS/TSN 적합성 인증 실측 없이 **표준 라이브러리만으�
   최종 |오프셋| ≤ 500 ns.
 - 게이트: **242/242 PASS** (codec 63 · protocol 25 · normal 23 · scenario 117 ·
   contract 12 · replay 2). 단위 테스트: `tests/unit/test_time_sync_gptp.py` **124개**.
-- 실행 시간: 시뮬레이션 약 13.8초.
+- 실행 시간: 시뮬레이션 약 12.8초.
 
 ## 핵심 교훈
 
@@ -163,7 +163,7 @@ GM 페일오버 한계는 상실 1,000 ms 뒤(800.15 ms 지연), Sync 타임아�
 
 ```bash
 python3 experiments/vehicle_sw/time_sync_gptp/gptp_sim.py \
-    --json reports/vehicle-sw-gptp07/run.json            # ~13.8 s
+    --json reports/vehicle-sw-gptp07/run.json            # ~12.8 s
 python3 experiments/vehicle_sw/time_sync_gptp/gate_gptp07.py \
     --from-json reports/vehicle-sw-gptp07/run.json \
     --gate-json reports/vehicle-sw-gptp07/gate.json \

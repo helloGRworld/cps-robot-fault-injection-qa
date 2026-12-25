@@ -2139,7 +2139,7 @@ python3 -m pytest tests/unit/test_power_state_machine.py -q                # 116
 
 ```bash
 python3 experiments/vehicle_sw/time_sync_gptp/gptp_sim.py \
-    --json reports/vehicle-sw-gptp07/run.json   # ~13.8 s
+    --json reports/vehicle-sw-gptp07/run.json   # ~12.8 s
 python3 experiments/vehicle_sw/time_sync_gptp/gate_gptp07.py \
     --from-json reports/vehicle-sw-gptp07/run.json \
     --gate-json reports/vehicle-sw-gptp07/gate.json \
