@@ -2290,3 +2290,45 @@ python3 -m pytest tests/unit/test_flaky_delta_debug.py -q                # 193 p
 | 합계 · 게이트 | 계약 | **731/731 PASS** (model 164 · ddmin 35 · normal 30 · scenario 425 · contract 69 · replay 8) · 단위 테스트 193개 |
 
 핵심 교훈: ① 같은 시드는 같은 결과를 낸다(2,600/2,600) — 실패 시드를 잡으면 재현된다. ② ddmin 최소 반례는 새 환경 시드 200개에서도 52,200/52,200 재현되는 안정 반례이고, 재현율(5.5~18.5 %)과 안정 재현율(100 %)은 다른 숫자다. ③ 축소율은 길이가 아니라 핵심 이벤트 수가 정한다 — 1개면 호출 9회, 3개면 121회다. ④ 재시도가 덮은 실패는 스위트에서 보이지 않는다 — retry_masks_real_bug 는 스위트 표시 실패 0/200, 재시도 끈 진단 재실행 재현 37/200. ⑤ 양성 변동(2 ms 지터 ≤ 한계 5 ms, 콜백 A → B)은 정상 600회 오탐 0으로 구분된다. ⑥ 최소 반례의 잔여 이벤트 서명으로 12종을 261/261 분류했다. ⑦ 1/5000 비트플립은 200회에서 0/200 — 너무 희귀한 플레이키는 재현 시행이 못 본다. 한계: 실제 차량·실제 CI 인프라·상용 테스트 프레임워크가 아니라 표준 라이브러리 합성 시뮬레이션이고 확률·임계·트레이스 길이는 합성 값이다. 실패 조건은 이벤트 트레이스 위의 합성 오라클(선행 관계 6 · 동시 존재 4 · 단일 3)이고 실제 코드 타이밍·메모리·스케줄러는 모델링하지 않았다. ddmin 은 이벤트 부분집합 축소만 하고 코드 diff 축소·실행 순서 셔플링·테스트 격리 실험은 넣지 않았다. 배경 비트플립은 의도된 한계(0/200)이고 병렬 실행 경합·네트워크 지연 같은 축은 이번 편에 넣지 않았다. 다음 편 후보: 테스트 실행 순서 셔플링·격리 실험(polluter/victim 짝 찾기), 코드 diff 축소(라인 단위 ddmin), 병렬 워커 경합·리소스 락 플레이키, 플레이키 이력 저장소와 재발 추적.
+
+## 63. 가상 CAN→게이트웨이(E2E)→SOME/IP→UDS/DTC 크로스 도메인 결함 전파·복구 (차량 SW QA #11)
+
+```bash
+python3 experiments/vehicle_sw/cross_domain_e2e/cross_sim.py \
+    --json reports/vehicle-sw-cross11/run.json   # ~29.3 s
+python3 experiments/vehicle_sw/cross_domain_e2e/gate_cross11.py \
+    --from-json reports/vehicle-sw-cross11/run.json \
+    --gate-json reports/vehicle-sw-cross11/gate.json \
+    --txt reports/vehicle-sw-cross11/gate-run.txt   # 536/536 PASS (model 118 · normal 53 · scenario 228 · contract 127 · replay 10)
+python3 -m pytest tests/unit/test_cross_domain_e2e.py -q                # 227 passed
+```
+
+차량 SW QA 시리즈의 열한 번째 실험이다. 실제 차량·게이트웨이 ECU·CAN/Ethernet 하드웨어·AUTOSAR 스택 없이 표준 라이브러리만으로 가상 크로스 도메인 통합 파이프라인을 만들고 도메인 간 결함 전파·복구를 측정했다. 경로는 CAN 센서 → 게이트웨이(E2E 보호·매핑·송신 큐·DTC·UDS 서버) → SOME/IP → 컨슈머(상관 시각·범위·품질·타임아웃·유실률 감독)다. CAN 프레임은 `0x180` 8바이트(16비트 시퀀스 · raw 차속 0.01 km/h/LSB · E2E 4비트 카운터+alive · E2E CRC-8 SAE-J1850 · CAN CRC-16 CCITT-FALSE), SOME/IP 이벤트는 16바이트 헤더+16바이트 페이로드, UDS 는 `19 02` ReadDTCInformation·`14` ClearDiagnosticInformation 이다. 고정 시드(SplitMix64 · 20261235)로 정상 흐름 3갈래 × 200회, 결함 전파 시나리오 12종 × 200회 + 의도된 한계 1종 × 200회 + 같은 시드 정상 대조 200회/종을 돌렸다.
+
+| 시나리오 | 결함 주입 | 탐지 | 격리·복구 | 첫 탐지 ms (min~med~max) | 전파 ms | 복구 ms | 대조 오탐 |
+|---|---|---|---|---|---|---|---|
+| can_drop_propagates_to_dtc | 300~600 ms CAN 송신 중단 | 200/200 | 200·200 | 26~30~35 | 32 | 16 | 0/200 |
+| can_crc_error_blocked_at_gw | 300~600 ms CAN CRC-16 1비트 반전 | 200/200 | 200·200 | 20~25~29 | 26 | 26 | 0/200 |
+| e2e_counter_stuck_to_someip_degrade | 300~600 ms E2E 카운터 고착(델타 0) | 200/200 | 200·200 | 10~14~19 | 16 | 26 | 0/200 |
+| gw_queue_overflow_latency_spike | 300~420 ms 이더넷 송신 정체(120 ms) | 200/200 | 200·200 | 78~83~88 | 56 | 117 | 0/200 |
+| gw_mapping_scale_bug | 300~600 ms 매핑 배율 ×10 | 200/200 | 200·200 | 0~4~9 | 6 | 16 | 0/200 |
+| someip_timeout_triggers_safe_state | 300~600 ms 이벤트 전량 유실 | 200/200 | 200·200 | 51~56~60 | 56 | 5 | 0/200 |
+| uds_read_dtc_during_active_fault | 고장 중 t=400 `19 02 FF` | 200/200 | 200·200 | 100~100~100 | 32 | 16 | 0/200 |
+| uds_clear_rejected_until_healed | 고장 중 `14` → 거부, 치유 뒤 `14` → 수락 | 200/200 | 200·200 | 150~150~150 | 32 | 16 | 0/200 |
+| compound_can_jitter_plus_someip_drop | CAN 주기 10→28 ms + SOME/IP 50 % 유실 | 200/200 | 200·200 | 28~33~37 | 117 | 94 | 0/200 |
+| clock_skew_breaks_correlation_id | 게이트웨이 시계 +150 ms | 200/200 | 200·200 | 1~6~11 | 6 | 16 | 0/200 |
+| partial_recovery_stale_flag | CAN 복구 뒤 STALE 품질 래치 고착 | 200/200 | 200·200 | 100~105~109 | 32 | 16 | 0/200 |
+| reboot_clears_transient_keeps_confirmed_dtc | 미확정·확정 DTC 뒤 재부팅 2회 | 200/200 | 200·200 | 110~110~110 | 26 | 26 | 0/200 |
+| mapping_bias_within_tolerance_unseen (한계) | 매핑 +1 % 이득 편향 | **0/200** | 200·200 | — | — | — | 0/200 |
+
+`pipeline.py` 는 CRC-16/CCITT-FALSE(`123456789`→`29B1`) · CRC-8/SAE-J1850(`123456789`→`4B`) · CAN 프레임(seq `1234`·raw 6000·counter 5 → `3412701715EF2513`, CRC-16만 반전하면 CAN CRC 실패·E2E 통과, E2E CRC만 반전하면 그 반대) · SOME/IP 이벤트(32B `1234800100000018001100070101020000001234000003E81770000500002345`) · DTC 13종(게이트웨이 7 · 컨슈머 6) · UDS(`1902FF` · `5902FFC100012F` · `5902FFC1000208` · `5902FF` · `14FFFFFF` · `7F1422` · `54`) · `DtcStore`(활성 0x27 → 50 ms 유지 확정 0x2F → 치유 0x28 → pending 500 ms 에이징 → 재부팅이 미확정 삭제·확정 0x08 유지 → `14` 활성 중 거부·치유 뒤 수락) · `GatewayEcu`(CRC 3연속·E2E 2연속·35 ms 타임아웃·20 ms 간격 예산·큐 8칸·매핑 범위 클램프·타임아웃 해제 프레임 카운터 재동기·STALE 지연 감시·UDS 서버) · `ConsumerEcu`(상관 나이 0~250 ms·범위 0~250 km/h·DEGRADED/STALE/SAFE·60 ms 타임아웃·100 ms 창 유실률)를 제공한다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-25, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261235 · 합성 시뮬레이션 · 실행 약 29.3초) |
+|---|---|---|
+| 정상 3갈래 × 200회 | 오탐·여유 | normal_steady_cruise · normal_speed_ramp_with_benign_jitter(간격 8~12 ms·지연 2~40 ms) · normal_counter_wrap_and_single_drop → **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** · 프레임 71,239 · 이벤트 70,800 · UDS `19 02 FF` 7,200회 전부 `5902FF` · 최대 간격 20 ms(예산 20) · 최대 지연 40 ms(예산 50) · 여유 0·10 ms · 큐 최대 5(8칸) · 최대 상관 나이 40 ms(250) · 카운터 랩 4,200 · 허용 단일 드롭 800 |
+| 즉시 검증 결함 | 1~29 ms 문 | clock_skew_breaks_correlation_id 6 ms(1~11, 상관 거부 30회) · gw_mapping_scale_bug 4 ms(0~9, 게이트웨이 0xC10005 → 컨슈머 0xC20003, 범위 거부 30회) · e2e_counter_stuck 14 ms(10~19 → DEGRADED 0xC20004) · can_crc_error 25 ms(20~29, 오염 프레임 0장 전달) · can_drop 30 ms(26~35 → STALE 0xC20006) — 전부 200/200 탐지·격리·복구 |
+| 타이머·큐 결함 | 33~150 ms 문 | compound_can_jitter 33 ms 첫 탐지(28~37) → 유실률 완료 117 ms(94~121) · someip_timeout 56 ms(51~60) · gw_queue_overflow 83 ms(78~88, 최대 지연 117(112~122) ms, 오버플로 4~5장, 컨슈머 타임아웃 56 ms) · uds_read 100 ms · partial_recovery_stale_flag 105 ms(100~109, 부분 복구 600 ms 기준) · reboot 110 ms · uds_clear 150 ms |
+| 의도된 한계 | 매핑 +1 % 이득 편향 | mapping_bias_within_tolerance_unseen — 탐지 **0/200**(Wilson 상한 1.8845 %), 60 km/h → 60.6 km/h, 최대 편향 **1.0 %**, 최종 NOMINAL |
+| 합계 · 게이트 | 탐지·격리·복구·계약 | 탐지 12종 × 200회 = **2,400/2,400 (100.0 %)** · 격리 **2,400** · 복구 **2,400** · 한계 1종 0/200 · 같은 시드 대조 오탐 **0/2,600** · 첫 탐지 중앙값의 중앙 44.5 ms(0~150) · 전파 32.0 ms · 복구 16.0 ms · 제어 적용 0회 · **536/536 PASS**(model 118 · normal 53 · scenario 228 · contract 127 · replay 10) · 단위 테스트 227 |
+
+핵심 교훈: ① **도메인마다 탐지 문이 다르다** — 게이트웨이는 2연속 E2E(10~19 ms)·3연속 CAN CRC(20~29 ms)·35 ms 타임아웃(26~35 ms)·20 ms 간격 예산(28~37 ms)·큐 8칸(78~88 ms), 컨슈머는 상관 시각(1~11 ms)·60 ms 타임아웃(51~60 ms)·100 ms 창 유실률(94~121 ms)에서 울린다. ② **격리는 게이트웨이에서 끝난다** — CRC/E2E 실패 프레임은 이더넷으로 0장, 매핑 범위 밖 값은 SAFE·0 km/h 클램프로 내보내고 컨슈머도 범위 검사로 제어 적용 0회다. ③ **타임아웃 뒤 카운터는 재동기한다** — 끊겼다 돌아온 프레임의 카운터 점프를 재동기 1장으로 흡수하지 않으면 정상 복구마다 E2E DTC 가 거짓으로 선다. ④ **재부팅은 미확정만 지운다** — 30 ms 오류는 pending 뿐이라 재부팅이 지우고, 50 ms 이상 오류는 confirmed 0x08 로 남아 `5902FFC1000208` 로 읽힌다. 활성 중 `14` 는 `7F1422`, 치유 뒤 `14` 는 `54`다. ⑤ **부분 복구는 복구가 아니다** — CAN 이 돌아와도 STALE 품질 래치가 남으면 컨슈머는 SAFE 이고, 정상 5프레임·타임아웃 해제 100 ms 뒤에도 STALE 이면 복구 감시가 0xC10007 로 잡는다. ⑥ **+1 % 매핑 편향은 못 본다** — 범위·상관·타임아웃·유실률 어느 문에도 안 걸려 의도된 한계(0/200)로 고정했다. 한계: 실제 차량·게이트웨이 ECU·CAN/Ethernet 하드웨어·AUTOSAR 스택이 아니라 표준 라이브러리 합성 시뮬레이션이고 임계·시간 상수·DTC·UDS 응답 코드는 합성 값이다. CAN 은 클래식 8바이트 1프레임만, SOME/IP 는 이벤트 통지 1종만 다루며 SD·메서드·TCP·TP 분할이 없고, 게이트웨이 1대·송신 큐 1개·컨슈머 1대다. E2E 는 CRC-8·4비트 카운터·MaxDeltaCounter 2 로 단순화했고 AUTOSAR E2E 적합성 인증이 아니다. 랜덤 퍼징·다중 결함 동시 주입은 이번 편에 넣지 않았다. 다음 편 후보: SOME/IP 페이로드 위 E2E 보호, 다중 컨슈머 팬아웃, 게이트웨이 라우팅 표 오염, UDS 세션·보안 접근 제어와 DTC 스냅샷·확장 데이터.
