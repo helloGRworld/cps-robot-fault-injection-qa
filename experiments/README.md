@@ -2090,3 +2090,47 @@ python3 -m pytest tests/unit/test_someip_sd.py -q                # 147 passed
 | 합계 · 게이트 | 탐지 · 복구 · 대조 · 계약 | 탐지 14종 × 200회 = **2,800/2,800 (100.0 %)** · 복구 **2,800/2,800 (100.0 %)** · 한계 1종 0/200 · 같은 시드 대조 오탐 **0/3,000** · **176/176 PASS** (codec 22 · protocol 30 · normal 6 · scenario 107 · contract 10 · replay 1) · 단위 테스트 147개 |
 
 핵심 교훈: ① **프레이밍 문이 먼저다** — Length 필드가 실제 길이와 어긋나면 헤더조차 해석하지 않고(약 1.4 ms), 그 뒤 메시지 타입 → Client ID → Session ID → Protocol/Interface Version → 반환 코드 순으로 판정해 응답 결함 8종 모두 1~2 ms 안에 다른 사유를 남긴다. ② **타이머는 종류마다 문이 다르다** — 같은 "응답 없음"도 Ack 100 ms(98.5 ms)·메서드 50 ms(48.5 ms)·Offer TTL 3초+유예 50 ms(2,058 ms)·이벤트 450 ms(351.5 ms)로 네 개의 문이다. ③ **재부팅 플래그는 세션 되돌아감으로만 드러난다** — 플래그를 못 보면 다음 SD 메시지의 세션(2 ≤ 직전 2)에서 누락을 알고, 플래그를 정상으로 받으면 신호 없이 조용히 재구독한다. ④ **이벤트 유실은 점프와 타임아웃 둘로 나뉜다** — 3개 유실은 다음 통지에서(약 301.5 ms), 4개 이상은 450 ms 타임아웃이 먼저 울린다(약 351.5 ms). ⑤ **출발지 위조는 이 모델이 못 본다** — 헤더·세션·반환 코드가 유효하면 다른 엔드포인트에서 온 응답도 정상 응답이고(0/200), 게이트는 이 한계를 탐지 14종 100 % 와 따로 고정한다. 한계: 실제 차량·ECU·게이트웨이·이더넷/TSN 스택·vsomeip·AUTOSAR SOME/IP-SD 스택 실측이 아니고 AUTOSAR 적합성 인증도 아니다 — SD 는 Find/Offer/Subscribe/Ack 와 IPv4 엔드포인트 옵션만 모델링했고 TCP·IPv6·멀티캐스트 옵션·엔트리 정렬·2차 옵션 런·StopSubscribeEventgroup·TTL 갱신 구독·Initial Data Requested 동작은 다루지 않았다. TP SOME/IP·소켓·MTU·단편화·재정렬은 모델링하지 않았고 전달 지연은 1~2 ms 합성 값이다. 재부팅 플래그는 재부팅 뒤 첫 SD 메시지 한 번에만 세우며, UDP 중복·재전송으로 같은 SD 세션이 두 번 오면 누락으로 본다. 클라이언트는 단일 진행 요청만 두고 프레이밍 오류 데이터그램은 진행 중 요청의 응답으로 간주해 대기를 푼다. 출발지 IP·포트 검증·SecOC/TLS 는 범위 밖이어서 출발지 위조 시나리오가 의도된 한계(0/200)다. 다음 편 후보: SOME/IP-TP 분할(>1,400바이트)과 세그먼트 유실 재조립, E2E 보호(DataID·카운터·CRC)를 SOME/IP 페이로드 위에 얹은 종단간 검증, SD TTL 갱신 구독과 StopSubscribeEventgroup, TCP 연결 기반 구독과 연결 끊김 재연결.
+
+## 58. 가상 차량 전원 모드 상태머신 전이 검증·랜덤 퍼징·웨이크업 경합 결함 주입 (차량 SW QA #6)
+
+```bash
+python3 experiments/vehicle_sw/power_state_machine/power_sim.py \
+    --json reports/vehicle-sw-power06/run.json   # ~0.5 s
+python3 experiments/vehicle_sw/power_state_machine/gate_power06.py \
+    --from-json reports/vehicle-sw-power06/run.json \
+    --gate-json reports/vehicle-sw-power06/gate.json \
+    --txt reports/vehicle-sw-power06/gate-run.txt   # 220/220 PASS (codec 48 · protocol 54 · normal 27 · scenario 77 · contract 13 · replay 1)
+python3 -m pytest tests/unit/test_power_state_machine.py -q                # 116 passed
+```
+
+차량 SW QA 시리즈의 여섯 번째 실험이다. 실제 차량·BCM/ECU·AUTOSAR EcuM/BswM 스택 실측 없이 표준 라이브러리만으로 전원 모드 상태기(SLEEP · OFF · ACC · IGN · CRANK · RUN · SHUTDOWN — 허용 전이 14개)와 전이 검증·안전 복구 감독을 만들고, 이벤트 힙 위 가상 환경(엔진 시동 400 ms · NVM 플러시 80 ms · NM 슬립 Ack 15 ms · RUN 14.2 V · 정지 12.6 V · 브라운아웃 7.8 V · 센서 편향 0.4 V)을 붙여 고정 시드(SplitMix64 · 20261230+)로 정상 전원 사이클 3갈래 × 200회, 닫힌 루프 랜덤 퍼징 200회, 임의 신호 폭풍 200회, 결함 12종 × 200회 + 의도된 한계 1종 × 200회 + 같은 시드 정상 대조 200회/종을 돌렸다. 감독 임계(합성 ms)는 웨이크 디바운스 5 · 래치 50 · IGN 디바운스 20 · ACC 키프얼라이브 30,000(+유예 500) · CRANK 최대 1,500 · 브라운아웃 9.0 V 미만 2표본 · 재시도 12.0 V·쿨다운 500·최대 3회 · SHUTDOWN 배수 타임아웃 500 · NM Ack 타임아웃 100·백오프 150 · 부팅 검사 20 · RUN 전압 11.5~15.0 V · 센서 교차검사 허용 0.5 V 다. SHUTDOWN→SLEEP 는 `flush_done` 과 `nm_ack` 가 모두 참일 때만 허용하고, 표 밖 전이는 거부한 뒤 순서 있는 종료 경로(RUN→ACC→OFF→SHUTDOWN→SLEEP)로 복구한다.
+
+| 시나리오 | 결함 주입 | 탐지 | 복구 | 지연 중앙 ms (min~max) | 대조 오탐 |
+|---|---|---|---|---|---|
+| illegal_direct_sleep_from_run | RUN 에서 SLEEP 직접 전이 요청 → 거부·순서 종료 | 200/200 | 200/200 | 0.0 (0.0~0.0) | 0/200 |
+| crank_low_voltage_brownout | CRANK 중 7.8 V 2표본(9.0 V 미만) → 중단·재시도 | 200/200 | 200/200 | 5.0 (5.0~5.0) | 0/200 |
+| wakeup_sleep_race | SLEEP 확정 1 ms 전 웨이크 → 버려진 웨이크 되살림 | 200/200 | 200/200 | 1.0 (1.0~1.0) | 0/200 |
+| stuck_in_shutdown_drain | SHUTDOWN 에서 FLUSH_DONE 미도착 → 500 ms 강제 SLEEP | 200/200 | 200/200 | 500.0 (500.0~500.0) | 0/200 |
+| missing_ign_debounce | IGN 4 ms 바운스 5엣지(디바운스 우회) → 채터 동결·정규화 | 200/200 | 200/200 | 4.0 (4.0~4.0) | 0/200 |
+| acc_keepalive_timeout_bypass | ACC 1차 키프얼라이브 타이머 우회 → 감독 30.5 s 강제 종료 | 200/200 | 200/200 | 30500.0 (30500.0~30500.0) | 0/200 |
+| double_wakeup_reentry | 10 ms 간격 웨이크 두 번(래치 우회) → 재진입 차단 | 200/200 | 200/200 | 5.0 (5.0~5.0) | 0/200 |
+| can_nm_sleep_without_ack | 첫 NM 슬립 Ack 유실 → 100 ms 타임아웃·중단·재시도 | 200/200 | 200/200 | 100.0 (100.0~100.0) | 0/200 |
+| watchdog_reset_wrong_mode | 와치독 리셋 뒤 RUN 복원 → 부팅 검사가 OFF 안전 복원 | 200/200 | 200/200 | 20.0 (20.0~20.0) | 0/200 |
+| phantom_wakeup_glitch | 1.5 ms 웨이크 글리치 → 상태 유지(SLEEP) | 200/200 | 200/200 | 1.5 (1.5~1.5) | 0/200 |
+| reverse_gear_shutdown_unsafe | 후진·12 km/h 종료 요청 → 정차·P 까지 보류 | 200/200 | 200/200 | 0.0 (0.0~0.0) | 0/200 |
+| nvm_flush_skipped_on_sleep | 플러시 생략·완료 거짓 보고 → 깨워 실제 플러시 | 200/200 | 200/200 | 14.834 (13.0~16.991) | 0/200 |
+| sensor_bias_within_band_unseen | 전압 센서 +0.4 V 편향(허용 0.5 V 이내) | **0/200** | 0/200 | 검출 없음(한계) | 0/200 |
+
+`power_fsm.py` 는 `PowerState`(7상태)·`LEGAL_EDGES`(허용 전이 14개 — SLEEP→OFF·OFF→ACC·OFF→SHUTDOWN·ACC→OFF·ACC→IGN·ACC→SHUTDOWN·IGN→ACC·IGN→CRANK·CRANK→RUN·CRANK→IGN·RUN→ACC·RUN→IGN·SHUTDOWN→SLEEP·SHUTDOWN→OFF)·`InputKind`(17입력)·`ActionKind`(START_FLUSH·NM_SLEEP_REQ)·`PowerController`(전이 요청 `_request` 의 전이 검증, 디바운스·타이머 힙, 감독 검사 15사유, 안전 복구)를 제공한다. `power_sim.py` 의 `_Sim` 은 이벤트 힙 위에서 컨트롤러와 가상 환경을 시간 순으로 돌린다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-25, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261230 · 합성 시뮬레이션) |
+|---|---|---|
+| 정상 3갈래 × 200회 | 오탐·전이·불변식 | normal_full_power_cycle(전이 9 · SLEEP 200) · normal_wakeup_acc_timeout_sleep(전이 5 · SLEEP 200) · normal_short_acc_shutdown(전이 5 · SLEEP 200) = **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** · 불변식 위반 0 · 플러시 깨끗한 SLEEP 600 |
+| 닫힌 루프 랜덤 퍼징 | 정상 조작 랜덤 워크 | 200회(26스텝) · 조작 3,939 · 이벤트 6,200 · 전이 4,241(회당 중앙 21, 9~31) · 상태 7/7 방문 · **오탐 0/200 (0.0 %, Wilson 상한 1.8846 %) · 불변식 위반 0** |
+| 임의 신호 폭풍 | 적대적 원시 입력 | 200회(40스텝) · 이벤트 10,330 · 전이 1,380 · 정당 탐지 793(phantom 390 · illegal 299 · sensor 38 · unsafe 37 · voltage 27 · wrong_mode 2) · **허용 밖 전이 0 · 안전 밖 RUN 이탈 0 · 플러시 누락 SLEEP 0** |
+| 전이 검증·브라운아웃·경합 | 즉시 잡히는 결함 | illegal 0.0 ms · crank_brownout 5.0 ms(2표본·500 ms 쿨다운·재시도) · wakeup_sleep_race 1.0 ms · ign_chatter 4.0 ms · duplicate_wakeup 5.0 ms · phantom 1.5 ms · unsafe_shutdown_deferred 0.0 ms — 전부 200/200 탐지·복구, 대조 오탐 0/200씩 |
+| 타이머·플러시·NM·리셋 | 시간 문이 있는 결함 | watchdog 20.0 ms · nm_sleep_ack_timeout 100.0 ms · nvm_flush_missing 14.834 ms(13.0~16.991) · shutdown_drain_timeout 500.0 ms · acc_keepalive_bypass 30500.0 ms — 전부 200/200 탐지·복구, 대조 오탐 0/200씩 |
+| 의도된 한계 | 전압 센서 +0.4 V 편향 | sensor_bias_within_band_unseen — 허용 0.5 V 이내 편향은 정상으로 수락, 탐지 **0/200** (0.6 V 차이는 `voltage_sensor_mismatch`) |
+| 합계 · 게이트 | 탐지·복구·계약 | 탐지 12종 × 200회 = **2,400/2,400 (100.0 %)** · 복구 **2,400/2,400 (100.0 %)** · 한계 1종 0/200 · 같은 시드 대조 오탐 **0/2,600** · **220/220 PASS** (codec 48 · protocol 54 · normal 27 · scenario 77 · contract 13 · replay 1) · 단위 테스트 116개 |
+
+핵심 교훈: ① **전이 검증이 먼저다** — RUN→SLEEP 직접 요청은 즉시(0 ms) 거부하고 순서 있는 종료 경로로 복구하며, 폭풍 200회에서 거부된 비허용 요청 299건 전부가 `illegal_transition` 이고 수락된 전이는 0건이다. ② **타이머마다 문이 다르다** — 같은 \"끝나지 않음\"도 브라운아웃 2표본 5 ms·글리치 1.5 ms·채터 4 ms·중복 웨이크 5 ms·부팅 검사 20 ms·NM Ack 100 ms·배수 500 ms·키프얼라이브 30,500 ms 로 문이 달라 지연 중앙이 0~30,500 ms 로 갈린다. ③ **플러시는 SLEEP 의 문이다** — SHUTDOWN→SLEEP 는 `flush_done`·`nm_ack` 둘 다 필요하고, 걸림은 500 ms 강제 SLEEP(방전 방지)·Ack 없음은 100 ms 중단·OFF·150 ms 재시도·플러시 생략은 SLEEP 진입 순간(약 15 ms) 더티 그림자로 잡아 깨워 실제 플러시 뒤 재진입한다. ④ **웨이크업-슬립 경합은 확정 직후에 보인다** — 확정 1 ms 전에 버려진 웨이크는 SLEEP 진입 순간 `wakeup_sleep_race` 로 잡아 SLEEP→OFF 로 되살리고, 정상 대조에서는 디바운스 5 ms 뒤 OFF 로 가 탐지가 없다. ⑤ **안전 조건은 종료 요청보다 앞선다** — 후진·12 km/h 종료 요청은 정차·P 까지 RUN 을 유지한 뒤 순서 있게 종료하고, 안전 조건 없는 RUN→ACC 는 폭풍에서도 0건이다. 한계: 실제 차량·BCM/ECU·AUTOSAR EcuM/BswM 스택 실측이 아니고 적합성 인증도 아니다 — 상태·전이는 7상태·14전이로 단순화했으며 다중 전원 레일·키 인증·BMS·수면 종류는 모델링하지 않았다. NVM 플러시·CAN NM·와치독은 가상 지연(80·100·20 ms) 이벤트로만 표현했고, 전압은 단일 ADC 와 CAN 보고 값의 교차검사(허용 0.5 V)만 모델링해 0.4 V 편향이 의도된 한계(0/200)다. 크랭크 시동 성공은 환경의 `ENGINE_STARTED` 로 표현했고 실제 RPM·연료·점화 판정은 없다. 퍼징은 고정 시드 두 갈래(닫힌 루프 정상 조작·임의 신호 폭풍)뿐이며 모델 기반 커버리지 최적화는 하지 않았다. 다음 편 후보: 다중 전원 레일·도어/트렁크 입력과 수면 모드 계층, 배터리 저전압·전압 강하와 크랭크 재시도 정책, 상태 커버리지 기반 모델 퍼징(전이 쌍·전이 커버리지 게이트), NVM 플러시 부분 쓰기·전원 차단 중 복구.
