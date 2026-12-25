@@ -2134,3 +2134,46 @@ python3 -m pytest tests/unit/test_power_state_machine.py -q                # 116
 | 합계 · 게이트 | 탐지·복구·계약 | 탐지 12종 × 200회 = **2,400/2,400 (100.0 %)** · 복구 **2,400/2,400 (100.0 %)** · 한계 1종 0/200 · 같은 시드 대조 오탐 **0/2,600** · **220/220 PASS** (codec 48 · protocol 54 · normal 27 · scenario 77 · contract 13 · replay 1) · 단위 테스트 116개 |
 
 핵심 교훈: ① **전이 검증이 먼저다** — RUN→SLEEP 직접 요청은 즉시(0 ms) 거부하고 순서 있는 종료 경로로 복구하며, 폭풍 200회에서 거부된 비허용 요청 299건 전부가 `illegal_transition` 이고 수락된 전이는 0건이다. ② **타이머마다 문이 다르다** — 같은 \"끝나지 않음\"도 브라운아웃 2표본 5 ms·글리치 1.5 ms·채터 4 ms·중복 웨이크 5 ms·부팅 검사 20 ms·NM Ack 100 ms·배수 500 ms·키프얼라이브 30,500 ms 로 문이 달라 지연 중앙이 0~30,500 ms 로 갈린다. ③ **플러시는 SLEEP 의 문이다** — SHUTDOWN→SLEEP 는 `flush_done`·`nm_ack` 둘 다 필요하고, 걸림은 500 ms 강제 SLEEP(방전 방지)·Ack 없음은 100 ms 중단·OFF·150 ms 재시도·플러시 생략은 SLEEP 진입 순간(약 15 ms) 더티 그림자로 잡아 깨워 실제 플러시 뒤 재진입한다. ④ **웨이크업-슬립 경합은 확정 직후에 보인다** — 확정 1 ms 전에 버려진 웨이크는 SLEEP 진입 순간 `wakeup_sleep_race` 로 잡아 SLEEP→OFF 로 되살리고, 정상 대조에서는 디바운스 5 ms 뒤 OFF 로 가 탐지가 없다. ⑤ **안전 조건은 종료 요청보다 앞선다** — 후진·12 km/h 종료 요청은 정차·P 까지 RUN 을 유지한 뒤 순서 있게 종료하고, 안전 조건 없는 RUN→ACC 는 폭풍에서도 0건이다. 한계: 실제 차량·BCM/ECU·AUTOSAR EcuM/BswM 스택 실측이 아니고 적합성 인증도 아니다 — 상태·전이는 7상태·14전이로 단순화했으며 다중 전원 레일·키 인증·BMS·수면 종류는 모델링하지 않았다. NVM 플러시·CAN NM·와치독은 가상 지연(80·100·20 ms) 이벤트로만 표현했고, 전압은 단일 ADC 와 CAN 보고 값의 교차검사(허용 0.5 V)만 모델링해 0.4 V 편향이 의도된 한계(0/200)다. 크랭크 시동 성공은 환경의 `ENGINE_STARTED` 로 표현했고 실제 RPM·연료·점화 판정은 없다. 퍼징은 고정 시드 두 갈래(닫힌 루프 정상 조작·임의 신호 폭풍)뿐이며 모델 기반 커버리지 최적화는 하지 않았다. 다음 편 후보: 다중 전원 레일·도어/트렁크 입력과 수면 모드 계층, 배터리 저전압·전압 강하와 크랭크 재시도 정책, 상태 커버리지 기반 모델 퍼징(전이 쌍·전이 커버리지 게이트), NVM 플러시 부분 쓰기·전원 차단 중 복구.
+
+## 59. 가상 차량 시간 동기화(gPTP) 클록 오프셋·드리프트·비대칭·타임스탬프 역전 결함 주입 (차량 SW QA #7)
+
+```bash
+python3 experiments/vehicle_sw/time_sync_gptp/gptp_sim.py \
+    --json reports/vehicle-sw-gptp07/run.json   # ~13.8 s
+python3 experiments/vehicle_sw/time_sync_gptp/gate_gptp07.py \
+    --from-json reports/vehicle-sw-gptp07/run.json \
+    --gate-json reports/vehicle-sw-gptp07/gate.json \
+    --txt reports/vehicle-sw-gptp07/gate-run.txt   # 242/242 PASS (codec 63 · protocol 25 · normal 23 · scenario 117 · contract 12 · replay 2)
+python3 -m pytest tests/unit/test_time_sync_gptp.py -q                # 124 passed
+```
+
+차량 SW QA 시리즈의 일곱 번째 실험이다. 실제 차량·이더넷 스택·하드웨어 PTP 타임스탬핑 NIC·IEEE 802.1AS/TSN 적합성 인증 실측 없이 표준 라이브러리만으로 gPTP 스타일 메시지 코덱(Sync · Follow_Up · Pdelay_Req · Pdelay_Resp · Pdelay_Resp_Follow_Up · Announce — 헤더 34B · 본문 10/20/30B · correctionField 부호 있는 64비트 2^-16 ns · 타임스탬프 48비트 초 + 32비트 나노초)과 수신 포트의 시간 동기화 감독·servo(`GptpPort`)를 만들고, Grandmaster 1대 → 브리지 1대 → ECU 4대(ECU1_GATEWAY · ECU2_ADAS · ECU3_TELEMATICS · ECU4_BODY)를 이벤트 힙 위에서 돌렸다. 고정 시드(SplitMix64 · 20261231+)로 정상 동기화 3갈래 × 200회, 결함 12종 × 200회 + 의도된 한계 1종 × 200회 + 같은 시드 정상 대조 200회/종을 돌렸다. 감독 임계(합성 ms·ns·ppm)는 Sync 주기 125 · Announce 주기 250 · Pdelay 주기 500 · Sync 타임아웃 1,000 · Follow_Up 타임아웃 50 · Pdelay 타임아웃 150(재시도 100) · GM 타임아웃 750 · 페일오버 한계 1,000 · 드리프트 한계 100 ppm · 오프셋 경보 1,500 ns · 잠금 밴드 500 ns · 스텝 임계 100 µs · 보정 필드 상한 1 ms · 위상 slew 20 µs/표본이고 환경은 GM→브리지 600 ns · 브리지 거주 1,200 ns(±200) · 링크 500 ns · Pdelay turnaround 200 ns · Follow_Up 0.2 ms · 초기 오프셋 ±5 ms · 정상 드리프트 ±20 ppm 이다.
+
+| 시나리오 | 결함 주입 | 탐지 | 복구 | 지연 중앙 ms (min~max) | 대조 오탐 |
+|---|---|---|---|---|---|
+| sync_timeout | 대상 ECU Sync/Follow_Up 10주기(1,500~2,625 ms) 유실 → 1,000 ms 타임아웃·홀드오버 | 200/200 | 200/200 | 875.002 (875.002~875.003) | 0/200 |
+| followup_missing | two-step Sync 1개 뒤 Follow_Up 유실 → 50 ms 타임아웃 | 200/200 | 200/200 | 50.002 (50.002~50.002) | 0/200 |
+| pdelay_timeout | 첫 Pdelay 응답 유실 → 150 ms 타임아웃·100 ms 뒤 재시도 | 200/200 | 200/200 | 160.154 (160.154~160.154) | 0/200 |
+| clock_drift_excess | 로컬 오실레이터 +230 ppm 추가 드리프트 → 주파수 보상 | 200/200 | 200/200 | 125.202 (125.202~125.203) | 0/200 |
+| asymmetric_path_delay | Sync 경로 4주기 +4 µs 전방 비대칭 → 오프셋 1.5 µs 초과 거부 | 200/200 | 200/200 | 0.206 (0.206~0.206) | 0/200 |
+| step_jump_forward | 잠금 뒤 로컬 시계 +5 ms 스텝 → 100 µs 임계·되돌림 | 200/200 | 200/200 | 125.202 (125.202~125.202) | 0/200 |
+| step_jump_backward | 잠금 뒤 로컬 시계 -3 ms 스텝 → 100 µs 임계·되돌림 | 200/200 | 200/200 | 125.202 (125.202~125.202) | 0/200 |
+| timestamp_inversion | Follow_Up 원점 시각을 직전보다 2 ms 뒤로 → 시간 역전 거부 | 200/200 | 200/200 | 0.202 (0.202~0.202) | 0/200 |
+| domain_id_mismatch | 대상 ECU 에 도메인 1 Sync/Follow_Up 1쌍(1 ms 뒤) → 폐기 | 200/200 | 200/200 | 1.002 (1.002~1.002) | 0/200 |
+| gm_failover_slow | GM 상실 뒤 백업 GM 1.8 s 지연 인수 → 1,000 ms 한계 경보·복구 | 200/200 | 200/200 | 800.15 (800.15~800.15) | 0/200 |
+| sequence_id_dup_or_skip | 같은 시퀀스 중복(100) 또는 +1 건너뜀(100) → 폐기·재동기 | 200/200 | 200/200 | 0.502 (0.002~1.002) | 0/200 |
+| correction_field_overflow | Follow_Up 보정 필드 64비트 랩 → 1 ms 상한 초과 거부 | 200/200 | 200/200 | 0.202 (0.202~0.203) | 0/200 |
+| standing_asymmetry_600ns_unseen | 지속 전방 +600 ns 비대칭(경보 밴드 이내) → 경보 없이 -612 ns 편향 | **0/200** | 0/200 | 검출 없음(한계) | 0/200 |
+
+`gptp.py` 는 메시지 헤더 34바이트(transportSpecific·messageType · versionPTP 2 · messageLength · domainNumber · flags twoStep 0x0200 · correctionField 64비트 2^-16 ns · sourcePortIdentity 10B · sequenceId · controlField · logMessageInterval)와 본문(Sync·Follow_Up·Pdelay_Req 10B · Pdelay_Resp·Pdelay_Resp_Follow_Up 20B · Announce 30B), 고정 hex 벡터 6종(Sync 44B `1002002C…0000` · Follow_Up 44B · Pdelay_Req 44B · Pdelay_Resp 54B · Pdelay_Resp_Follow_Up 54B · Announce 64B), `GptpPort`(Pdelay 왕복 평균 지연·오프셋 계산 `rx_local - (origin + correction + path)`·첫 표본 조대 스텝·둘째 표본 드리프트 추정·잠금·스텝→드리프트→오프셋 경보 판정·홀드오버·GM 페일오버)를 제공한다. 보정 필드 랩 벡터는 `-9223372036736911009` raw → `-140737488353530 ns` 로 상한 1 ms 초과다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-25, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261231 · 합성 시뮬레이션) |
+|---|---|---|
+| 정상 3갈래 × 200회 | 오탐·잠금·Pdelay | normal_initial_lock_steady(잠금 최대 250.2025 ms · 수용 Sync 18,400) · normal_pdelay_refresh(Pdelay 성공 4,800 · 수용 16,000) · normal_fast_gm_failover(백업 인수 200/200 · 재잠금 1,850.2025 ms · 수용 17,600) = **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** · ECU 잠금 2,400/2,400 · Pdelay 성공 14,400 · 수용 Sync 52,000 · 최종 \|오프셋\| 0 ns |
+| 즉시 검증·프레이밍 결함 | 도메인·보정·역전·시퀀스 | domain_id_mismatch 1.002 ms(2메시지×200=400) · correction_field_overflow 0.202 ms · timestamp_inversion 0.202 ms · sequence_id_dup_or_skip 0.502 ms(중복 100 · 건너뜀 100) · asymmetric_path_delay 0.206 ms(4표본×200=800) — 전부 200/200 탐지·복구, 대조 오탐 0/200씩 |
+| 타이머 결함 | 50 ms·150 ms·875 ms·800 ms | followup_missing 50.002 ms · pdelay_timeout 160.154 ms(150 ms 타임아웃 + 100 ms 재시도 예약) · sync_timeout 875.002 ms(마지막 Sync 1,375 ms + 1,000 ms − 기준 1,500 ms) · gm_failover_slow 800.15 ms(마지막 Announce 1,300.15 + 1,000 − 1,500) — 전부 200/200 탐지·복구 |
+| 클록·스텝 결함 | 125 ms 표본 | clock_drift_excess 125.202 ms(+230 ppm → servo 보상) · step_jump_forward 125.202 ms(+5 ms 되돌림) · step_jump_backward 125.202 ms(-3 ms 되돌림) — 전부 200/200 탐지·복구, 최종 오프셋 0 ns |
+| 의도된 한계 | 지속 전방 +600 ns 비대칭 | standing_asymmetry_600ns_unseen — 경보 밴드 1.5 µs 안이라 탐지 **0/200**, 최종 오프셋 **-612 ns** (4 µs 버스트는 `asymmetric_path_delay` 로 200/200 탐지) |
+| 합계 · 게이트 | 탐지·복구·계약 | 탐지 12종 × 200회 = **2,400/2,400 (100.0 %)** · 복구 **2,400/2,400 (100.0 %)** · 한계 1종 0/200 · 같은 시드 대조 오탐 **0/2,600** · **242/242 PASS** (codec 63 · protocol 25 · normal 23 · scenario 117 · contract 12 · replay 2) · 단위 테스트 124개 |
+
+핵심 교훈: ① **시간 문이 곧 탐지 지연이다** — 도메인·보정 필드·시퀀스·비대칭·역전은 도착 즉시(0.2~1 ms), Follow_Up 유실은 50 ms, Pdelay 유실은 150 ms(재시도 100 ms 뒤 성공), 스텝·드리프트는 다음 Sync(125 ms), GM 페일오버 한계는 상실 1,000 ms 뒤(800.15 ms 지연), Sync 타임아웃은 마지막 Sync 뒤 1,000 ms(875.002 ms 지연)에 울린다. ② **스텝과 드리프트를 나눈다** — 기준 오프셋에서 100 µs 넘게 튀면 스텝으로 되돌리고, 그보다 작은 변화의 변화율이 100 ppm 을 넘으면 드리프트로 주파수를 보상한다. 4 µs 경로 비대칭은 변화율 32 ppm(<100)이라 스텝·드리프트를 피하고 오프셋 경보 밴드 1.5 µs 에서 `asymmetric_path_delay` 로 분류된다. ③ **드리프트 경보는 상태다** — +230 ppm 은 보상 뒤에도 본질 드리프트가 남아 매 표본 카운터가 늘지만 경보 기록은 에피소드당 한 번만 남긴다. ④ **보정 필드는 부호 있는 64비트·2^-16 ns 다** — 거주 시간을 더하다 2^63 을 넘기면 랩되어 약 -1.407e14 ns 로 해석되므로 상한 검사를 먼저 해야 한다. ⑤ **지속 비대칭은 이 모델이 못 본다** — 전방 +600 ns 가 계속되면 Pdelay 왕복 평균에 섞여 수신 시계가 -612 ns 편향을 품고 안정적으로 잠긴다. 한계: 실제 차량·ECU·이더넷 스위치·하드웨어 PTP NIC·IEEE 802.1AS/TSN 스택 실측이 아니고 적합성 인증도 아니다 — 코덱은 표준 뼈대를 단순화한 합성 코덱(타임스탬프 빅엔디언·최소 Announce 본문)이며 BMCA 전체 투표·TC/BC 지연 수정 적합성은 다루지 않았고, 단일 홉 사슬·드리프트 ppm 상수(±20 정상, +230 주입)·EWMA servo(α=0.25)·위상 slew 20 µs/표본·링크 500 ns·거주 1,200 ns(±200)는 합성 값이다. 온도·전압 시변 드리프트·Allan/TDEV·멀티홉·FRER 리던던시는 범위 밖이고, 랜덤 퍼징·신호 폭풍은 이번 편에 넣지 않았다. 다음 편 후보: 시변 드리프트(온도 기울기)와 홀드오버 MTIE, Pdelay 응답 시간 비대칭·turnaround 공격, BMCA 우선순위 투표와 백업 GM 선출, gPTP+TSN 시간 인식 스케줄러 결합.

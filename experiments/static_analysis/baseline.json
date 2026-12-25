@@ -20,7 +20,7 @@
       "ruff": "ruff 0.17.8"
     }
   },
-  "generated_at": "2026-12-25T06:03:08+00:00",
+  "generated_at": "2026-12-25T06:58:35+00:00",
   "policy": {
     "buckets": [
       "critical_security",
@@ -65,9 +65,9 @@
         "test:B603": 17,
         "test:B607": 8
       },
-      "excluded_total": 5716,
+      "excluded_total": 5975,
       "gated_total": 155,
-      "raw_total": 5871,
+      "raw_total": 6130,
       "source_by_id": {
         "B101": 10,
         "B105": 7,
@@ -81,7 +81,7 @@
         "B607": 1
       },
       "source_total": 98,
-      "test_all_total": 5773,
+      "test_all_total": 6032,
       "test_by_id": {
         "B108": 1,
         "B311": 20,
@@ -92,9 +92,9 @@
         "B607": 8
       },
       "test_idiom_by_id": {
-        "B101": 5716
+        "B101": 5975
       },
-      "test_idiom_total": 5716,
+      "test_idiom_total": 5975,
       "test_total": 57
     },
     "cppcheck": {
@@ -216,9 +216,9 @@
         "test:UP037": 3,
         "test:UP045": 15
       },
-      "excluded_total": 5716,
+      "excluded_total": 5975,
       "gated_total": 2867,
-      "raw_total": 8583,
+      "raw_total": 8842,
       "source_by_id": {
         "B007": 58,
         "B023": 9,
@@ -248,7 +248,7 @@
         "UP045": 10
       },
       "source_total": 2343,
-      "test_all_total": 6240,
+      "test_all_total": 6499,
       "test_by_id": {
         "B007": 8,
         "B905": 38,
@@ -271,9 +271,9 @@
         "UP045": 15
       },
       "test_idiom_by_id": {
-        "S101": 5716
+        "S101": 5975
       },
-      "test_idiom_total": 5716,
+      "test_idiom_total": 5975,
       "test_total": 524
     }
   },
@@ -284,9 +284,9 @@
       "type_bug": 758
     },
     "gated_total": 3480,
-    "raw_total": 14912,
+    "raw_total": 15430,
     "source_total": 2899,
-    "test_idiom_total": 11432,
+    "test_idiom_total": 11950,
     "test_total": 581
   }
 }
