@@ -2044,3 +2044,49 @@ python3 -m pytest tests/unit/test_ota_rollback.py -q                # 93 passed
 | 합계 · 게이트 | 탐지 · 복구 · 대조 · 계약 | 탐지 12종 × 200회 = **2,400/2,400 (100.0 %)** · 자동 복구 대상 11종 = **2,200/2,200 (100.0 %)** · 전체 복구 2,200/2,400 = 91.6667 % · 같은 시드 대조 오탐 **0/2,400** · **106/106 PASS** (codec 21 · protocol 20 · normal 7 · scenario 48 · contract 9 · replay 1) · 단위 테스트 93개 |
 
 핵심 교훈: ① **탐지 시점이 단계마다 다르다** — 검증 거부 5종은 OTA 검증에서 바로(약 12.5 ms), 메타데이터 손상은 재부팅 뒤 로드(약 104 ms), 스테이징 중 전원 차단은 다음 부팅의 더러운 슬롯 정리(약 120 ms), 시험 한도·워치독 롤백은 3번째 부팅(약 580~1,282 ms)에서 난다. ② **백업 뱅크는 한 번의 쓰기 이전 상태다** — 커밋 직후 최신 뱅크가 깨지면 직전 상태(시험 1회 완료)로 돌아가 새 슬롯을 한 번 더 시험 부팅해 재커밋한다. ③ **전원 차단도 시험 실패로 센다** — 커밋 직전 전원이 두 번 끊기면 세 번째 부팅에서 `trial_exhausted` 로 구 슬롯 v1 이 부팅하고, 커밋 쓰기 한 번 유실은 2번째 시험에서 커밋에 성공한다(`dropped_commit_write_recovery`). ④ **안티롤백은 롤백의 반대편에 있다** — 커밋 전에는 구 슬롯으로 롤백할 수 있지만 커밋으로 `anti_rollback_version` 이 오른 뒤에는 구 슬롯 v1 이 `anti_rollback` 으로 거부된다 — 커밋 뒤 활성 슬롯이 손상되면 폴백 없이 SAFE_RECOVERY(`anti_rollback_blocks_old_slot_at_boot`). ⑤ **자동 복구의 끝은 SAFE_RECOVERY다** — 양 슬롯 검증 실패는 탐지 200/200 이지만 자동 복구 0/200 이고, 게이트가 탐지와 복구를 따로 고정한다. 한계: 실제 차량·ECU·게이트웨이·플래시·하드웨어 HSM·상용 부트로더 실측이 아니고 ISO 24089·UNECE R156 인증도 아니다 — 서명은 HMAC-SHA256 공개 모의 테스트 키라 ECDSA/RSA·키 보관·키 회전·인증서 사슬·보안 부팅 체인은 모델링하지 않았고, 가상 시계 상수·동작 지터 0~1 ms·16 KB 합성 페이로드·4,096바이트 5청크는 모의 값이다. 메타데이터는 2뱅크 직전 상태 폴백만 구현했다(이중 쓰기·저널링·타임스탬프 단조성 없음). 커밋 뒤 안티롤백이 구 슬롯 폴백을 막는 것은 이 모델의 설계이며 실제 OEM 정책은 다를 수 있다. 다음 편 후보: secure boot 체인(부트로더→앱 이미지 단계별 검증)과 키 ID·키 회전, 커밋 직후 두 뱅크 동시 쓰기(저널) 방식 비교, 배터리 저전압·플래시 쓰기 중 읽기 방해(전류 강하) 주입.
+
+## 57. 가상 차량 이더넷 SOME/IP & SOME/IP-SD 프레이밍·구독·타임아웃 검증과 결함 주입 (차량 SW QA #5)
+
+```bash
+python3 experiments/vehicle_sw/someip_sd/someip_sim.py \
+    --json reports/vehicle-sw-someip05/run.json   # ~1.6 s
+python3 experiments/vehicle_sw/someip_sd/gate_someip05.py \
+    --from-json reports/vehicle-sw-someip05/run.json \
+    --gate-json reports/vehicle-sw-someip05/gate.json \
+    --txt reports/vehicle-sw-someip05/gate-run.txt   # 176/176 PASS (codec 22 · protocol 30 · normal 6 · scenario 107 · contract 10 · replay 1)
+python3 -m pytest tests/unit/test_someip_sd.py -q                # 147 passed
+```
+
+차량 SW QA 시리즈의 다섯 번째 실험이다. 실제 차량·ECU·이더넷/TSN 스택·vsomeip·AUTOSAR 스택 실측 없이 표준 라이브러리만으로 SOME/IP 16바이트 헤더(Message ID · Length · Request ID · Protocol Version 0x01 · Interface Version 0x01 · Message Type REQUEST 0x00/REQUEST_NO_RETURN 0x01/NOTIFICATION 0x02/RESPONSE 0x80/ERROR 0x81 · Return Code E_OK 0x00~E_WRONG_MESSAGE_TYPE 0x0A), SOME/IP-SD 페이로드(플래그 재부팅 0x80·유니캐스트 0x40·명시적 초기 0x20 + 16바이트 엔트리 + IPv4 엔드포인트 옵션 12바이트 Length 0x0009·Type 0x04)를 만들고, 가상 서버(OfferService · SubscribeAck · 메서드 응답 · 이벤트 통지)와 클라이언트(FindService · SubscribeEventgroup · Request · 통지 판정)를 이벤트 시계 위에서 돌렸다. 고정 시드(SplitMix64 · 20261229+)로 정상 시퀀스 3갈래 × 200회와 결함 14종 × 200회 + 같은 시드 정상 대조 200회/종, 의도된 한계 1종 × 200회다. 합성 서비스는 Service 0x1234 · Instance 0x0001 · Major 1 · Eventgroup 0x1001 · Method 0x0001 · Event 0x8001 · Client 0x0010 · 서버 192.168.0.10:30501 · 클라이언트 192.168.0.20:30502 · SD 30490/UDP 이고 가상 시계 상수(Offer TTL 3,000 · 주기 1,000 · 유예 50 · Ack 타임아웃 100 · 메서드 타임아웃 50 · 통지 첫 20·주기 100 · 이벤트 타임아웃 450 · 구독 지연 2 · 요청 지연 3 · 복구 지연 25 · 전달 지연 1~2 · 재부팅 700 · 재부팅 Offer 10 ms)는 합성 값이다.
+
+| 시나리오 | 결함 주입 | 탐지 | 복구 | 지연 중앙 ms (min~max) | 대조 오탐 |
+|---|---|---|---|---|---|
+| offer_ttl_expired | 주기 Offer 갱신 3회 누락 → TTL 3초 만료 | 200/200 | 200/200 | 2058.006 (2057.07~2058.965) | 0/200 |
+| subscribe_ack_timeout | 첫 SubscribeAck 유실 | 200/200 | 200/200 | 98.477 (98.007~98.995) | 0/200 |
+| subscribe_nack_rejected | 첫 Ack TTL=0 (NACK) | 200/200 | 200/200 | 1.54 (1.011~1.994) | 0/200 |
+| method_response_timeout | 첫 요청 응답 유실 | 200/200 | 200/200 | 48.513 (48.004~48.999) | 0/200 |
+| session_id_jump_or_dup | 응답 세션 +3 점프(98) 또는 1번 세션 중복(102) | 200/200 | 200/200 | 1.496 (1.006~1.996) | 0/200 |
+| protocol_version_mismatch | 응답 Protocol Version 0x02 | 200/200 | 200/200 | 1.583 (1.005~1.999) | 0/200 |
+| interface_version_mismatch | 응답 Interface Version 0x02 | 200/200 | 200/200 | 1.45 (1.0~1.998) | 0/200 |
+| invalid_return_code | 응답 반환 코드 0x7F(미정의) | 200/200 | 200/200 | 1.484 (1.002~1.997) | 0/200 |
+| length_field_mismatch | 응답 Length 필드 +4 | 200/200 | 200/200 | 1.449 (1.008~1.999) | 0/200 |
+| event_burst_drop | 통지 3개(45회)·4~7개(155회) 연속 유실 | 200/200 | 200/200 | 351.291 (301.006~352.0) | 0/200 |
+| client_id_spoof | 응답 Client ID 0x0010→0x0099 | 200/200 | 200/200 | 1.442 (1.001~1.995) | 0/200 |
+| reboot_flag_reset_missed | 재부팅 Offer 유실 → SD 세션 2→2 | 200/200 | 200/200 | 291.507 (291.011~291.994) | 0/200 |
+| malformed_sd_option_overrun | SD 옵션 Length 0x0009→0x000A | 200/200 | 200/200 | 1.524 (1.002~1.998) | 0/200 |
+| wrong_message_type | 응답 Message Type 0x80→0x00 | 200/200 | 200/200 | 1.551 (1.009~1.997) | 0/200 |
+| source_endpoint_spoof_unseen | 다른 출발지에서 보낸 위조 응답(헤더·세션 유효) | **0/200** | 0/200 | 검출 없음(한계) | 0/200 |
+
+`someip.py` 는 `SomeIpMessage`(헤더 16바이트 + payload, Length = 8 + payload 길이)와 `decode_someip`(16바이트 미만 `truncated`, Length 가 실제 길이 - 8 과 다르면 `length_field_mismatch`), `SdEntry`(16바이트 — 서비스 엔트리 12~15바이트 Minor Version, 이벤트그룹 엔트리 12 예약·13 I-flag 0x80+Counter 하위 4비트·14~15 Eventgroup ID, TTL 24비트 오프셋 9~11), `SdOption`(IPv4 엔드포인트 12바이트: Length 0x0009 + Type 0x04 + Reserved + IPv4 + Reserved + L4 0x11 UDP/0x06 TCP + Port), `SdPayload`·`build_sd_datagram`, 클라이언트 상태기 `SdClient` 를 제공한다. 헤더 벡터: REQUEST `123400010000000C0010000101010000DEADBEEF` · RESPONSE `123400010000000C0010000101018000DEADBEEF` · Offer 엔트리 `01000001123400010100000300000000` · Subscribe 엔트리 `06000000123400010100000500031001` · Ack 엔트리 `07000000123400010100000300811001` · 옵션 `00090400C0A801640011771A` · Offer SD 데이터그램 56바이트(Length 48) `FFFF81000000003000000001010102000000000000000010010000011234000101000003000000000000000C00090400C0A8000A00117725` · Find 44바이트 · Subscribe 56바이트. 클라이언트 응답 판정 순서는 프레이밍 → 메시지 타입 → Client ID → Session ID → Protocol/Interface Version → 반환 코드 → 수락이고, 거부하면 대기 요청을 폐기하고 25 ms 뒤 새 세션으로 재요청한다. 통지는 세션·payload seq 점프 → `event_sequence_gap`, 450 ms 무통지 → `event_timeout`(다음 통지에서 재동기), seq 되돌아감 → `session_id_duplicate`, 세션 되돌아감 → `reboot_flag_reset_missed`, SD 세션이 직전 값 이하로 돌아가면 `reboot_flag_reset_missed`, SD 옵션 경계 초과는 `sd_length_mismatch` 다. `someip_sim.py` 의 `_Sim` 은 이벤트 시계(heap) 위에서 가상 서버 1대(주기 Offer 1,000 ms·TTL 3초, Ack·응답·100 ms 통지, 700 ms 재부팅 시 재부팅 플래그 Offer 1회)와 클라이언트 1대를 돌린다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-25, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261229 · 합성 시뮬레이션) |
+|---|---|---|
+| 정상 시퀀스 3갈래 | 오탐률 · 관측 | normal_find_subscribe_flow(Find→Offer→Subscribe→Ack→요청 2회→통지 9회) · normal_periodic_offer_renewal(Offer 2회 갱신 · 통지 12회) · normal_server_reboot_with_flag(재부팅 1·재구독 2째·Offer 3·통지 13회) = **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** · 통지 9~13개(중앙 12) |
+| 응답·프레이밍 결함 8종 | 버전·타입·클라이언트·세션·반환 코드·길이 | protocol 200/200 1.583 ms · interface 200/200 1.45 ms · invalid_return_code 200/200 1.484 ms · length 200/200 1.449 ms · client_id_spoof 200/200 1.442 ms · wrong_message_type 200/200 1.551 ms · session 점프 98회(1.54 ms)·중복 102회(1.449 ms) — 전부 1~2 ms · 대조 오탐 0/200씩 |
+| 구독·요청 타이머 | Ack 100 ms · 메서드 50 ms · TTL 3초 | subscribe_ack_timeout 200/200 98.477 ms (98.007~98.995) · subscribe_nack_rejected 200/200 1.54 ms (1.011~1.994) · method_response_timeout 200/200 48.513 ms (48.004~48.999) · offer_ttl_expired 200/200 2058.006 ms (2057.07~2058.965) — FindService 재발견·재구독 후 프로브·통지 재개로 복구 |
+| 통지 유실 | 3개 점프 · 4개 이상 타임아웃 | event_burst_drop 200/200 복구 200/200 · `event_sequence_gap` 45회 중앙 301.547 ms (301.006~301.982) · `event_timeout` 155회 중앙 351.48 ms (351.004~352.0) |
+| 재부팅·SD 프레이밍 | 플래그 누락 · 옵션 경계 초과 | reboot_flag_reset_missed 200/200 복구 200/200 291.507 ms (291.011~291.994) — SD 세션 2→2 · malformed_sd_option_overrun 200/200 1.524 ms (1.002~1.998) `sd_length_mismatch` → Find 재요청 |
+| 의도된 한계 | 출발지 엔드포인트 위조 | source_endpoint_spoof_unseen — 헤더·세션·버전이 유효한 위조 응답을 정상으로 수락, 탐지 **0/200** |
+| 합계 · 게이트 | 탐지 · 복구 · 대조 · 계약 | 탐지 14종 × 200회 = **2,800/2,800 (100.0 %)** · 복구 **2,800/2,800 (100.0 %)** · 한계 1종 0/200 · 같은 시드 대조 오탐 **0/3,000** · **176/176 PASS** (codec 22 · protocol 30 · normal 6 · scenario 107 · contract 10 · replay 1) · 단위 테스트 147개 |
+
+핵심 교훈: ① **프레이밍 문이 먼저다** — Length 필드가 실제 길이와 어긋나면 헤더조차 해석하지 않고(약 1.4 ms), 그 뒤 메시지 타입 → Client ID → Session ID → Protocol/Interface Version → 반환 코드 순으로 판정해 응답 결함 8종 모두 1~2 ms 안에 다른 사유를 남긴다. ② **타이머는 종류마다 문이 다르다** — 같은 "응답 없음"도 Ack 100 ms(98.5 ms)·메서드 50 ms(48.5 ms)·Offer TTL 3초+유예 50 ms(2,058 ms)·이벤트 450 ms(351.5 ms)로 네 개의 문이다. ③ **재부팅 플래그는 세션 되돌아감으로만 드러난다** — 플래그를 못 보면 다음 SD 메시지의 세션(2 ≤ 직전 2)에서 누락을 알고, 플래그를 정상으로 받으면 신호 없이 조용히 재구독한다. ④ **이벤트 유실은 점프와 타임아웃 둘로 나뉜다** — 3개 유실은 다음 통지에서(약 301.5 ms), 4개 이상은 450 ms 타임아웃이 먼저 울린다(약 351.5 ms). ⑤ **출발지 위조는 이 모델이 못 본다** — 헤더·세션·반환 코드가 유효하면 다른 엔드포인트에서 온 응답도 정상 응답이고(0/200), 게이트는 이 한계를 탐지 14종 100 % 와 따로 고정한다. 한계: 실제 차량·ECU·게이트웨이·이더넷/TSN 스택·vsomeip·AUTOSAR SOME/IP-SD 스택 실측이 아니고 AUTOSAR 적합성 인증도 아니다 — SD 는 Find/Offer/Subscribe/Ack 와 IPv4 엔드포인트 옵션만 모델링했고 TCP·IPv6·멀티캐스트 옵션·엔트리 정렬·2차 옵션 런·StopSubscribeEventgroup·TTL 갱신 구독·Initial Data Requested 동작은 다루지 않았다. TP SOME/IP·소켓·MTU·단편화·재정렬은 모델링하지 않았고 전달 지연은 1~2 ms 합성 값이다. 재부팅 플래그는 재부팅 뒤 첫 SD 메시지 한 번에만 세우며, UDP 중복·재전송으로 같은 SD 세션이 두 번 오면 누락으로 본다. 클라이언트는 단일 진행 요청만 두고 프레이밍 오류 데이터그램은 진행 중 요청의 응답으로 간주해 대기를 푼다. 출발지 IP·포트 검증·SecOC/TLS 는 범위 밖이어서 출발지 위조 시나리오가 의도된 한계(0/200)다. 다음 편 후보: SOME/IP-TP 분할(>1,400바이트)과 세그먼트 유실 재조립, E2E 보호(DataID·카운터·CRC)를 SOME/IP 페이로드 위에 얹은 종단간 검증, SD TTL 갱신 구독과 StopSubscribeEventgroup, TCP 연결 기반 구독과 연결 끊김 재연결.
