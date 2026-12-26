@@ -2402,3 +2402,46 @@ python3 -m pytest tests/unit/test_two_stage_key.py -q                           
 | 스윕 | 드리프트 σ0.60 / 버스트 λ0.30 / 램프 p_end 8 % | EB_X 17.2/27.1/69.5 · EB_X_2K 10.7/14.1/67.0 · EB_X_CM 8.6/13.8/62.4 · EB_X_PD 9.1/13.7/58.9 · EB_X_DS 6.0/7.9/53.9 % |
 
 `two_stage_key.py` 는 #26 `mean_flag_arrays` 와 같은 평균(z²) 통계([1]) 기준 평균 스크린 플래그(`mean_screen_flags`)를 쓰고, 2단 열쇠·연속 가중치 지도(`map_weight_arrays`)·교차 전용 드리프트 사후(`cross_log_excl`·`fit_cross_pd`·`cross_pd_posterior`)를 새로 구현한다. `gate27.py` 는 8규칙×8기준 점수판에 더해 이번 편의 수치 계약 19개(2단 열쇠 커버리지 ⊆ 1단, EB_X_2K ≈ EB_X_CF 동률, EB_X_CM 의 G2 개선·B1/B4 보존, 교차 전용 P_D 의 G2/G1 선택도, EB_X_PD 의 B1 하락, EB_X_CM_M 의 문턱 통과·B4 붕괴 등)를 검산하고 하나라도 깨지면 종료 코드 1을 낸다. 핵심 교훈: ① **2단 열쇠로는 커버리지가 안 늘어난다** — 1단 q=0.10 은 G2 71.9 % 를 덮지만 2단 평균 스크린과의 교집합은 55.0 % 로 평균 스크린 하나(57.9 %)와 사실상 같아 EB_X_CF 와 동률(4.64 vs 4.65 %)이다. ② **연속 지도는 ρ20 하한의 세기를 S_mean 에 맡겨 α drift 를 4.65 → 3.37 % 로 낮추지만**, 하한 위로 margin 을 얹는 순간(EB_X_CM_M) 2.13 % 로 문턱을 넘는 대가로 점진 회귀 B4 가 41.5 % 로 무너진다 — 평균 스크린은 B4(램프)도 드리프트처럼 크게 본다. ③ **풀링 yt 를 빼면 선택도가 아니라 민감도가 오른다** — 교차 전용 P_D 는 G2 83.5 %(EB_X_DR 80.7 %)지만 B1 21.2 %(16.1 %)로 함께 커져 G2 3.08 % · B1 77.8 % 로 EB_X_DR 과 맞바꿈이다. 한계: 하한 ρ20 자체가 EB_X_PF(2.9 %) 수준이라 전부 덮어도 2.5 % 는 margin 없이 못 넘고, 8칸 중 miss 급성·miss 점진·savings 세 칸은 EB-X 계열 공통의 벽으로 남는다. 다음 편(#28) 후보: margin 없는 문턱을 넘기는 다른 경계 — 지표별 ρ̃ 상한·하한 비대칭, 또는 버스트 스위치와 드리프트 스크린의 역할 분리.
+
+## 66. SOME/IP 페이로드 위 E2E 보호(DataID·16비트 카운터·CRC-32)와 다중 컨슈머 팬아웃 결함 주입 (차량 SW QA #13)
+
+```bash
+python3 experiments/vehicle_sw/someip_e2e_fanout/fanout_sim.py \
+    --json reports/vehicle-sw-fanout13/run.json   # ~36.2 s
+python3 experiments/vehicle_sw/someip_e2e_fanout/gate_fanout13.py \
+    --from-json reports/vehicle-sw-fanout13/run.json \
+    --gate-json reports/vehicle-sw-fanout13/gate.json \
+    --txt reports/vehicle-sw-fanout13/gate-run.txt   # 676/676 PASS (model 100 · normal 85 · scenario 352 · contract 122 · replay 17)
+python3 -m pytest tests/unit/test_someip_e2e_fanout.py -q                # 277 passed
+```
+
+차량 SW QA 시리즈의 열세 번째 실험이다. 실제 차량·ECU·이더넷 스택·AUTOSAR E2E Library 없이 표준 라이브러리만으로 SOME/IP 이벤트 통지 페이로드 위에 E2E 보호(DataID · 16비트 카운터 · CRC-32)를 얹고, 한 프로바이더의 이벤트를 컨슈머 3대(A·B·C)로 복사하는 팬아웃 라우터에 결함을 주입했다. 프레임은 SOME/IP 헤더 16바이트 + E2E 헤더 8바이트(DataID 2 · 카운터 2 · CRC-32 4) + 차량 동역학 데이터 12바이트 = 36바이트다. 컨슈머는 길이 → DataID → CRC-32 → 카운터 델타(1·2 허용, 0 반복, 3 이상 시퀀스 오류) → 범위 순으로 검사하고 오류 1회 WARN · 2연속 SAFE · 정상 3연속에 해제, 시퀀스 오류 3연속이면 재동기한다. 감독관은 세션 단위로 분열 판정 · 값 불일치 · 포트 유실(100 ms 창 50 % 미만) · 큐 오버플로를 잡는다. 고정 시드(SplitMix64 · 20261236)로 정상 흐름 3갈래 × 200회, 결함 시나리오 12종 × 200회 + 의도된 한계 1종 × 200회 + 같은 시드 정상 대조 200회/종을 돌렸다.
+
+| 시나리오 | 결함 주입 | 탐지 | 격리·복구 | 영향 | 첫 탐지 ms (min~med~max) | 완료 ms | 복구 ms | 대조 오탐 |
+|---|---|---|---:|---:|---|---:|---:|---:|
+| port_a_payload_bitflip_crc | 포트 A 사본 비트 반전 | 200/200 | 200·200 | 1 | 1~6~10 | 6 | 36 | 0/200 |
+| all_ports_payload_bitflip_crc | 세 포트 모두 비트 반전 | 200/200 | 200·200 | 3 | 1~5~10 | 5 | 35 | 0/200 |
+| port_b_router_loss_sequence | 포트 B 3프레임 중 2프레임 드롭 | 200/200 | 200·200 | 1 | 31~36~40 | 87 | 36 | 0/200 |
+| ports_a_c_reorder_sequence | 포트 A·C 프레임 쌍 순서 반전 | 200/200 | 200·200 | 2 | 12~16~21 | 16 | 5 | 0/200 |
+| port_a_duplicate_repeated_counter | 포트 A 모든 프레임 중복 배달 | 200/200 | 200·200 | 1 | 2~6~11 | 6 | 5 | 0/200 |
+| port_c_cross_event_data_id_mismatch | 포트 C 에 다른 DataID 페이로드 | 200/200 | 200·200 | 1 | 1~6~10 | 6 | 36 | 0/200 |
+| consumer_b_stale_counter_restore | 컨슈머 B 카운터 8칸 뒤 NVM 복원 | 200/200 | 200·200 | 1 | 100~105~109 | 105 | 55 | 0/200 |
+| provider_restart_counter_reset | 프로바이더 E2E 재초기화(카운터 0) | 200/200 | 200·200 | 3 | 101~106~110 | 106 | 56 | 0/200 |
+| provider_truncated_payload_length | 페이로드 20 → 16바이트 잘림 | 200/200 | 200·200 | 3 | 1~6~10 | 6 | 36 | 0/200 |
+| port_c_slow_consumer_queue_overflow | 컨슈머 C 130 ms 정지·큐 8칸 포화 | 200/200 | 200·200 | 1 | 50~55~59 | 138 | 57 | 0/200 |
+| port_c_e2e_disabled_bitflip_divergence | C E2E 꺼짐 + 비트 반전 | 200/200 | 200·200 | 1 | 31~36~40 | 36 | — | 0/200 |
+| all_ports_e2e_valid_range_violation | E2E 유효·400 km/h 범위 이탈 | 200/200 | 200·200 | 3 | 1~6~10 | 6 | 26 | 0/200 |
+| provider_scale_bias_valid_e2e (한계) | 프로바이더 +2.5 % 배율 오차 | **0/200** | 200·200 | 0 | — | — | — | 0/200 |
+
+`e2e_fanout.py` 는 CRC-32/ISO-HDLC(`123456789`→`CBF43926`) · 동역학 12바이트(`1770FB5000FA0C030003E800`) · E2E 페이로드 20바이트(`1A130005CECEF1DB1770FB5000FA0C030003E800`, DataID `1A13`·카운터 5·CRC `CECEF1DB` = 3,469,668,827, 비트 반전 시 속도 raw 6000 → 4976) · SOME/IP 통지 36바이트(`123480010000001C00210007010102001A130005CECEF1DB1770FB5000FA0C030003E800`, 길이 필드 28, 4바이트 잘림 → 32바이트·페이로드 16바이트) · `E2eReceiver`(수신기 스크립트 16단계 · 카운터 랩 65535→0 · E2E 꺼짐 수용 · 타임아웃 59 ms NOMINAL·60 ms SAFE) · `FanoutRouter`(포트별 큐 8칸 · 지연 1 ms · 틱당 1장 배출 · 정지 창) · `FanoutSupervisor`(30 ms 세션 마감 · 분열 판정 · 값 불일치와 다수결 · 포트 유실 100 ms 창 50 % · 큐 오버플로 · 늦은 판정) · 합성 결함 코드 11종(E101~E107 · E201~E204)을 제공한다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-26, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261236 · 합성 시뮬레이션 · 실행 약 36.2초) |
+|---|---|---|
+| 정상 3갈래 × 200회 | 오탐·여유 | normal_nominal_fanout · normal_jitter_single_drop_and_wrap(지터 1~6 ms·포트별 단일 드롭 600·카운터 랩 200) · normal_late_join_and_leave(C 300 ms 구독·800 ms 해지, 다른 이벤트 12,000회 무시) → **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** · 프레임 72,000 · 수용 201,037 · 거부 0 · 허용 갭 600 · 카운터 랩 201 · 최대 지연 6 ms(예산 60) · 최대 큐 1 |
+| 즉시 검증 결함 | 1~11 ms 문 | port_a_payload_bitflip_crc 6 ms(1~10, 영향 1) · all_ports 5 ms(1~10, 영향 3) · port_a_duplicate 6 ms(2~11) · port_c_cross_event_data_id 6 ms(1~10) · provider_truncated 6 ms(1~10) · all_ports_e2e_valid_range 6 ms(1~10) — 전부 200/200 탐지·격리·복구 |
+| 순서·유실·정지 결함 | 16~138 ms 문 | ports_a_c_reorder 16 ms(12~21, 허용 갭 30·시퀀스 오류 15, 복구 5 ms) · port_b_router_loss 36 ms(31~40, 완료 87 ms, 유실 창 기록) · port_c_slow_consumer 55 ms 타임아웃 → 완료 138 ms(138~141, 큐 최대 8·오버플로 1,038장·시행당 5~6장·늦은 판정 8·C 수용 112) · consumer_b_stale_counter 105 ms(100~109, 재동기 1) · provider_restart 106 ms(101~110, 재동기 3) |
+| 감독관 단독 탐지 | 값 불일치 | port_c_e2e_disabled_bitflip_divergence 36 ms(31~40) — C 적용 오염 값 6,000건(최대 이탈 18.6182 %), 발산 세션 30/시행, C 자체 결함 기록 0 |
+| 의도된 한계 | +2.5 % 배율 오차 | provider_scale_bias_valid_e2e — 탐지 **0/200**(Wilson 상한 1.8845 %), 최대 값 이탈 **2.5091 %**, 사유 0건 |
+| 합계 · 게이트 | 탐지·격리·복구·계약 | 탐지 12종 × 200회 = **2,400/2,400 (100.0 %, Wilson 하한 99.8402 %)** · 격리 2,400 · 복구 2,400 · 한계 0/200 · 대조 오탐 **0/2,600** · 재동기 4,200 · 허용 갭 6,000 · 큐 오버플로 1,038 · 값 불일치 적용 6,000 · **676/676 PASS**(model 100 · normal 85 · scenario 352 · contract 122 · replay 17) · 단위 테스트 277 · 대표 시행 추적 66이벤트(301 ms A CRC → 311 ms SAFE → 331 ms 분열 → 601 ms 재동기 → 631 ms NOMINAL) · 재현 다이제스트 `33a6ad15…26f9d9` 일치 |
+
+핵심 교훈: ① **E2E 는 포트 하나에서 끝난다** — 포트 A 사본 비트 반전은 A 만 SAFE(영향 1), 프로바이더 쪽 결함(전 포트 비트 반전·잘림·카운터 초기화·범위 이탈)은 세 컨슈머가 함께 거부(영향 3). ② **재동기 규칙이 없으면 복구가 불가능하다** — 창이 끝나면 카운터가 30칸 점프해 있어 3연속 시퀀스 오류 뒤 재동기하지 않으면 정상 복구가 영원히 오류로 남는다(재동기 뒤 31~40 ms 에 NOMINAL, 대가로 정상 재초기화도 같은 오류). ③ **감독관은 컨슈머가 못 보는 것을 본다** — C 의 E2E 가 꺼지면 C 는 18.6 % 이탈 값을 적용하고도 조용하지만 세션 단위 값 불일치 감독관이 31~40 ms 에 잡는다. 분열 판정은 포트 국소 결함의 지문이다. ④ **유실은 시퀀스보다 먼저 문이 있어야 한다** — 포트 B 3프레임 중 2프레임 드롭은 B 시퀀스 31~40 ms, 감독관 100 ms 창 유실은 82~91 ms. ⑤ **순서가 뒤바뀌면 델타 2 가 먼저 허용된다** — 짝수 칸이 먼저 와 수용되고 뒤따른 칸이 역행으로 거부(허용 갭 30·오류 15). ⑥ **E2E 는 전송 무결성만 본다** — 400 km/h 도 CRC·DataID·카운터를 통과하고 범위 검사만 거부하며, +2.5 % 배율 오차는 세 컨슈머가 같은 값으로 수용한다(한계 0/200). 한계: 실제 차량·ECU·이더넷 스택·AUTOSAR E2E Library 가 아닌 표준 라이브러리 합성 시뮬레이션이고 임계·시간 상수·결함 코드는 합성 값이다. SOME/IP 이벤트 통지 1종·SD/TCP/TP 없음, 컨슈머 3대 고정, E2E 는 DataID·16비트 카운터·CRC-32 만(적합성 인증 아님, 길이 필드·오프셋 단순화). 랜덤 퍼징·다중 결함 동시 주입·구독 그룹 변화는 넣지 않았다. 다음 편 후보: SOME/IP-SD 구독 그룹과 다중 프로바이더, 라우팅 표 오염, UDS 세션·보안 접근 제어, SecOC(CMAC)와 E2E 의 역할 분담.
