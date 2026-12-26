@@ -2579,3 +2579,52 @@ python3 -m pytest tests/unit/test_uds_dtc_aging.py -q            # 90 passed
 | 합계 · 게이트 | 탐지·격리·복구·계약 | 탐지 13종 × 200회 = **2,600/2,600 (100.0 %, Wilson 하한 99.8525 %)** · 격리 2,600 · 복구 2,600 · 한계 0/200 · 대조 오탐 **0/2,800** · 결함 이벤트 52,200 · 확정 승격 8,600 · 에이징 아웃 3,000 · 스냅샷 8,600 · 소거 8,400 · NVM 소거 81,600 · **796/796 PASS**(model 131 · normal 77 · scenario 420 · contract 142 · replay 26) · 단위 테스트 90 · 대표 시행 184이벤트(1100 ms fail P0101 → pending_not_promoted_to_confirmed → 13000 ms ageout:P0101 → 16600/19600/20600 ms clear_all) · 재현 다이제스트 `d79992a0…871eb0a0` 일치 |
 
 핵심 교훈: ① **스냅샷은 첫 고장 문맥이어야 한다** — 덮어쓰기 1100 ms · 누락 100 ms 는 16600 ms 소거까지 기준과 어긋나 복구가 늦고(13000 ms 판정), 레코드 번호 오답 320 ms 는 일찍 잡혀 2620 ms 에 복구된다. ② **같은 바이트를 두 겹으로 본다** — 마스크 필터 오답 1310 ms 와 상태 바이트 오답 1300 ms 는 내부 레코드가 정상이라 다음 사이클 점검 뒤 바로 복구된다. ③ **확정 승격은 상태 기계의 분기다** — 승격이 빠지면 pending·aging 도 어긋나지만 감독관은 같은 DTC 의 승격 분기로 묶어 사유 하나로 세고, 6100 ms 정상 승격에서 기준과 같아진다. ④ **에이징은 값과 삭제 시점을 따로 본다** — 미증가 3000 ms · 조기 삭제 4000 ms · 재고장 미초기화 5100 ms 로 갈리고 세 결함 모두 정상 전환(재고장·임계 도달) 뒤 복구된다. ⑤ **확장 데이터는 보고 채널이다** — 내부를 건드리지 않고 응답 필드만 바꾸는 2종은 EXTDATA 도메인으로만 격리되고 다음 점검에서 복구된다. ⑥ **소거와 재기동은 상태를 지우는 두 문이다** — 잔여 오염은 다음 정상 소거(20600 ms), NVM 유실은 다음 정상 재기동(20000 ms)이라는 사건이 있어야 복구된다. ⑦ **상태 불변식 감독관은 NVM 마모를 못 본다** — 소거 96회(예산 60)라도 응답이 모두 정상 규칙을 따르면 이벤트 0건이다(한계 0/200). 한계: 실제 차량·ECU·NVM 플래시가 아닌 표준 라이브러리 합성 시뮬레이션이고 서비스는 0x19 4종 서브펑션·0x14 하나, DTC 2종·스냅샷 7바이트·확장 데이터 4바이트 1레코드·에이징 6·NVM 커밋 1회로 단순화했으며 ISO-TP·CAN 프레임·P2/P2*·DTC 별 주기·영구 DTC(0x09)·0x19 0x0A·다중 레코드·실제 플래시 시뮬레이션은 넣지 않았다. 다음 편 후보: UDS 재프로그래밍(0x34/0x36/0x37) 흐름 제어와 주소 검증, 진단 방화벽과 세션별 서비스 허용 목록, 0x2F·0x31 보안 레벨 매트릭스, DEM 영구 DTC 와 에이징 주기 백업.
+
+## 70. 테스트 순서 셔플링·격리(polluter/victim) 결함 주입 (차량 SW QA #17)
+
+```bash
+python3 experiments/vehicle_sw/order_isolation_shuffle/isolation_sim.py \
+    --json reports/vehicle-sw-orderiso17/run.json   # ~6.7 s
+python3 experiments/vehicle_sw/order_isolation_shuffle/gate_isolation17.py \
+    --from-json reports/vehicle-sw-orderiso17/run.json \
+    --gate-json reports/vehicle-sw-orderiso17/gate.json \
+    --txt reports/vehicle-sw-orderiso17/gate-run.txt   # 1208/1208 PASS (model 173 · normal 92 · scenario 706 · contract 182 · replay 55)
+python3 -m pytest tests/unit/test_order_isolation_shuffle.py -q            # 117 passed
+```
+
+차량 SW QA 시리즈의 열일곱 번째 실험이다. 실제 pytest·CI 러너·차량 ECU 없이 표준 라이브러리만으로 테스트 순서를 섞는 가상 하네스와 격리 감독관을 만들었다. 테스트 10종(A~J — polluter 4 A·C·E·G, victim 4 B·D·F·H, RNG 소비 2 I·J), 상태 캐리어 4종(전역 싱글턴 cfg.mode · 환경변수 QA_MODE · 임시 파일 export.bin · 캐시 speed + 타이머 refresh), RNG 는 테스트별 시드 `(세션 시드, 테스트 키)`로 다시 심는다. 시험 스케줄은 9,000 ms 다섯 구간 — 셔플 세션 3회(세션마다 10테스트 × 100 ms), 쌍 행렬 90쌍(40 ms × 90, 3000~6600 ms), 진단기 자체 시험(카나리아, 6600~7600 ms), 재시도 자체 시험(7700~8000 ms), 단독 기준선 10테스트(8000~9000 ms)다. 감독관은 7개 도메인(STATE · RNG · ORDER · TRACE · TEARDOWN · RETRY · SHUFFLE)의 불변식 14개를 감시한다. 고정 시드(SplitMix64 · 20261240)로 정상 흐름 3갈래 × 200회, 결함 시나리오 14종 × 200회 + 의도된 한계 1종 × 200회 + 같은 시드 정상 대조 200회/종을 돌렸다.
+
+| 시나리오 | 결함 주입 (창 ms) | 탐지 | 격리·복구 | 도메인 | 첫 탐지 ms | 복구 시각 ms | 대조 오탐 |
+|---|---|---|---:|---|---:|---:|---:|
+| singleton_state_residue | 0~1000 정리가 cfg.mode 미복원 | 200/200 | 200·200 | STATE | 70~470~970 | 1270 | 0/200 |
+| tmpdir_leftover | 0~1000 정리가 export.bin 미삭제 | 200/200 | 200·200 | STATE | 70~470~970 | 1270 | 0/200 |
+| env_var_pollution | 0~1000 정리가 QA_MODE 미복원 | 200/200 | 200·200 | STATE | 70~570~970 | 1270 | 0/200 |
+| timer_cache_not_reset | 0~1000 캐시·타이머 미초기화 | 200/200 | 200·200 | STATE | 70~570~970 | 1270 | 0/200 |
+| rng_seed_leak | 0~1000 테스트별 RNG 재시드 누수 | 200/200 | 200·200 | RNG | 70~270~870 | 1070~1870 | 0/200 |
+| polluter_victim_sequential | 3000~6600 polluter 직후 victim 판정 뒤집힘 | 200/200 | 200·200 | ORDER | 34 | 5734 | 0/200 |
+| pair_backtrace_wrong_polluter | 6600~7100 쌍 역추적 E 지목 | 200/200 | 200·200 | TRACE | 400 | 7500 | 0/200 |
+| pair_backtrace_missing | 6600~7100 쌍 역추적 미지목 | 200/200 | 200·200 | TRACE | 400 | 7500 | 0/200 |
+| prefix_backtrace_not_minimal | 6600~7600 prefix 가 {A,E} | 200/200 | 200·200 | TRACE | 900 | 7800 | 0/200 |
+| prefix_backtrace_failed | 6600~7600 prefix 가 빈 집합 | 200/200 | 200·200 | TRACE | 900 | 7800 | 0/200 |
+| teardown_cleaner_omitted | 0~1000 A 클리너 실행 누락 | 200/200 | 200·200 | TEARDOWN | 70~570~970 | 370~870~1370 | 0/200 |
+| retry_masks_order_dependent | 7700~7900 재시도 PASS·masked | 200/200 | 200·200 | RETRY | 100 | 8100 | 0/200 |
+| shuffle_seed_not_applied | 0~1000 셔플 시드 무시·정규 순서 | 200/200 | 200·200 | SHUFFLE | 0 | 1000 | 0/200 |
+| shuffle_permutation_incomplete | 0~1000 마지막 테스트를 첫 복사본으로 | 200/200 | 200·200 | SHUFFLE | 0 | 1000 | 0/200 |
+| latency_pollution_no_outcome_change (한계) | 0~9000 다음 테스트 10→4 ms | **0/200** | 200·200 | — | — | — | 0/200 |
+
+`isolation_model.py` 는 상태 캐리어 정규 직렬화(`mode=comfort;qa=-;tmp=-;cache=-;timers=-`, 다이제스트 `b361955c66324e4b`) · Fisher-Yates 셔플(`20261240` → `D,B,C,I,E,A,G,J,F,H`) · RNG 기준 난수(I → `[171811, 898945]`, J → `[473154, 674320]`) · `Harness`(본문·정리·RNG 재시드·지연 결함) · `diagnose_pair`·`diagnose_prefix` · `IsolationMonitor`(불변식 14종 · 도메인별 래치 해소 · cascade 묶음) · 합성 결함 코드 14종(E711~E772)을 제공한다. 카나리아는 쌍 후보 `A→B FAIL · C→B PASS · E→B PASS · G→B PASS` → 답 `A`, prefix `C,E,G,B PASS · A,E,G,B FAIL · A,G,B FAIL · A,B FAIL` → 최소 집합 `[A]`, 재시도 `FAIL · FAIL · persistent`다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-26, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261240 · 합성 시뮬레이션 · 실행 약 6.7초) |
+|---|---|---|
+| 정상 3갈래 × 200회 | 오탐·여유 | 셔플 세션 3회 30테스트(6,000 실행·순서 점검 600) · 쌍 행렬 90쌍 180테스트(36,000 실행·쌍 18,000) · 진단기·재시도 자체 시험 + 단독 기준선 10테스트(2,000 실행·카나리아 1,600·재시도 200) → **0/600 (0.0 %, Wilson 상한 0.6362 %)** · 실행 44,000 · 정리(clean) 17,600 · 실패 판정 0 · 이벤트 0 |
+| STATE 잔류 4종 | 정리 미복원 잔류 | singleton(사유 1,162) · tmpdir(1,116) · env(1,078) · cache(1,084) — writer 점검 70~970 ms 에 첫 기록, 마지막 970 ms 까지 이어지고 세션 2 첫 점검(1070 ms)이 베이스라인을 확인해 1270 ms(=970+300) 복구. victim 판정 뒤집힘(시행당 0~1 FAIL)은 잔류 cascade 로 묶어 ORDER 로 세지 않음 |
+| RNG 누수 1종 | 테스트별 재시드 누수 | rng_seed_leak — 세션 1 의 I·J 가 고정 상수 시드 스트림으로 뽑아 기준 난수와 달라짐(사유 2건/시행). 세션 2 첫 RNG 테스트가 정상 재시드로 기준 일치 → 1070~1870 ms 복구 |
+| ORDER 1종 | 스냅샷 깨끗·판정만 뒤집힘 | polluter_victim_sequential — 쌍 행렬 (A→B)(C→D)(E→F)(G→H) 4쌍만 FAIL(첫 34 ms·마지막 5434 ms). 캐리어 잔류 0 → `order_dependent_verdict` 하나로 격리, 다음 쌍 점검(5454 ms) 뒤 5734 ms 복구 |
+| TRACE 4종 | 쌍·prefix 역추적 오답 | pair_backtrace_wrong_polluter(7000 ms E 지목) · pair_backtrace_missing(7000 ms 미지목) → 7500 ms prefix 정상으로 복구 · prefix_backtrace_not_minimal(7500 ms {A,E}) · prefix_backtrace_failed(7500 ms 빈 집합) → 7600 ms 진단 재확인 뒤 7800 ms 복구 |
+| TEARDOWN 1종 | 클리너 실행 누락 | teardown_cleaner_omitted — 세션 1 A 정리 기록 자체가 없음. `teardown_missing` 하나만 기록(잔류·victim 실패는 cascade), 다음 writer 점검 뒤 370~1370 ms 복구 |
+| RETRY 1종 | 재시도 마스킹 | retry_masks_order_dependent — 7800 ms 재시도 PASS·masked → `retry_masked_failure`, 7900 ms 재확인(FAIL·persistent) 뒤 8100 ms 복구 |
+| SHUFFLE 2종 | 순서 무결성·커버리지 | shuffle_seed_not_applied(0 ms 정규 순서) · shuffle_permutation_incomplete(0 ms 누락·중복 순열) → 세션 2 정상 셔플(1000 ms)에서 복구 |
+| 의도된 한계 | 지연 오염 | latency_pollution_no_outcome_change — 빠른 실행 51~63회/시행(본문 합 1,840 ms 대 2,200 ms)인데 판정·캐리어·순서·진단 답은 정상 규칙과 같아 이벤트 0건·탐지 **0/200**(Wilson 상한 1.8845 %) |
+| 합계 · 게이트 | 탐지·격리·복구·계약 | 탐지 14종 × 200회 = **2,800/2,800 (100.0 %, Wilson 하한 99.8630 %)** · 격리 3,000 · 복구 3,000 · 한계 0/200 · 대조 오탐 **0/3,000**(상한 0.1279 %) · 테스트 실행 660,000 · 결함 이벤트 7,240 · 쌍 실패 800 · 정리 누락 200 · 실패 판정 1,696 · 빠른 실행 11,879 · **1,208/1,208 PASS**(model 173 · normal 92 · scenario 706 · contract 182 · replay 55) · 단위 테스트 117 · 대표 시행 64이벤트(`singleton_state_residue`, 시드 `12524420845279765733`: 0 ms `session_0:I,J,H,B,F,E,C,A,G,D` → 770 ms 첫 `singleton_residue` → 1000 ms 세션 1 재셔플 → 6600 ms `pairs=90` → 7000 ms `pair=A` → 7500 ms `prefix=A` → 7600 ms verify → 7800·7900 ms 재시도 → 8030~8930 ms 단독 기준선) · 재현 다이제스트 `25a795ac…c17a80b6` 일치 |
+
+핵심 교훈: ① **격리는 정리가 지운 뒤의 스냅샷으로 본다** — STATE 4종은 writer 점검 시각(70~970 ms)에 잔류를 기록하고 victim 판정 뒤집힘은 잔류 cascade 로 묶어 ORDER 로 세지 않는다(14종 모두 영향 도메인 1개). ② **시드가 새면 순서가 판정을 좌우한다** — RNG 재시드 누수는 I·J 가 직전 스트림을 이어 받아 기준 난수와 달라지는 것으로만 잡힌다(테스트별 시드가 `(세션 시드, 테스트 키)`로 고정). ③ **스냅샷이 깨끗한데 판정만 뒤집히면 ORDER 다** — polluter 직후 victim 네 쌍(34~5434 ms)은 캐리어 잔류가 없어 `order_dependent_verdict` 하나로 격리된다. ④ **정리 누락은 기록 누락으로 먼저 본다** — 클리너가 실행되지 않으면 `teardown_missing` 하나만 남고 잔류·victim 실패는 세션 리셋까지 cascade 로 묶는다. ⑤ **역추적은 답의 내용과 최소성을 따로 본다** — 틀린 polluter(7000 ms)·미지목(7000 ms)·비최소 prefix(7500 ms)·빈 prefix(7500 ms)를 각각 세고 진단 재확인(7600 ms)이 래치를 푼다. ⑥ **재시도가 깨끗한 문맥에서 돌면 실패가 사라진다** — 7800 ms PASS·masked 가 `retry_masked_failure`, 7900 ms 재확인이 복구를 확인한다. ⑦ **셔플이 시드를 무시하면 커버리지가 무너진다** — 정규 순서 고정과 누락·중복 순열을 0 ms 순서 점검에서 가르고 세션 2 정상 셔플(1000 ms)에서 복구한다. ⑧ **판정 감독관은 지연 오염을 못 본다** — polluter 뒤 테스트가 10→4 ms 로 빨라져도 판정·캐리어·순서·진단이 정상 규칙이면 이벤트 0건이다(한계 0/200). 한계: 실제 pytest·CI 러너·차량 ECU 가 아닌 표준 라이브러리 합성 시뮬레이션이고 테스트 10종·캐리어 4종·셔플 세션 3회·쌍 행렬 90쌍·카나리아 고정 표로 단순화했으며 프로세스 격리·fixture 스코프·병렬 실행(xdist)·네트워크·실제 CI 이력은 넣지 않았다. 다중 결함 동시 주입·랜덤 퍼징은 없다. 다음 편 후보: UDS 재프로그래밍(0x34/0x36/0x37) 흐름 제어와 주소 검증, 진단 방화벽과 세션별 서비스 허용 목록, 0x2F·0x31 보안 레벨 매트릭스, 시즌 2 총결산.
