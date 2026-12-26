@@ -1969,10 +1969,7 @@ TOTALS_CONTRACT: dict[str, Any] = {
     'tolerated_gaps': 139,
 }
 META_CONTRACT: dict[str, Any] = {
-    'title': (
-        '차량 SW QA #14: 게이트웨이 라우팅 표 오염·필터링 누락·우선순위 역전 '
-        '결함 주입'
-    ),
+    'title': '차량 SW QA #14: 게이트웨이 라우팅 표 오염·필터 누락·우선순위 역전',
     'experiment': 'vehicle_sw/gw_routing_fault',
     'schema_version': 1,
     'base_seed': 20261237,

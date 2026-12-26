@@ -51,7 +51,7 @@ PDU(헤더 8 + 신호 페이로드 8 + CRC-16 2)를 라우팅 표 6행으로 내
 - 같은 시드 정상 대조(결함 끔) 200회/종 — 탐지 이유 0건·NOMINAL.
 - 격리 불변식: 기대 영향 컨슈머 밖에서는 결함 사유 0·역전 영향 0·지연 위반 0.
 
-## 실측 (2026-12-26 · Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261237 · 합성 시뮬레이션 · 실행 약 59.5초)
+## 실측 (2026-12-26 · Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261237 · 합성 시뮬레이션 · 실행 약 57.4초)
 
 ### 정상 흐름 3갈래 × 200회
 
@@ -194,7 +194,7 @@ PDU(헤더 8 + 신호 페이로드 8 + CRC-16 2)를 라우팅 표 6행으로 내
 
 ```bash
 python3 experiments/vehicle_sw/gw_routing_fault/routing_sim.py \
-    --json reports/vehicle-sw-gwrouting14/run.json   # ~59.5 s
+    --json reports/vehicle-sw-gwrouting14/run.json   # ~57.4 s
 python3 experiments/vehicle_sw/gw_routing_fault/gate_gwrouting14.py \
     --from-json reports/vehicle-sw-gwrouting14/run.json \
     --gate-json reports/vehicle-sw-gwrouting14/gate.json \

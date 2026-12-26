@@ -97,9 +97,7 @@ from experiments.vehicle_sw.gw_routing_fault.gw_routing import (
 )
 
 SCHEMA_VERSION = 1
-TITLE = (
-    "차량 SW QA #14: 게이트웨이 라우팅 표 오염·필터링 누락·우선순위 역전 결함 주입"
-)
+TITLE = "차량 SW QA #14: 게이트웨이 라우팅 표 오염·필터 누락·우선순위 역전"
 EXPERIMENT = "vehicle_sw/gw_routing_fault"
 
 #: 시나리오 공통 결함 창 [300, 600) ms, 시뮬레이션 종료 1200 ms.

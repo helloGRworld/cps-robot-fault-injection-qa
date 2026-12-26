@@ -2450,7 +2450,7 @@ python3 -m pytest tests/unit/test_someip_e2e_fanout.py -q                # 277 p
 
 ```bash
 python3 experiments/vehicle_sw/gw_routing_fault/routing_sim.py \
-    --json reports/vehicle-sw-gwrouting14/run.json   # ~59.5 s
+    --json reports/vehicle-sw-gwrouting14/run.json   # ~57.4 s
 python3 experiments/vehicle_sw/gw_routing_fault/gate_gwrouting14.py \
     --from-json reports/vehicle-sw-gwrouting14/run.json \
     --gate-json reports/vehicle-sw-gwrouting14/gate.json \
@@ -2478,7 +2478,7 @@ python3 -m pytest tests/unit/test_gw_routing_fault.py -q                # 265 pa
 
 `gw_routing.py` 는 CRC-16/CCITT-FALSE(`123456789`→`29B1`) · CRC-32/ISO-HDLC(`123456789`→`CBF43926`) · 18바이트 PDU(`0001200005010801001800B4000300007407`, msg `0x120`·seq 5·priority 1·DLC 8·flags `01`·신호 24·180·3, 조향각 `0101210007010801FB2E0032012C0000F134` 는 −1234·50·300) · 골든 라우팅 표 6행과 `RouteTable`(lookup·정규 직렬화 405자·다이제스트 `DA3B5F4F`) · `EgressScheduler`(정상 `BRAKE_REQ→DOOR_STATUS→DIAG_HEARTBEAT` · 역전 `DIAG_HEARTBEAT→DOOR_STATUS→BRAKE_REQ` · 안전 대기 수 · 9장째 오버플로 · 건강 깊이 전체/단별) · `GatewaySupervisor`(역전·지연 예산·오버플로·표 무결성·10 ms 이상 래치) · `EgressConsumer`(경계 18단계·타임아웃 129 ms NOMINAL·130 ms SAFE·타임아웃 뒤 재동기) · 합성 결함 코드 11종(E301~E307 · E401~E404)을 제공한다.
 
-| 갈래 | 무엇을 쟀나 | 실측 (2026-12-26, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261237 · 합성 시뮬레이션 · 실행 약 59.5초) |
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-26, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261237 · 합성 시뮬레이션 · 실행 약 57.4초) |
 |---|---|---|
 | 정상 3갈래 × 200회 | 오탐·여유 | staggered(위상 0·2·4·5·6·8 ms → 큐 1·지연 1 ms·프레임 144,000·수용 143,879) · phase_collision(동시 도착 6장 → 큐 6·단별 3·지연 6 ms·수용 143,575) · single_gap_reload(단일 누락 1,200=델타 2 허용·랩 201·표 재적재 200 → 수용 142,679) → **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** · 프레임 430,800 · 수용 430,133 · 거부 0 · 허용 갭 1,200 · 카운터 랩 204 · 역전 0 · 지연 위반 0 · 오버플로 0 · 무결성 불일치 0 |
 | 표 오염 5종 | 무결성 + 행동 | steer_to_body(누출+유실, 1~10 ms, 영향 2) · mirror_duplicate(BODY 누출만·영향 1) · swap_brake_door(교차 누출·유실·영향 2) · source_field(발신 필터가 정상 프레임 차단 → ADAS 유실만, 첫 탐지 21~25 ms, 복구 50 ms) · diag_hb_to_adas(ADAS 누출·DIAG 유실) — 무결성 불일치 6회/시행(325~575 ms) · 전부 200/200 탐지·격리·복구 |
