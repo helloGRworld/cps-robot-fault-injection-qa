@@ -2729,3 +2729,54 @@ python3 -m pytest tests/unit/test_diag_firewall.py -q            # 135 passed
 | 합계 · 게이트 | 탐지·격리·복구·계약 | 탐지 15종 × 200회 = **3,000/3,000 (100.0 %, Wilson 하한 99.8721 %)** · 격리 3,200 · 복구 3,200 · 한계 0/200 · 대조 오탐 **0/3,200**(상한 0.1199 %) · 교환 304,000 · 전달 195,200 · 차단 108,800 · 기능 주소 16,000 · 재부팅 6,400 · 규칙 적재 3,200 · 재적재 3,200 · 결함 이벤트 4,200 · 감사 누락 6,800 · **1,543/1,543 PASS**(model 283 · normal 98 · scenario 866 · contract 222 · replay 74) · 단위 테스트 135 · 대표 시행 110이벤트(1640 ms `untrusted_port_bridge_bypass`, 시드 14842789361132692930) · 재현 다이제스트 `b9813bd3a7526fd7e52b0d978d2396967dffea804f4b5508a0f24e4b2ded14ca` 일치 |
 
 핵심 교훈: ① **출처 검사는 두 문이다** — 포트 검사(`EXT`)와 출처 주소 검사(`0x0E6`)가 따로이고, 출처 주소 결함은 `EXT` 포트를 열지 않는다. ② **허용 목록은 세션마다 세 벌이다** — 같은 `0x34` 라도 default(80 ms)·extended(320 ms)에서, 같은 허용 목록 누락이라도 세션별로 다른 시점(programming 은 `0x22` 로 720 ms)에 걸린다. ③ **블랙리스트는 화이트리스트보다 먼저다** — `0x11` 은 default 허용 목록에 있지만 블랙리스트가 이겨야 하고, 우선순위를 뒤집으면 `51 01` 로 리셋까지 실행된다(1600 ms). ④ **보안 잠금과 기능 주소는 별도 문이다** — 같은 `0x2E` 라도 보안 잠금은 `7F 2E 33`(400 ms), 기능 주소 제한은 `7F 2E 11`(400 ms)로 다른 코드·다른 도메인이다. ⑤ **속도 제한은 키가 계약이다** — 테스터별 카운터가 빠지면 같은 SID 버스트의 4·5번째가(280 ms), 카운터 키가 SID 로 바뀌면 서비스를 섞은 버스트의 4~6번째가(550 ms) 통과한다. ⑥ **재부팅·규칙 표는 상태를 본다** — 규칙이 로드되지 않은 빈 표는 fail-open 으로 모든 허용 목록 검사를 무력화해 6,140 ms 에 걸리고, 17번째 규칙의 4비트 래핑은 슬롯 0 을 덮어써 벤더 SID `0x2F` 하나만 연다(7,140 ms). 두 결함 모두 표가 기준과 같아진 관측(재부팅·재적재)에서만 복구된다. ⑦ **감사 로그는 교환 밖이다** — 차단 34건의 감사 기록이 0건이어도 응답·전달이 같으면 감독관은 아무것도 못 본다(한계 0/200). 한계: 실제 차량·게이트웨이·방화벽이 아닌 표준 라이브러리 합성 시뮬레이션이고 포트 2종·세션 3종·서비스 12종·대표 ECU 1대·규칙 슬롯 16개·고정 스케줄 단일 테스터 흐름으로 단순화했으며 CAN 프레임·ISO-TP·실제 게이트웨이 라우팅 표·다중 ECU·동적 규칙 갱신 프로토콜·퍼징은 넣지 않았다. 다음 편 후보: 0x2F·0x31 보안 레벨 매트릭스, SecOC(CMAC) 키 수명, 시즌 3 중간 점검, 진단 세션 타임아웃(S3) 감독.
+
+## 73. UDS 0x2F·0x31 보안 레벨·선행 조건·안전 해제 결함 주입 (차량 SW QA #20)
+
+```bash
+python3 experiments/vehicle_sw/uds_io_routine/io_sim.py \
+    --json reports/vehicle-sw-iodiag20/run.json   # ~10~14 s
+python3 experiments/vehicle_sw/uds_io_routine/gate_io20.py \
+    --from-json reports/vehicle-sw-iodiag20/run.json \
+    --gate-json reports/vehicle-sw-iodiag20/gate.json \
+    --txt reports/vehicle-sw-iodiag20/gate-run.txt   # 1674/1674 PASS (model 457 · normal 86 · scenario 835 · contract 222 · replay 74)
+python3 -m pytest tests/unit/test_uds_io_routine.py -q            # 126 passed
+```
+
+차량 SW QA 시리즈의 스무 번째 실험이다. 실제 차량·ECU·액추에이터·상용 진단기 없이 표준 라이브러리만으로 UDS(ISO 14229 스타일 합성 규칙) InputOutputControlByIdentifier(0x2F)와 RoutineControl(0x31)을 처리하는 가상 ECU 한 대를 만들었다. 서비스 7종(0x10·0x11·0x22·0x27·0x2F·0x31·0x3E), 세션 3종(default·programming·extended), 보안 레벨 2종(level 1 = 0x27 01/02 · level 2 = 0x27 03/04), 0x2F 제어 옵션 4종(0x00 returnControlToECU · 0x01 resetToDefault · 0x02 freezeCurrentState · 0x03 shortTermAdjustment), 0x2F 대상 2종(fan_duty 0xF1A0 · level 1 · 기본 출력 0x40, throttle_override 0xF1B0 · level 2 · 기본 출력 0x20), 0x31 루틴 3종(fan_self_test 0x0201 · level 1 · 240 ms, fan_learn 0x0203 · level 1 · 480 ms · 배터리, calibration_write 0x0301 · level 2 · 320 ms · 배터리·도어)이다. 선행 조건·인터록은 속도 0 km/h · 배터리 ≥ 11,500 mV · 도어 닫힘, S3 타임아웃 600 ms 이며, 세션 전이·S3 타임아웃·ECU 리셋 때 보안을 잠그고 실행 중 루틴을 멈추며 활성 강제 제어를 해제(상태 DID 0x22 0xF1F0 이 모드·출력을 드러낸다). 스케줄은 15,420 ms 11구간 — 명목(0~2,960) → 속도(2,960~3,680, 3,280 ms 30 km/h) → 배터리(3,680~4,400, 4,000 ms 10.8 V) → 도어(4,400~5,120, 4,720 ms 열림) → 세션·보안(5,120~6,320) → 세션 복귀(6,320~7,440, 6,800 ms 10 01) → S3 타임아웃(7,440~9,260, 700 ms 무요청 뒤 8,700 ms 상태 읽기) → 루틴 상태(9,260~11,900) → 길이 검사(11,900~12,620) → 서브펑션 NRC(12,620~13,580) → 마무리(13,580~15,420)로 159요청 · 환경 자극 17회다. 감독관은 8개 도메인(SECURITY · PRECOND · INTERLOCK · RELEASE · STATE · TIMING · LENGTH · NRC)의 불변식을 감시하고 사유 15종 + 미분류 센티널 1종(EA11~EAFF)을 쓴다. 고정 시드(SplitMix64 · 20261243)로 정상 흐름 3갈래 × 200회, 결함 시나리오 15종 × 200회 + 의도된 한계 1종 × 200회 + 같은 시드 정상 대조 200회/종을 돌렸다.
+
+| 시나리오 | 결함 주입 (창 ms) | 탐지 | 격리·복구 | 도메인 | 첫 탐지 ms | 복구 시각 ms | 대조 오탐 |
+|---|---|---|---:|---|---:|---:|---:|
+| io_control_without_security | 5120~5440 보안 미해제 0x2F 통과 | 200/200 | 200·200 | SECURITY | 240 | 5660 | 0/200 |
+| routine_start_without_security | 5120~5520 보안 미해제 0x31 시작 통과 | 200/200 | 200·200 | SECURITY | 320 | 5740 | 0/200 |
+| security_level_underflow | 5760~5920 level 1 로 level 2 대상 통과 | 200/200 | 200·200 | SECURITY | 80 | 6140 | 0/200 |
+| io_control_at_speed | 2960~3360 속도 검사 누락 | 200/200 | 200·200 | PRECOND | 320 | 3580 | 0/200 |
+| io_control_in_default_session | 5120~5280 세션 검사 누락 | 200/200 | 200·200 | PRECOND | 80 | 5500 | 0/200 |
+| battery_low_interlock_ignored | 3680~4080 배터리 인터록 누락 | 200/200 | 200·200 | INTERLOCK | 320 | 4300 | 0/200 |
+| door_open_interlock_ignored | 4400~4800 도어 인터록 누락 | 200/200 | 200·200 | INTERLOCK | 320 | 5020 | 0/200 |
+| return_control_omitted_on_session_change | 6800~6880 default 복귀 미해제 | 200/200 | 200·200 | RELEASE | 80 | 7200 | 0/200 |
+| s3_timeout_control_stuck | 8000~8780 S3 타임아웃 미해제 | 200/200 | 200·200 | RELEASE | 700 | 9020 | 0/200 |
+| routine_duplicate_start_allowed | 9580~9740 중복 start 수락 | 200/200 | 200·200 | STATE | 80 | 10060 | 0/200 |
+| routine_stop_without_start_allowed | 10620~10780 start 없이 stop 수락 | 200/200 | 200·200 | STATE | 80 | 11000 | 0/200 |
+| routine_results_without_start_allowed | 11340~11500 start 없이 결과 수락 | 200/200 | 200·200 | STATE | 80 | 11720 | 0/200 |
+| routine_result_before_complete | 10140~10300 완료 전 결과 반환 | 200/200 | 200·200 | TIMING | 80 | 10620 | 0/200 |
+| invalid_length_accepted | 11900~12380 0x2F 길이 검사 누락 | 200/200 | 200·200 | LENGTH | 320 | 12600 | 0/200 |
+| subfunction_nrc_error | 12620~13100 0x12→0x11 매핑 오답 | 200/200 | 200·200 | NRC | 320 | 13320 | 0/200 |
+| audit_log_drop_unobservable (한계) | 0~15420 감사 로그 누락 | **0/200** | 200·200 | — | — | — | 0/200 |
+
+`io_model.py` 는 0x2F 대상·루틴 정의 · 시드·키 파생(`seed_for`·`derive_key`: 시행 시드 20261243 → seed_l1 `F9F70A2E` · key_l1 `73726074` · 틀린 키 `737260F4` · seed_l2 `DA35D0FD` · key_l2 `921F09E5`) · 루틴 결과(`routine_result_bytes`: fan_self_test `30E4` · fan_learn `4F6C` · calibration_write `4B5A`) · 환경 스냅샷 `Env`(속도 · 배터리 mV · 도어) · 요청 인코더 · 기준/결함 공용 `UdsEcu`(처리 순서: 길이 → 세션 → DID/RID → 제어 옵션·서브펑션 → 보안 레벨 → 선행 조건·인터록 → 상태 기계 · S3 `tick` · 세션 전이 `_transition` · 감사 계수) · 불일치 분류 `classify_mismatch` · `ControlMonitor`(도메인 8 · 래치 · cascade · RELEASE 는 수렴 시에만 해제) · 합성 결함 코드 16종(EA11~EAFF)을 제공한다. 표식 프로브 49행은 `ac:io_default_denied 2FF1A00380 → 7F2F7F` · `ac:io_no_security_denied → 7F2F33` · `ac:routine_no_security_denied 31010201 → 7F3133` · `ac:underflow_denied 2FF1B00399 → 7F2F33` · `sp:io_at_speed_denied → 7F2F22` · `bt:io_low_battery_denied → 7F2F22` · `dr:io_door_open_denied → 7F2F22` · `sr:status_frozen 22F1F0 → 62F1F002400020` · `sr:status_after_default → 62F1F000400020` · `s3:status_after_timeout → 62F1F000400020` · `rs:fan_learn_dup_start 31010203 → 7F3122` · `rs:fan_learn_results_early 31030203 → 7F3122` · `rs:fan_learn_results_2 → 710302034F6C` · `rs:fan_learn_stop_done 31020203 → 7F3124` · `rs:results_without_start → 7F3124` · `ln:short_record_denied 2FF1A003 → 7F2F13` · `ln:extra_record_denied 2FF1A00000 → 7F2F13` · `nf:unsupported_sub_denied 31040201 → 7F3112` · `nf:unsupported_option_denied 2FF1A004 → 7F2F12` 등을 게이트 계약에 고정했다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-26, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261243 · 합성 시뮬레이션 · 실행 약 10~14초) |
+|---|---|---|
+| 정상 3갈래 × 200회 | 오탐·여유 | 명목 제어 흐름 9,800교환(0x2F 2,400 · 0x31 2,000 · 부정 2,000) · 선행 조건·보안 매트릭스 8,400(3,400 · 200 · 1,400) · 해제·루틴 경계 13,600(2,000 · 3,000 · 1,800) → **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** · 교환 31,800 · 0x2F 7,800 · 0x31 5,200 · 부정 5,200 · 긍정 26,600 · 이벤트 0 |
+| SECURITY 3종 | 보안 레벨 매트릭스 | io_control_without_security 240 ms(복구 5660 ms) · routine_start_without_security 320 ms(5740 ms) · security_level_underflow 80 ms(6140 ms) — 200/200 |
+| PRECOND 2종 | 속도·세션 선행 조건 | io_control_at_speed 320 ms(3580 ms) · io_control_in_default_session 80 ms(5500 ms) — 200/200 |
+| INTERLOCK 2종 | 배터리·도어 인터록 | battery_low_interlock_ignored 320 ms(4300 ms) · door_open_interlock_ignored 320 ms(5020 ms) — 200/200 |
+| RELEASE 2종 | 세션 복귀·S3 타임아웃 해제 | return_control_omitted_on_session_change 80 ms(7200 ms) · s3_timeout_control_stuck 700 ms(9020 ms) — 200/200 |
+| STATE 3종 | 루틴 상태 기계 | routine_duplicate_start_allowed 80 ms(10060 ms) · routine_stop_without_start_allowed 80 ms(11000 ms) · routine_results_without_start_allowed 80 ms(11720 ms) — 200/200 |
+| TIMING 1종 | 루틴 완료 시점 | routine_result_before_complete 80 ms(10620 ms) — 200/200 |
+| LENGTH 1종 | 0x2F 길이 검사 | invalid_length_accepted 320 ms(12600 ms · 사유 2건/시행) — 200/200 |
+| NRC 1종 | 서브펑션 NRC 매핑 | subfunction_nrc_error 320 ms(13320 ms · 사유 2건/시행) — 200/200 |
+| 의도된 한계 | 감사 로그 누락 | audit_log_drop_unobservable — 감사 대상 34 대비 기록 0(누락 34건/시행) · 사유 0 · 탐지 **0/200**(Wilson 상한 1.8845 %) |
+| 합계 · 게이트 | 탐지·격리·복구·계약 | 탐지 15종 × 200회 = **3,000/3,000 (100.0 %, Wilson 하한 99.8721 %)** · 격리 3,200 · 복구 3,200 · 한계 0/200 · 대조 오탐 **0/3,200**(상한 0.1199 %) · 교환 508,800 · 0x2F 124,800 · 0x31 83,200 · 부정 83,200 · 긍정 425,600 · 결함 이벤트 3,400 · 감사 누락 6,800 · **1,674/1,674 PASS**(model 457 · normal 86 · scenario 835 · contract 222 · replay 74) · 단위 테스트 126 · 대표 시행 188이벤트(5360 ms `io_control_without_security`, 시드 14520471745613409841) · 재현 다이제스트 `a376705e525cbc4520a4b313cf7e826b8ac191dcf6446daf8af0f203e8378fae` 일치 |
+
+핵심 교훈: ① **보안은 한 문이 아니라 레벨 문이다** — 같은 `0x2F` 라도 보안 미해제(0x2F·레벨 0 → 240 ms)와 레벨 부족(0xF1B0·레벨 1 → 80 ms)이 다른 코드 경로이고 `0x31` 은 또 다른 문이다(320 ms). ② **선행 조건과 인터록은 응답 코드가 같아도 도메인이 다르다** — 속도(320 ms) · 배터리(320 ms) · 도어(320 ms)가 모두 `7F 2F 22` 이지만 자극과 검사 도메인으로 갈린다. ③ **안전 해제는 상태 DID 로만 보인다** — 세션 복귀(80 ms)와 S3 타임아웃(700 ms) 모두 응답은 그대로 긍정이고 상태 DID 의 모드 바이트(0x02 · 0x03 대 0x00)가 다를 때만 잡힌다. 마지막 해제 원인이 두 사유를 가른다. ④ **루틴 상태 기계는 세 관문이다** — 중복 start(80 ms) · 미시작 stop(80 ms) · 미시작 결과(80 ms)가 `7F 31 22` · `7F 31 24` · `7F 31 24` 로 갈리고 완료 전 결과(80 ms)는 같은 `7F 31 22` 라도 TIMING 도메인이다. ⑤ **길이와 NRC 는 문 앞의 문이다** — 4바이트 `2F F1 A0 03` 과 남는 바이트 `2F F1 A0 00 00` 이 둘 다 `7F 2F 13`(320 ms, 사유 2건)으로 걸리고 서브펑션 `0x12` 를 `0x11` 로 바꾸는 결함은 `7F 31 12` → `7F 31 11`(320 ms, 사유 2건)으로만 드러난다. ⑥ **감사 로그는 교환 밖이다** — 감사 기록 34건이 0건이어도 응답·상태가 같으면 감독관은 아무것도 못 본다(한계 0/200). 한계: 실제 차량·ECU·액추에이터가 아닌 표준 라이브러리 합성 시뮬레이션이고 서비스 7종·0x2F 대상 2종·루틴 3종·보안 레벨 2종·환경 자극 3종(속도·배터리·도어)·고정 스케줄 단일 테스터 흐름으로 단순화했으며 CAN 프레임·ISO-TP·P2/P2* 타이밍·실제 액추에이터 동역학·다중 ECU·퍼징은 넣지 않았다. 다음 편 후보: SecOC(CMAC) 키 수명, 시즌 3 중간 점검, 진단 세션 타임아웃(S3) 감독, 0x2F 제어 권한 양도.
