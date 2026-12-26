@@ -92,10 +92,10 @@ def test_mean_screen_flags_compare_mean_stat_not_median(fitted) -> None:
     s_mean = D26.cond_stat_arrays(h, i, cache)[1]
     want = np.where(np.isfinite(s_mean), s_mean > thr_mean[i]["thr_0.05"], False)
     assert np.array_equal(fl, want)
-    # #26 mean_flag_arrays 와 다른 플래그여야 한다(중앙값 통계 오사용 차이)
-    old = D26.mean_flag_arrays(h, i, 0.05, thr_mean, {})
-    assert not np.array_equal(fl, old)
-    assert fl.sum() > old.sum()
+    # #26 mean_flag_arrays 도 중앙값 오사용 정정 후 같은 평균 통계를 쓴다
+    ref = D26.mean_flag_arrays(h, i, 0.05, thr_mean, {})
+    assert np.array_equal(fl, ref)
+    assert fl.sum() > 0
 
 
 def test_mean_screen_flags_min_look_and_q_monotone(fitted) -> None:

@@ -120,6 +120,21 @@ def test_mean_flag_arrays_min_look_and_q_monotone(fitted) -> None:
     assert D26.mean_flag_arrays(h, 7, 0.05, thr_mean, cache) is f05
 
 
+def test_mean_flag_arrays_compares_mean_stat_not_median(fitted) -> None:
+    """회귀: 평균 문턱(thr_0.05)에는 평균 통계 S_mean([1])을 비교해야 한다."""
+    _, _, _, thr_mean, _, _ = fitted
+    h, _ = OG.simulate_scenario("G2", 800, np.random.default_rng(22))
+    cache: dict = {}
+    i = 5
+    fl = D26.mean_flag_arrays(h, i, 0.05, thr_mean, cache)
+    s_med, s_mean = D26.cond_stat_arrays(h, i, cache)
+    want = np.where(np.isfinite(s_mean), s_mean > thr_mean[i]["thr_0.05"], False)
+    assert np.array_equal(fl, want)
+    med_wrong = np.where(np.isfinite(s_med), s_med > thr_mean[i]["thr_0.05"], False)
+    assert not np.array_equal(fl, med_wrong)  # 중앙값 경로와 갈라지는 표본
+    assert fl.sum() > med_wrong.sum()
+
+
 # ── 3. 조건부 지표 산포 트리거 ───────────────────────────────────────────────
 def test_metric_scatter_excludes_the_max_metric(fitted) -> None:
     *_, ctab = fitted

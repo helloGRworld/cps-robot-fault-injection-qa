@@ -200,8 +200,8 @@ def mean_screen_flags(
 ) -> np.ndarray:
     """열람 i 의 평균(z²) 스크린 의심 (reps,) — S_mean > 안정 분위수(1−q).
 
-    #26 `mean_flag_arrays` 는 [0](중앙값 통계)을 평균 문턱과 비교했다. 여기서는
-    평균 통계 [1] 을 그대로 문턱과 비교한다.
+    #26 `mean_flag_arrays` 와 같은 평균 통계 [1] 을 평균 문턱과 바로 비교한다
+    (#26 쪽도 중앙값 [0] 오사용을 정정해 같은 플래그를 낸다).
     """
     key = ("mflag", float(q), i)
     if key not in cache:

@@ -76,9 +76,12 @@ Replace the metric pooling of the day-24 screen (median over info metrics) by th
 - **The price is burst sensitivity**: G3 suspicion 73.1 → 97.0 % (B3 71.9 → 96.7 %); the burst
   switch (`burst_flags`) is what contains it in the gate rules.
 - **Guard rule `EB_X_DS_CM`** = EB_X + burst switch + mean-stat guard (sticky, last look 0.05
-  threshold of mean screen): B1 89.4 % (vs EB_X_DS_CK 85.7 %), B4 67.6 % (60.0 %), G1 0.9 %
-  (0.8 %), G3 2.1 % (1.8 %), but G2 5.7 % (4.2 %) — the guard fires on fewer G2 streams
-  (drift_guard 17.3 % vs EB_X_DS_CK 48.0 %) and misses α drift. 4/8.
+  threshold of mean screen; `mean_flag_arrays` compares the mean stat `S_mean = [1]` with
+  `thr_0.05`, median stat is `[0]`): B1 87.4 % (vs EB_X_DS_CK 85.7 %), G1 0.8 % (0.8 %), G3
+  1.3 % (1.8 %), G2 3.63 % (4.17 %) — the guard fires on more G2 streams (drift_guard 57.6 %
+  vs EB_X_DS_CK 48.0 %) and trims α drift, but it still misses the 2.5 % line, and the mean
+  screen also fires on the ramp (drift_guard B4 37.3 % vs 22.2 %), so B4 detection falls to
+  53.8 % (60.0 %). 4/8.
 
 ## 4. Results (30,000 reps, seeds 20261223+)
 
@@ -91,26 +94,26 @@ Replace the metric pooling of the day-24 screen (median over info metrics) by th
 | **EB_X_DS** (#23, standing best) | 0.4 ✓ | 0.0 ✓ | 17.4 ✗ | 2.5 ✓ | 1.7 ✓ | 46.8 ✗ | 0.3 ✓ | 2.5 ✗ | **5/8** |
 | EB_X_DR | 0.9 ✓ | 0.0 ✓ | 13.7 ✗ | 4.3 ✗ | 2.3 ✓ | 35.5 ✗ | 0.3 ✓ | 2.3 ✗ | 4/8 |
 | EB_X_CF | 1.0 ✓ | 0.0 ✓ | 10.5 ✗ | 4.7 ✗ | 2.3 ✓ | 32.6 ✗ | 0.4 ✓ | 2.7 ✗ | 4/8 |
-| EB_X_DS_CM | 0.9 ✓ | 0.0 ✓ | 10.6 ✗ | 5.7 ✗ | 2.1 ✓ | 32.4 ✗ | 0.4 ✓ | 2.7 ✗ | 4/8 |
+| EB_X_DS_CM | 0.8 ✓ | 0.0 ✓ | 12.6 ✗ | 3.6 ✗ | 1.3 ✓ | 46.2 ✗ | 0.2 ✓ | 2.5 ✗ | 4/8 |
 | *EB_X_DS_CK (#24)* | 0.8 ✓ | 0.0 ✓ | 14.3 ✗ | 4.2 ✗ | 1.8 ✓ | 40.0 ✗ | 0.3 ✓ | 2.5 ✗ | 4/8 |
 | *EB_X_PF (#25)* | 0.8 ✓ | 0.0 ✓ | 17.5 ✗ | 2.9 ✗ | 2.1 ✓ | 40.1 ✗ | 0.1 ✓ | 1.9 ✗ | 4/8 |
 | *EB_X_DR_CF (extra)* | 0.9 ✓ | 0.0 ✓ | 14.0 ✗ | 3.5 ✗ | 2.2 ✓ | 36.2 ✗ | 0.3 ✓ | 2.2 ✗ | 4/8 |
-| *EB_X_CF_CM (extra)* | 0.9 ✓ | 0.0 ✓ | 11.1 ✗ | 4.4 ✗ | 1.8 ✓ | 33.6 ✗ | 0.3 ✓ | 2.6 ✗ | 4/8 |
+| *EB_X_CF_CM (extra)* | 0.8 ✓ | 0.0 ✓ | 12.9 ✗ | 3.4 ✗ | 1.3 ✓ | 46.3 ✗ | 0.2 ✓ | 2.4 ✗ | 4/8 |
 | *EB_2S (extra)* | 0.3 ✓ | 0.0 ✓ | 30.3 ✗ | 1.8 ✓ | 1.2 ✓ | 98.2 ✗ | 0.1 ✓ | 1.7 ✗ | 5/8 |
 
 - **Gate: 31/64 cells · 0/8 GREEN** (day 25 30/64 · i.i.d. 18/24 · non-stationary 13/40,
   day 25 12/40). Standing best stays `EB_X_DS` (5/8); the three new rules are 4/8 each.
 - **Reliability** (pooled good 4 · bad 5): EB_X false alarm 3.40 % / detection 46.8 % / PPV
   93.2 %; EB_X_CF 1.99 % / 43.4 % / 95.6 %; EB_X_DR 1.90 % / 41.6 % / 95.6 %; EB_X_DS_CM
-  2.21 % / 43.1 % / 95.1 %; EB_X_PF 1.44 % / 38.7 % / 96.4 %; EB_X_DS 1.14 % / 37.6 % / 97.1 %.
-- **Sweeps**: drift σ = 0.60 → EB_X 17.2, EB_X_DR 11.3, EB_X_CF 10.6, EB_X_DS_CM 13.0,
-  EB_X_DS 6.0 %; burst λ = 0.30 → 27.1 / 14.7 / 14.3 / 12.5 / 7.9 %; ramp p_end = 8 % power →
-  69.5 / 64.6 / 67.5 / 67.8 / 53.9 %.
+  1.44 % / 38.8 % / 96.4 %; EB_X_PF 1.44 % / 38.7 % / 96.4 %; EB_X_DS 1.14 % / 37.6 % / 97.1 %.
+- **Sweeps**: drift σ = 0.60 → EB_X 17.2, EB_X_DR 11.3, EB_X_CF 10.6, EB_X_DS_CM 8.1,
+  EB_X_DS 6.0 %; burst λ = 0.30 → 27.1 / 14.7 / 14.3 / 7.6 / 7.9 %; ramp p_end = 8 % power →
+  69.5 / 64.6 / 67.5 / 54.6 / 53.9 %.
 - **Reading**: the conditional floor is the first EB-X repair that improves α drift (7.24 → 4.65 %)
   without paying down single-metric power (B1 89.5 %, B4 67.4 %, both higher than the standing
   best EB_X_DS 82.6 / 53.2 %); it stops short of the 2.5 % α drift line that EB_X_DS reaches by
   flagging 79.2 % of G2 streams with the q = 0.80 screen. Stacking the mean guard on top
-  (EB_X_CF_CM) takes G3 to 1.8 % but not G2 (4.4 %).
+  (EB_X_CF_CM) takes G3 to 1.3 % and G2 to 3.4 % but drops B4 to 53.7 %.
 
 ## Files
 
@@ -118,16 +121,16 @@ Replace the metric pooling of the day-24 screen (median over info metrics) by th
   `mean_flag_arrays`), metric-scatter trigger (`metric_scatter_stat`, `calibrate_scatter`,
   `scatter_flag_arrays`), drift-aware EB-X prior (`fit_drift_prior`, `drift_posterior`), rules
   (`EB_X_DR`, `EB_X_CF`, `EB_X_DS_CM`, extras `EB_X_DR_CF`, `EB_X_CF_CM`), sweeps and `run(reps)`.
-- `gate26.py` — days 18–25's eight criteria × eight rules, text/JSON reports, plus 16 numeric
+- `gate26.py` — days 18–25's eight criteria × eight rules, text/JSON reports, plus 17 numeric
   contracts (exit 0 only if all contracts hold).
-- `tests/unit/test_drift_prior_gate.py` — 17 unit tests.
+- `tests/unit/test_drift_prior_gate.py` — 18 unit tests.
 
 ```
-python3 experiments/wireless/day26/drift_prior_gate.py --json reports/wireless-day26/run.json   # ~161 s
+python3 experiments/wireless/day26/drift_prior_gate.py --json reports/wireless-day26/run.json   # ~174 s
 python3 experiments/wireless/day26/gate26.py --from-json reports/wireless-day26/run.json \
-    --json reports/wireless-day26/gate.json --txt reports/wireless-day26/gate-run.txt          # 31/64 · 0/8 GREEN · 계약 16/16
+    --json reports/wireless-day26/gate.json --txt reports/wireless-day26/gate-run.txt          # 31/64 · 0/8 GREEN · 계약 17/17
 python3 experiments/wireless/day26/gate26.py --from-json reports/wireless-day26/run.json --method EB_X_CF
-python3 -m pytest tests/unit/test_drift_prior_gate.py -q                                        # 17 passed
+python3 -m pytest tests/unit/test_drift_prior_gate.py -q                                        # 18 passed
 ```
 
 Next episode (#27) question: `EB_X_CF` stops at 4.65 % α drift because the scatter trigger

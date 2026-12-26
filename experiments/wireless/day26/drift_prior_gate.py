@@ -30,7 +30,8 @@
      35.9/17.7 %(승수 1.59 → 2.02)로 오르고 G0 8.7 → 5.5 % 도 내려간다.
      대가는 버스트 민감도 — G3 의심률이 73.1 → 97.0 % 로 뛴다(버스트
      스위치가 따로 받는다). 가드 규칙 EB_X_DS_CM 은 #24 EB_X_DS_CK 의
-     가드 스크린만 이 평균 스크린으로 바꾼 것이다.
+     가드 스크린만 이 평균 스크린으로 바꾼 것이다(평균 통계 [1] 을 평균
+     문턱과 비교 — 초기 구현은 중앙값 통계 [0] 을 비교하던 버그라 정정).
 
   D. 규칙 (8규칙 × 8기준)
      OBF · KD15 · EB_OBF · EB_X · EB_X_DS(#23 추천 5/8) · EB_X_DR ·
@@ -212,13 +213,17 @@ def calibrate_mean(
 
 
 def mean_flag_arrays(hist, i: int, q: float, thr_mean: dict, cache: dict) -> np.ndarray:
-    """열람 i 의 평균 스크린 의심 (reps,) — NaN(정보 부족)은 의심 아님."""
+    """열람 i 의 평균 스크린 의심 (reps,) — NaN(정보 부족)은 의심 아님.
+
+    평균(z²) 통계 S_mean(cond_stat_arrays 의 [1])을 평균 문턱 thr_mean 과 비교한다.
+    ([0] 은 중앙값 통계 S_median 이라 #24 중앙값 스크린 전용이다.)
+    """
     key = ("meanflag", q, i)
     if key not in cache:
         if i < MIN_LOOK:
             cache[key] = np.zeros(hist[0].shape[0], dtype=bool)
         else:
-            s = cond_stat_arrays(hist, i, cache)[0]
+            s = cond_stat_arrays(hist, i, cache)[1]
             t = float(thr_mean[i][f"thr_{q}"])
             cache[key] = np.where(np.isfinite(s), s > t, False)
     return cache[key]

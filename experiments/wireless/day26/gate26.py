@@ -314,8 +314,16 @@ def _contracts_body(rep: dict, add) -> None:
         ],
     )
     add(
-        "EB_X_DS_CM: B4 검출 > EB_X_DS_CK",
-        _pct(rep, "B4", "EB_X_DS_CM") > _pct(rep, "B4", "EB_X_DS_CK"),
+        "EB_X_DS_CM: G2 차단 < EB_X_DS_CK",
+        _pct(rep, "G2", "EB_X_DS_CM") < _pct(rep, "G2", "EB_X_DS_CK"),
+        [
+            round(_pct(rep, "G2", "EB_X_DS_CM"), 2),
+            round(_pct(rep, "G2", "EB_X_DS_CK"), 2),
+        ],
+    )
+    add(
+        "EB_X_DS_CM: B4 검출 < EB_X_DS_CK (평균 스크린은 램프에도 켜진다)",
+        _pct(rep, "B4", "EB_X_DS_CM") < _pct(rep, "B4", "EB_X_DS_CK"),
         [
             round(_pct(rep, "B4", "EB_X_DS_CM"), 1),
             round(_pct(rep, "B4", "EB_X_DS_CK"), 1),
