@@ -2628,3 +2628,53 @@ python3 -m pytest tests/unit/test_order_isolation_shuffle.py -q            # 117
 | 합계 · 게이트 | 탐지·격리·복구·계약 | 탐지 14종 × 200회 = **2,800/2,800 (100.0 %, Wilson 하한 99.8630 %)** · 격리 3,000 · 복구 3,000 · 한계 0/200 · 대조 오탐 **0/3,000**(상한 0.1279 %) · 테스트 실행 660,000 · 결함 이벤트 7,240 · 쌍 실패 800 · 정리 누락 200 · 실패 판정 1,696 · 빠른 실행 11,879 · **1,208/1,208 PASS**(model 173 · normal 92 · scenario 706 · contract 182 · replay 55) · 단위 테스트 117 · 대표 시행 64이벤트(`singleton_state_residue`, 시드 `12524420845279765733`: 0 ms `session_0:I,J,H,B,F,E,C,A,G,D` → 770 ms 첫 `singleton_residue` → 1000 ms 세션 1 재셔플 → 6600 ms `pairs=90` → 7000 ms `pair=A` → 7500 ms `prefix=A` → 7600 ms verify → 7800·7900 ms 재시도 → 8030~8930 ms 단독 기준선) · 재현 다이제스트 `25a795ac…c17a80b6` 일치 |
 
 핵심 교훈: ① **격리는 정리가 지운 뒤의 스냅샷으로 본다** — STATE 4종은 writer 점검 시각(70~970 ms)에 잔류를 기록하고 victim 판정 뒤집힘은 잔류 cascade 로 묶어 ORDER 로 세지 않는다(14종 모두 영향 도메인 1개). ② **시드가 새면 순서가 판정을 좌우한다** — RNG 재시드 누수는 I·J 가 직전 스트림을 이어 받아 기준 난수와 달라지는 것으로만 잡힌다(테스트별 시드가 `(세션 시드, 테스트 키)`로 고정). ③ **스냅샷이 깨끗한데 판정만 뒤집히면 ORDER 다** — polluter 직후 victim 네 쌍(34~5434 ms)은 캐리어 잔류가 없어 `order_dependent_verdict` 하나로 격리된다. ④ **정리 누락은 기록 누락으로 먼저 본다** — 클리너가 실행되지 않으면 `teardown_missing` 하나만 남고 잔류·victim 실패는 세션 리셋까지 cascade 로 묶는다. ⑤ **역추적은 답의 내용과 최소성을 따로 본다** — 틀린 polluter(7000 ms)·미지목(7000 ms)·비최소 prefix(7500 ms)·빈 prefix(7500 ms)를 각각 세고 진단 재확인(7600 ms)이 래치를 푼다. ⑥ **재시도가 깨끗한 문맥에서 돌면 실패가 사라진다** — 7800 ms PASS·masked 가 `retry_masked_failure`, 7900 ms 재확인이 복구를 확인한다. ⑦ **셔플이 시드를 무시하면 커버리지가 무너진다** — 정규 순서 고정과 누락·중복 순열을 0 ms 순서 점검에서 가르고 세션 2 정상 셔플(1000 ms)에서 복구한다. ⑧ **판정 감독관은 지연 오염을 못 본다** — polluter 뒤 테스트가 10→4 ms 로 빨라져도 판정·캐리어·순서·진단이 정상 규칙이면 이벤트 0건이다(한계 0/200). 한계: 실제 pytest·CI 러너·차량 ECU 가 아닌 표준 라이브러리 합성 시뮬레이션이고 테스트 10종·캐리어 4종·셔플 세션 3회·쌍 행렬 90쌍·카나리아 고정 표로 단순화했으며 프로세스 격리·fixture 스코프·병렬 실행(xdist)·네트워크·실제 CI 이력은 넣지 않았다. 다중 결함 동시 주입·랜덤 퍼징은 없다. 다음 편 후보: UDS 재프로그래밍(0x34/0x36/0x37) 흐름 제어와 주소 검증, 진단 방화벽과 세션별 서비스 허용 목록, 0x2F·0x31 보안 레벨 매트릭스, 시즌 2 총결산.
+
+## 71. UDS 재프로그래밍(0x34/0x36/0x37) 흐름 제어·주소 검증 결함 주입 (차량 SW QA #18)
+
+```bash
+python3 experiments/vehicle_sw/uds_reprogramming/prog_sim.py \
+    --json reports/vehicle-sw-reprog18/run.json   # ~22.9 s
+python3 experiments/vehicle_sw/uds_reprogramming/gate_reprog18.py \
+    --from-json reports/vehicle-sw-reprog18/run.json \
+    --gate-json reports/vehicle-sw-reprog18/gate.json \
+    --txt reports/vehicle-sw-reprog18/gate-run.txt   # 1332/1332 PASS (model 230 · normal 90 · scenario 736 · contract 206 · replay 70)
+python3 -m pytest tests/unit/test_uds_reprogramming.py -q            # 114 passed
+```
+
+차량 SW QA 시리즈의 열여덟 번째 실험이다. 실제 차량·ECU·부트로더·플래시 메모리·상용 진단기 없이 표준 라이브러리만으로 UDS(ISO 14229 스타일 합성 규칙) 재프로그래밍 서비스 0x34 RequestDownload · 0x36 TransferData · 0x37 RequestTransferExit 를 처리하는 가상 ECU 를 만들었다. 가상 메모리는 부트로더 영역(0x0000_0000~0x0001_0000, 0x34 대상 아님)과 애플리케이션 영역(0x0001_0000~0x0001_2000, 8 KiB, 정렬 32바이트) 하나다. 8,192바이트 가상 이미지(앞 8,188바이트 본문 + 4바이트 CRC-32)를 32바이트 블록 256개(BSC 0x01~0xFF → 0x00 래핑)로 내려 쓰고, maxNumberOfBlockLength 는 0x22(34 = SID 1 + BSC 1 + 데이터 32)다. 서비스는 0x10 세션 · 0x11 리셋 · 0x27 보안 접근 · 0x31 루틴(지우기) · 0x34 · 0x36 · 0x37 일곱, NRC 는 0x12·0x13·0x22·0x24·0x31·0x33·0x35·0x72·0x73·0x7F 열 종이다. 스케줄은 10,304 ms 여섯 구간 — 명목 다운로드(0~2,376) → 검증 프로브 17개(2,376~6,072) → 전원 차단(6,072~7,112) → 중단·재전송(7,112~7,472) → 불량 이미지(7,472~7,896) → 복구 다운로드(7,896~10,304)다. 감독관은 8개 도메인(ACCESS · ADDRESS · BSC · LENGTH · FLOW · DATA · NVM · NRC)의 불변식을 감시하고 사유 14종 + 미분류 센티널 1종(E811~E8FF)을 쓴다. 고정 시드(SplitMix64 · 20261241)로 정상 흐름 3갈래 × 200회, 결함 시나리오 14종 × 200회 + 의도된 한계 1종 × 200회 + 같은 시드 정상 대조 200회/종을 돌렸다.
+
+| 시나리오 | 결함 주입 (창 ms) | 탐지 | 격리·복구 | 도메인 | 첫 탐지 ms | 복구 시각 ms | 대조 오탐 |
+|---|---|---|---:|---|---:|---:|---:|
+| addr_out_of_range_accepted | 2376~4136 주소 범위 검사 누락 | 200/200 | 200·200 | ADDRESS | 160 | 2836 | 0/200 |
+| length_out_of_range_accepted | 2376~4136 길이 범위 검사 누락 | 200/200 | 200·200 | ADDRESS | 360 | 3236 | 0/200 |
+| alignment_violation_accepted | 2376~4136 정렬 검사 누락 | 200/200 | 200·200 | ADDRESS | 760 | 3636 | 0/200 |
+| unauthorized_session_request | 2376~4136 세션·보안 게이트 누락 | 200/200 | 200·200 | ACCESS | 1200 | 4396 | 0/200 |
+| bsc_skip_accepted | 4136~6072 건너뛴 BSC 수락 | 200/200 | 200·200 | BSC | 1000 | 6332 | 0/200 |
+| bsc_duplicate_rejected | 4136~6072 중복 BSC 73 거부 | 200/200 | 200·200 | BSC | 1672 | 6108 | 0/200 |
+| bsc_wrap_error | 0~2376 0xFF 뒤 0x01 기대 | 200/200 | 200·200 | BSC | 2248 | 6332 | 0/200 |
+| max_block_length_exceeded | 4136~6072 길이 검사 누락 | 200/200 | 200·200 | LENGTH | 1224 | 6332 | 0/200 |
+| resend_after_abort_mismatch | 7112~7472 재전송 오프셋 +32 | 200/200 | 200·200 | DATA | 272 | 7692 | 0/200 |
+| transfer_exit_early_accepted | 4136~6072 조기 0x37 수락 | 200/200 | 200·200 | FLOW | 1896 | 7392 | 0/200 |
+| checksum_fail_accepted | 7472~7896 CRC 검사 누락 | 200/200 | 200·200 | DATA | 304 | 8156 | 0/200 |
+| flash_write_bitflip_undetected | 0~2376 100번째 블록 비트 반전 | 200/200 | 200·200 | DATA | 1000 | 6332 | 0/200 |
+| power_loss_incomplete_flag_missing | 6072~7112 지우기 미완 플래그 누락 | 200/200 | 200·200 | NVM | 1000 | 7856 | 0/200 |
+| nrc_mapping_error | 2376~4136 31→12 · 73→22 | 200/200 | 200·200 | NRC | 160 | 3636 | 0/200 |
+| erase_wear_unobservable (한계) | 0~10304 지우기 마모 4배 | **0/200** | 200·200 | — | — | — | 0/200 |
+
+`prog_model.py` 는 메모리 맵(app_base 0x00010000 · app_end 0x00012000 · app_size 8192 · align 32 · max_block_length 34 · max_blocks 256 · small_size 256 · erase_budget 16 · wear_multiplier 4 · bitflip 100번째 블록) · 시드·키 파생(`seed_for`·`derive_key`: 시행 시드 20261241 → seed `AFC1DEE7` · key `681804DF` · 틀린 키 `6818045F`) · 이미지(`make_image` CRC `FE4AA4E0` · 다이제스트 `ab1c7a5f852bf7c2`, 불량 이미지 CRC `19009515`) · 요청 인코더 · 기준/결함 공용 `ProgrammingEcu`(세션 3종 · NRC 10종 · 전송 상태 `Transfer` · NVM `app_valid`/`prog_in_progress`/`flash` · 마모) · 불일치 분류 `classify_mismatch` · `ReprogMonitor`(도메인 8 · 래치 · cascade) · 합성 결함 코드 15종(E811~E8FF)을 제공한다. 프로브 요청→응답 34행은 `p01:addr_low 3400440000F00000002000 → 7F3431` · `p06:download → 7F347F` · `p08:download → 7F3433` · `p09:format_truncated 3400440001 → 7F3413` · `p13:b_skip_start → 7F3673` · `p14:b02_too_long 33바이트 → 7F3613` · `p16:b01_dup → 7601` · `p17:exit_early 37 → 7F3724` · `p13:download → 74200022` 를 포함해 게이트 계약에 고정했다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-26, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261241 · 합성 시뮬레이션 · 실행 약 22.9초) |
+|---|---|---|
+| 정상 3갈래 × 200회 | 오탐·여유 | 명목 다운로드 52,800교환(블록 51,200·지우기 200·리셋 200·부팅 200·부정 200) · 검증 프로브 20,400(블록 1,600·중복 200·부정 3,200) · 전원 차단·복구 67,800(블록 61,600·지우기 800·리셋 400·부팅 600·전원 200·부정 600) → **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** · 교환 141,000 · 블록 114,400 · 중복 200 · 지우기 1,000 · 리셋 600 · 부팅 800 · 전원 200 · 부정 4,000 · 긍정 137,000 · 이벤트 0 |
+| ADDRESS 3종 | 0x34 주소·길이·정렬 | addr_out_of_range_accepted 160 ms(복구 2836 ms) · length_out_of_range_accepted 360 ms(사유 2건/시행·3236 ms) · alignment_violation_accepted 760 ms(2건·3636 ms) — 200/200 |
+| ACCESS 1종 | 세션·보안 게이트 | unauthorized_session_request 1200 ms(3건/시행·4396 ms) — 200/200 |
+| BSC 3종 | 카운터 | bsc_skip_accepted 1000 ms(11건·6332 ms) · bsc_duplicate_rejected 1672 ms(1건·6108 ms) · bsc_wrap_error 2248 ms(18건·6332 ms) — 200/200 |
+| LENGTH 1종 | 블록 길이 | max_block_length_exceeded 1224 ms(10건·6332 ms) — 200/200 |
+| FLOW 1종 | 0x37 조기 | transfer_exit_early_accepted 1896 ms(1건·7392 ms) — 200/200 |
+| DATA 3종 | 재전송·CRC·비트 | resend_after_abort_mismatch 272 ms(2건·7692 ms) · checksum_fail_accepted 304 ms(2건·8156 ms) · flash_write_bitflip_undetected 1000 ms(173건·6332 ms) — 200/200 |
+| NVM 1종 | 전원 차단 미완 | power_loss_incomplete_flag_missing 1000 ms(1건·7856 ms) — 200/200 |
+| NRC 1종 | 부정 응답 코드 | nrc_mapping_error 160 ms(5건·3636 ms) — 200/200 |
+| 의도된 한계 | 지우기 마모 4배 | erase_wear_unobservable — 마모 5→20(예산 16) · 사유 0 · 탐지 **0/200**(Wilson 상한 1.8845 %) |
+| 합계 · 게이트 | 탐지·격리·복구·계약 | 탐지 14종 × 200회 = **2,800/2,800 (100.0 %, Wilson 하한 99.863 %)** · 격리 3,000 · 복구 3,000 · 한계 0/200 · 대조 오탐 **0/3,000**(상한 0.1279 %) · 교환 2,115,000 · 블록 1,716,000 · 중복 3,000 · 지우기 15,000 · 리셋 9,000 · 부팅 12,000 · 전원 3,000 · 부정 60,000 · 결함 이벤트 46,400 · **1,332/1,332 PASS**(model 230 · normal 90 · scenario 736 · contract 206 · replay 70) · 단위 테스트 114 · 대표 시행 64이벤트(2536 ms `addr_out_of_range_accepted`, 시드 14600694199676489689) · 재현 다이제스트 `3da82cc3867fedb1d68348c5d66c4d1a4f36ae079bdffcf69530f2a672054741` 일치 |
+
+핵심 교훈: ① **0x34 검증은 문이 셋이다** — 세션·보안(ACCESS), 주소·길이·정렬(ADDRESS), 형식(LENGTH)이 각각 다른 코드 경로다. 게이트를 하나 빼도 세션 1종과 주소 3종 시나리오가 200/200 으로 잡히고 160·360·760·1,200 ms 에 걸린다. ② **카운터는 세 자리에서 어긋난다** — 건너뜀은 73을 내야 할 자리에 76을 냈고(1000 ms), 중복 재전송은 76을 내야 할 자리에 73을 냈으며(1672 ms), 래핑은 0x00 대신 0x01을 기대해 256번째 블록(2,248 ms)에서 깨졌다. ③ **전송 정지 뒤의 재전송은 오프셋이 계약이다** — 잘못된 BSC 0x05 뒤 0x04 재전송을 응답은 76으로 같지만 플래시에는 오프셋 128에 쓰여(272 ms) 플래시 대조로만 잡힌다. ④ **CRC 는 어디를 읽는지가 계약이다** — 불량 이미지를 77로 통과시키는 결함(304 ms)은 0x37 응답에서, 100번째 블록의 1비트 반전은 플래시가 아닌 수신 버퍼로 CRC 를 계산해 통과하므로 플래시 대조(1000 ms)에서만 잡힌다. ⑤ **전원 차단은 NVM 문이다** — 지우기가 미완 플래그를 세우지 않으면 40블록(1,280바이트)을 쓰다 400 ms 끊고 다시 넣은 부팅(7,072 ms·1000 ms)에서 부분 이미지를 app 으로 올린다. ⑥ **NRC 는 부정 응답끼리 코드가 다르면 잡힌다** — 0x31→0x12 · 0x73→0x22 매핑 오답은 상태를 바꾸지 않아 NRC 도메인으로만 격리된다. ⑦ **상태 감독관은 마모를 못 본다** — 지우기 5회가 마모 5→20(예산 16)으로 불어나도 응답·플래시·부팅이 모두 기준과 같으면 사유 0건이다(한계 0/200). 한계: 실제 차량·ECU·부트로더·플래시가 아닌 표준 라이브러리 합성 시뮬레이션이고 서비스 7종·루틴 1종·영역 1개(8 KiB)·블록 32바이트·시드 고정·CRC-32 하나·단일 전원 차단 1회로 단순화했으며 ISO-TP·CAN 프레임·P2/P2*·펌웨어 서명·A/B 파티션·다중 이미지·실제 플래시 셀 특성은 넣지 않았다. 다음 편 후보: 진단 방화벽과 세션별 서비스 허용 목록, 0x2F·0x31 보안 레벨 매트릭스, SecOC(CMAC) 키 수명, 시즌 3 중간 점검.
