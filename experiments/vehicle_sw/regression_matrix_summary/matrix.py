@@ -235,6 +235,9 @@ def discover_modules(vehicle_dir: Path = VEHICLE_DIR) -> dict[int, str]:
         if match is None:
             continue
         number = int(match.group(2))
+        if number > SUMMARY_NUMBER:
+            # #12 총결산 뒤에 추가된 편(#13~)은 이 요약의 범위(#1~#12) 밖이다.
+            continue
         found[number] = readme.parent.name
     return found
 
