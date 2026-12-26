@@ -2488,3 +2488,48 @@ python3 -m pytest tests/unit/test_gw_routing_fault.py -q                # 265 pa
 | 합계 · 게이트 | 탐지·격리·복구·계약 | 탐지 12종 × 200회 = **2,400/2,400 (100.0 %, Wilson 하한 99.8402 %)** · 격리 2,400 · 복구 2,400 · 한계 0/200 · 대조 오탐 **0/2,600** · 역전 39,496 · 지연 위반 1,722 · 큐 오버플로 739 · 무결성 실패 6,200 · 재동기 4,151 · 허용 갭 139 · **703/703 PASS**(model 109 · normal 85 · scenario 365 · contract 127 · replay 17) · 단위 테스트 265 · 대표 시행 105이벤트(303 ms BODY route_leak → 323 ms ADAS 타임아웃 SAFE → 325 ms 무결성 MISMATCH → 351 ms NOMINAL) · 재현 다이제스트 `79364eda…697a08b` 일치 |
 
 핵심 교훈: ① **표 무결성 검사는 오염만 본다** — 표를 바꾸는 6종은 50 ms 주기 CRC-32 검사가 잡고, 표를 건드리지 않는 필터 누락 4종·스케줄러 역전 2종은 `audit_failures` 0 이다. ② **누출과 유실은 짝을 이룬다** — 다음 홉 변경은 누출+유실(영향 2), 미러는 누출만, 발신 필드 오염은 발신 필터가 정상 프레임을 버려 유실만(그리고 이 경우에만 25 ms 표 검사가 먼저 운다). ③ **필터 누락은 소비자의 마지막 방어선이 잡는다** — 1~10 ms 만에 ADAS·BODY 의 누출·발신자·길이·플라우지빌리티가 걸린다. ④ **우선순위 역전은 부하가 있어야 드러난다** — 폭주 없으면 0/200, 위상 충돌만으로는 역전만 울리고 지연 6 ms·컨슈머 무사, 폭주가 오면 20 ms 예산·30 ms 타임아웃·복구 5 ms 가 드러난다. ⑤ **폭주는 자기 자신과 낮은 우선순위를 함께 문다** — 역전+바디 폭주에서 BODY 는 큐 8칸이 차 739장을 버려 시퀀스 오류·유실(영향 2~3대), 표로 안전을 7 로 떨어뜨리면 진단(6)도 밀려 200/200 유실(영향 2대). ⑥ **표 오염형 역전은 무결성과 행동이 함께 잡는다** — 325 ms 무결성 1회·역전 50회·지연 위반 6건·최대 52 ms, 복구 확인은 다음 주기 검사까지 기다린다. 한계: 실제 차량·게이트웨이 ECU·AUTOSAR COM 스택이 아닌 표준 라이브러리 합성 시뮬레이션이고 임계·시간 상수·신호 범위·결함 코드는 합성 값이다. PDU 18바이트 6 메시지, 이그레스 링크 1개(1 ms 슬롯), 컨슈머 3대, 우선순위 8단·단별 8칸 고정, 폭주는 0x220 하나만 1 ms×30 으로 고정했으며 다중 결함 동시 주입·랜덤 퍼징·동적 라우팅(SD)은 넣지 않았다. 다음 편 후보: SecOC(CMAC)와 게이트웨이 인증 필터, UDS 세션·보안 접근 제어, SOME/IP-SD 구독 그룹과 동적 라우팅, 게이트웨이 페일오버(이중화 표) 복구 시간.
+
+## 68. UDS 진단 세션·SecurityAccess(0x27) 접근 제어·잠금 타이머 결함 주입 (차량 SW QA #15)
+
+```bash
+python3 experiments/vehicle_sw/uds_security_access/security_sim.py \
+    --json reports/vehicle-sw-udssecurity15/run.json   # ~4.7 s
+python3 experiments/vehicle_sw/uds_security_access/gate_udssecurity15.py \
+    --from-json reports/vehicle-sw-udssecurity15/run.json \
+    --gate-json reports/vehicle-sw-udssecurity15/gate.json \
+    --txt reports/vehicle-sw-udssecurity15/gate-run.txt   # 753/753 PASS (model 114 · normal 74 · scenario 406 · contract 137 · replay 22)
+python3 -m pytest tests/unit/test_uds_security_access.py -q            # 193 passed
+```
+
+차량 SW QA 시리즈의 열다섯 번째 실험이다. 실제 차량·ECU·진단 스택 없이 표준 라이브러리만으로 UDS(ISO 14229 스타일 합성 규칙) 요청·응답을 처리하는 가상 ECU 에 결함을 주입했다. 진단 세션 3종(Default 0x01 · Programming 0x02 · Extended 0x03), 서비스 5종(0x10 세션 제어 · 0x11 ECU 리셋 · 0x27 SecurityAccess · 0x2E 보호 쓰기 · 0x3E TesterPresent), 보안 레벨 2단(레벨 1 은 Extended·Programming, 레벨 2 는 Programming 전용), 4바이트 시드·키(합성 회전·XOR 파생), 실패 시도 카운터(3회), 잠금 타이머(10,000 ms · 비휘발성 메모리 보존), S3 세션 유지 타이머(5,000 ms)를 갖는다. 테스터는 19 s 스크립트(48교환)로 세션 전환 → 레벨 1·2 해제 → 보호 쓰기 → 잠금 3회 실패 → 0x36·0x37 → 2500 ms 리셋 → 재기동 뒤 잠금 유지 → 만료 뒤 해제 → S3 복귀 → 리플레이 프로브 → Closing 전환을 보낸다. 감독관은 관측한 교환과 상태 스냅샷으로 13개 불변식(접근 2 · 인증 4 · 잠금 5 · 세션 1 · NRC 1)을 감시한다. 고정 시드(SplitMix64 · 20261238)로 정상 흐름 3갈래 × 200회, 결함 시나리오 13종 × 200회 + 의도된 한계 1종 × 200회 + 같은 시드 정상 대조 200회/종을 돌렸다.
+
+| 시나리오 | 결함 주입 (창 ms) | 탐지 | 격리·복구 | 도메인 | 첫 탐지 ms | 복구 ms | 대조 오탐 |
+|---|---|---|---:|---|---:|---:|---:|
+| unauthorized_programming_session | 0~1100 0x10 0x02 잠금 전제 누락 | 200/200 | 200·200 | ACCESS | 1000 | 1600 | 0/200 |
+| protected_write_without_unlock | 0~1200 0x2E 권한 검사 누락 | 200/200 | 200·200 | ACCESS | 1100 | 1500 | 0/200 |
+| seed_fixed_constant | 0~11700 상수 시드 5A5A5A5A | 200/200 | 200·200 | AUTH | 1200 | 1000 | 0/200 |
+| seed_replay_accepted | 0~18400 소진된 시드·키 재전송 수용 | 200/200 | 200·200 | AUTH | 1050 | 450 | 0/200 |
+| key_verify_bypass | 0~250 틀린 키 수용 | 200/200 | 200·200 | AUTH | 200 | 300 | 0/200 |
+| attempt_counter_not_incremented | 0~1800 잘못된 키에 카운터 미증가 | 200/200 | 200·200 | LOCKOUT | 1300 | 10400 | 0/200 |
+| attempt_counter_reset_on_request | 0~1800 requestSeed 마다 카운터 리셋 | 200/200 | 200·200 | LOCKOUT | 1400 | 10500 | 0/200 |
+| delay_timer_early_release | 0~2800 잠금 타이머 10 s→1 s | 200/200 | 200·200 | LOCKOUT | 2800 | 1100 | 0/200 |
+| delay_timer_not_started | 0~1750 0x36 뒤 타이머 미시작 | 200/200 | 200·200 | LOCKOUT | 1700 | 10400 | 0/200 |
+| boot_delay_missing | 0~2700 재기동이 잠금 타이머 소실 | 200/200 | 200·200 | LOCKOUT | 2600 | 9500 | 0/200 |
+| s3_timeout_not_reverted | 0~17300 S3 타이머 꺼짐 | 200/200 | 200·200 | SESSION | 17200 | 300 | 0/200 |
+| security_not_reset_on_session_change | 0~550 세션 전환 시 보안 미초기화 | 200/200 | 200·200 | ACCESS | 500 | 400 | 0/200 |
+| nrc_mapping_error | 0~1750 3회째 잘못된 키에 0x35 | 200/200 | 200·200 | NRC | 1700 | 900 | 0/200 |
+| seed_low_entropy_weak_prng (한계) | 0~19000 8비트 카운터 시드 | **0/200** | 200·200 | — | — | — | 0/200 |
+
+`uds_security.py` 는 합성 키 파생(seed `12345678` L1 → `E4A81F17` · L2 → `B50BE853` · seed 1 L1 → `FE83239E` · seed `FFFFFFFF` L2 → `C03B15EA` · 틀린 키 `1B57E0E8`) · `SeedSource`(0 아님·직전과 다름, 고정·약한 카운터 결함) · `SecurityEcu`(세션 3종 · 0x27 · 0x2E · 0x11 · 0x3E · NRC 12종 · 시도 카운터 · 잠금 타이머 · S3 · 재기동) · `SecurityMonitor`(불변식 13종 · 래치 해소 규칙 · S3 만료) · 합성 결함 코드 13종(E511~E551)을 제공한다. 스크립트 시드 `E3888852`·`B9554C78`·`0E403BB1`·`6CD6549A`, 잠금 경계 10590 ms `7F 27 37` → 10600 ms 시드 발급·카운터 0, S3 경계 5190 ms Extended → 5200 ms Default, NRC 14항목(11·12·13·22·24·31·33·35·36·37·7E·7F), 세션 전환 8행을 고정 벡터로 둔다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-26, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261238 · 합성 시뮬레이션 · 실행 약 4.7초) |
+|---|---|---|
+| 정상 3갈래 × 200회 | 오탐·여유 | 기본 48교환(교환 9,600·긍정 6,600·쓰기 1,000·해제 1,000) · NRC 경계 35교환(7,000·3,400·600·600) · 유지·NVM 25교환(5,000·3,800·400·400) → **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** · 교환 21,600 · 긍정 13,800 · 수용 쓰기 2,000 · 잠금 해제 2,000 · 시드 3,400 · 리셋·재기동 400·400 · S3 복귀 600 |
+| 접근 제어 2종 | 세션·서비스 문 | unauthorized_programming_session 1000 ms(복구 1600 ms·재기동) · protected_write_without_unlock 1100 ms(복구 1500 ms) — 둘 다 ACCESS, 200/200 |
+| 시드·키 3종 | 인증 문 | key_verify_bypass 200 ms(복구 300 ms) · seed_replay_accepted 1050 ms(사유 2건/시행·복구 450 ms) · seed_fixed_constant 1200 ms(사유 3건/시행·복구 1000 ms=재기동) — AUTH, 200/200 |
+| 잠금 5종 | 카운터·타이머·NVM | attempt_counter_not_incremented 1300 ms(사유 3건) · attempt_counter_reset_on_request 1400 ms(사유 2건) · delay_timer_not_started 1700 ms · boot_delay_missing 2600 ms · delay_timer_early_release 2800 ms(사유 2건) — 복구 1100~10500 ms(모두 12100 ms 해제) |
+| 세션·NRC 2종 | S3·부정 응답 | s3_timeout_not_reverted 17200 ms(복구 300 ms) · nrc_mapping_error 1700 ms(복구 900 ms=재기동) |
+| 의도된 한계 | 8비트 카운터 시드 | seed_low_entropy_weak_prng — 탐지 **0/200**(Wilson 상한 1.8845 %), 이벤트 0건 |
+| 합계 · 게이트 | 탐지·격리·복구·계약 | 탐지 13종 × 200회 = **2,600/2,600 (100.0 %, Wilson 하한 99.8525 %)** · 격리 2,600 · 복구 2,600 · 한계 0/200 · 대조 오탐 **0/2,800** · 결함 이벤트 4,000 · 수용 쓰기 14,400 · 해제 14,200 · S3 복귀 2,800 · 재기동 2,800 · **753/753 PASS**(model 114 · normal 74 · scenario 406 · contract 137 · replay 22) · 단위 테스트 193 · 대표 시행 52이벤트(1000 ms 10 02→50 02 + unauthorized_session → 2600 ms boot → 11700 ms delay_expired → 17200 ms s3_revert) · 재현 다이제스트 `4c49e4ac…3c86323a` 일치 |
+
+핵심 교훈: ① **세션 게이트와 서비스 게이트는 다른 문이다** — Programming 전환의 레벨 1 전제와 0x2E 보안 레벨 검사는 별개 코드이고, 어느 쪽이 빠져도 ACCESS 도메인에서 200/200 으로 잡힌다(1000·1100 ms, 재기동 2600 ms 복구). ② **시드는 한 번 쓰고 버려야 한다** — 상수 시드 1200 ms · 리플레이 1050 ms · 틀린 키 수용 200 ms, 셋 다 AUTH 도메인이고 2600/18800/500 ms 의 보안 초기화 사건이 있어야 래치가 풀린다. ③ **카운터와 타이머는 따로 어긋난다** — 미증가·조기 리셋은 0x36 과 잠금 자체를 막고, 미시작은 0x36 이 나와도 잠금이 없으며, 1 s 타이머는 10 s 창보다 먼저 열린다(잠금 5종 복구는 모두 12100 ms 해제 시점). ④ **리셋이 잠금을 지우면 안 된다** — 재기동에서 타이머가 사라지면 2600 ms boot_delay_missing, 정상이면 10590 ms 0x37 → 10600 ms 시드 발급으로 정확히 갈린다. ⑤ **S3 와 NRC 는 상태가 아니라 응답이다** — S3 유휴 5 s 뒤 Default 복귀(5190→5200 ms)와 3회째 잘못된 키의 0x36 이 각각 SESSION·NRC 도메인의 계약이다. ⑥ **상태 불변식 감독관은 엔트로피를 못 본다** — 8비트 카운터 시드도 매번 달라 정상 규칙을 모두 통과한다(한계 0/200). 한계: 실제 차량·ECU·진단 스택이 아닌 표준 라이브러리 합성 시뮬레이션이고 서비스 5종·DID 1개·레벨 2단(독립)·4바이트 합성 시드·키로 단순화했으며 ISO-TP·CAN 프레임·P2/P2*·0x29 인증·정식 시드 난수 요건·외부 버스 전용 모니터는 넣지 않았다. 다음 편 후보: SecOC(CMAC)와 키 수명, UDS 재프로그래밍(0x34/0x36/0x37), 진단 방화벽과 세션별 서비스 허용 목록, 0x2F·0x31 의 보안 레벨 매트릭스.
