@@ -3083,3 +3083,34 @@ python3 -m pytest tests/unit/test_early_prewindow_guard.py -q                   
 | 게이트 | `gate32.py` | **36/36 GREEN** (setup 6 · calib 6 · boundary 12 · strength 4 · loop 8) · 단위 테스트 19개 |
 
 `early_prewindow_guard.py` 는 31편 모듈(`prewindow_change_guard`)의 `pre_change_test` · `gap_stream` · 문턱을 그대로 쓰고, 비조기 정책은 `run_policy31` 에 위임한다. `run_policy32` 가 조기 창 앞 가드(early · th_early · margin · need_qcl)와 조기 재동결 카운터(`early_refreezes_per_episode` · `early_after_steps_pct` · `early_delay2_median`)를 더한다. `early_calibration` 은 25틱 간격 49번 반복 점검의 오탐 예산 · 검출 지연 · 마진 스윕을 따로 잰다. `gate32.py` 는 모든 주장을 수치로 박아 두고 하나라도 깨지면 종료 코드 1을 낸다. 핵심 교훈: ① **수명을 기다리지 않고 계단을 본 즉시 재동결하면 창 앞 경계가 조용해진다** — gap 700틱에서 31편 PRE 9.5210 %(late2 51.3389) → EARLY 2.9562 %(late2 4.6833), 한 번에 보인 시간 532 → 63틱. gap 600~1,100 모두 2.7~3.6 % 로 내려가고, 31편이 못 잡던 gap 300~500 도 잡는다(MV600 대비 −1.2 ~ −4.6 %p). ② **한 번이 아니라 49번 보면 드리프트 누수가 쌓인다** — 정상·선형 드리프트는 0.0 % 지만 분산 드리프트는 체크당 0.21 % 가 49체크 누적 10.5 %의 스트림에서 켜진다(TH 2.5 면 1.5 % · 3.0 이면 0 %). 폐루프 var_drift 는 동결 노출이 0.56 % 뿐이라 0.2801 % 그대로다. ③ **반복 점검은 약한 계단 검출도 올린다** — 1.0σ 한 창 19.33 % → 반복 44.0 %(200틱 내 36.5 %) · gap 700 1.0σ EARLY 3.0087 %(late2 10.5444 · 조기 0.4회) vs PRE 3.6464(16.9889). ④ **두 문(cp 마진 · qcl 하한)이 없으면 해제 계단이 조기 가드를 오염시킨다** — 마진 0 은 step_clear 0.08회 · step_two 0.05회 재점화, qcl 하한 없는 NOQCL 은 step_clear 2.1543 %(동결 44.01 %). ⑤ **겹침(gap 1,100)과 좁은 gap(300~500)까지 조기 가드가 덮는다** — 1,100 은 SMOOTH = PRE 4.2159 → 2.8888 %, 1,300~1,500(창 뒤)은 EARLY = SMOOTH 그대로. 한계: 분산 드리프트 반복 누수 10.5 %(TH 2.0) · 3.0σ 계단은 계단 전 기준선 위 +3σ 라 late2 22.4611 % · step_clear 꼬리 +0.0351 %p(vs SMOOTH) · 문턱(2.0 · 100 · 100)과 창 길이는 이 합성 스트림에서 교정한 값이라 φ·상관 구조가 바뀌면 다시 잡아야 한다. 다음 편(#33) 후보: 분산 드리프트에서 T_pre 반복 누수를 막는 스케일 보정, 또는 3.0σ 급 계단의 기준선 갱신(계단 뒤 수준으로 바로 승격). 기준선 게이트 36/36 · gap 700 EARLY 2.9562 · PRE 9.5210 · MV600 10.1569.
+
+## 82. DEM 이벤트 메모리 우선순위 · 포화 퇴출 · 확인/보류 보호 결함 주입 (차량 SW QA #25)
+
+```bash
+python3 experiments/vehicle_sw/dem_priority/dem_sim.py \
+    --json reports/vehicle-sw-dem25/run.json   # ~6 s
+python3 experiments/vehicle_sw/dem_priority/gate_dem25.py --from-json reports/vehicle-sw-dem25/run.json \
+    --gate-json reports/vehicle-sw-dem25/gate.json --txt reports/vehicle-sw-dem25/gate-run.txt   # 2040/2040 PASS
+python3 -m pytest tests/unit/test_dem_priority.py -q                                        # 129 passed
+```
+
+차량 SW QA #25 는 AUTOSAR DEM 스타일의 **이벤트 메모리(정원 12칸)** 를 표준 라이브러리 합성으로 만들고, 우선순위(숫자가 작을수록 높음: CRITICAL 1 · HIGH 5 · MEDIUM 20 · LOW 50) · 발생 횟수 · 에이징 카운터(한도 4) · **확인(Confirmed 0x08)/보류(Pending 0x04) 보호** · **포화 퇴출**(우선순위 최하 → 발생 횟수 최소 → 먼저 저장) 규칙의 결함 14종과 의도된 한계 1종(NVM 쓰기 마모 관측 불가)을 주입한다. 이벤트 카탈로그 48개, 15구간 246스텝(100 ms 격자 · 24,600 ms), 정상 3갈래 × 200회 · 시나리오 15종 × 200회 · 같은 시드 대조 200회/종, 고정 시드 20261248 · 실행 약 5.9초(Linux x86_64 · 4 vCPU · CPython 3.12.16 · 실기 아님).
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-27, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261248 · 합성 시뮬레이션 · 약 5.9초) |
+|---|---|---|
+| 정상 3갈래 × 200회 | 오탐·여유 | 전체 흐름(15구간) 조작 40,200 · 정원 채움·우선순위 퇴출·보호(5구간) 17,000 · 에이징·초기화·상태 비트(5구간) 8,000 → **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** · 조작 65,200(FAIL 40,200 · OK 4,400 · CYCLE 12,000 · AGE 3,200 · CLEAR 5,400 · IDLE 15,000) · 체크포인트 80,200 · 저장 37,400 · 퇴출 3,000 · 거부 400 · 에이징 삭제 400 · 이벤트 0 |
+| PRIO 3종 | 퇴출 누락 · 대상 역전 · 하위 우선순위 퇴출 | no_displacement_on_full 1400 ms(복구 2000) · displace_higher_priority 3300 ms(3900) · displace_when_lower_priority 5200 ms(5800) — 200/200 |
+| PROTECT 2종 | 확인·보류 보호 무시 | displace_confirmed_allowed 7600 ms(8200) · displace_pending_allowed 9500 ms(10100) — 200/200 |
+| TIE 1종 | 같은 우선순위에서 발생 횟수 무시 | tie_ignores_occurrence 12400 ms(13000) — 200/200 |
+| DUP 1종 | 재실패 시 중복 슬롯 생성 | duplicate_entry_created 13500 ms(14100 · 중복 200건) — 200/200 |
+| COUNT 1종 | 발생 횟수 증가 누락 | occurrence_not_incremented 14400 ms(15000) — 200/200 |
+| AGING 2종 | 보류 에이징 · 확인 미에이징 | aging_ages_pending 15800 ms(16400 · 지연 200) · confirmed_never_ages 17000 ms(17900 · 7건/시행) — 200/200 |
+| CLEAR 1종 | ClearDTC 뒤 확인 항목 잔존 | clear_keeps_confirmed 18900 ms(19500) — 200/200 |
+| STATUS 2종 | Pending 미설정 · Confirmed 조기 설정 | pending_not_set 19400 ms(20000) · confirmed_too_early 19900 ms(20500) — 200/200 |
+| CAP 1종 | 정원 12칸 초과 수용 | capacity_over_accepts 21800 ms(22400) — 200/200 |
+| 의도된 한계 | NVM 쓰기 마모 관측 불가 | displacement_wear_unobservable — 표본 25,600개 · 사유 0 · 탐지 **0/200**(Wilson 상한 1.8845 %) |
+| 합계 · 게이트 | 탐지·격리·복구·계약 | 탐지 14종 × 200회 = **2,800/2,800 (100.0 %, Wilson 하한 99.863 %)** · 격리 2,800 · 복구 2,800 · 한계 0/200 · 대조 오탐 **0/3,000**(상한 0.1279 %) · 조작 603,000 · 체크포인트 738,000 · 결함 이벤트 11,800 · 저장 351,000 · 퇴출 33,000 · 거부 3,000 · 에이징 삭제 3,000 · **2,040/2,040 PASS**(model 188 · normal 26 · scenario 355 · contract 1,451 · replay 20) · 단위 테스트 129 |
+
+`dem_model.py` 는 `DemEntry`(이벤트 · 우선순위 · 발생 횟수 · 에이징 · 상태 바이트 · 저장 순번)와 `DemMemory`(정원 12칸 · `report_failed` · `report_passed` · `start_operation_cycle` · `aging_cycle` · `clear_dtc` · 합성 결함 스위치 15종) · `ControlMonitor`(도메인 9 · 300 ms 래치) · SplitMix64 · `pick_pool_event` · Wilson 구간을 제공한다. 상태 바이트는 TF 0x01 · TFTOC 0x02 · PDTC 0x04 · CDTC 0x08 · TFSLC 0x20 이고, 새 실패 슬롯은 `0x27`(TF|TFTOC|PDTC|TFSLC) · 발생 1 · 에이징 4 로 시작한다. 서로 다른 두 운영 사이클에서 실패하면(`failed_cycles >= 2`) 확인 비트가 서고, 깨끗한 사이클이 지나면 보류 비트가 풀린다. `dem_sim.py` 는 15구간(구간마다 `pre` 정상 → `window` 결함 → `post` 래치·`CLEAR`) 246스텝 타임라인과 고정 프로브 40행(`fail_low_28 = 28:27:1:4` · `second_cycle_fail_confirms = 28:2F:2:4` · `pending_blocks_aging = 28:2E:2:1` · `fault_duplicate_entry_created = 28:20:1:4 28:27:1:4 29:27:1:4 30:27:1:4` · `fault_capacity_over_accepts` 13칸 등)을 만들고, 대표 추적 `tie_ignores_occurrence` 시드 `1049534663361116460` 이 265이벤트(구간 15 · 스텝 246 · 결함 4) · 12400 ms 첫 탐지 · 13000 ms 복구 · 다이제스트 `93ba46a0ae239bf3` 를 고정한다. `gate_dem25.py` 는 모델·벡터, 정상 3갈래, 시나리오 15종, 골든 계약(1,451), 재현 다섯 그룹 2,040검사를 채점한다.
+
+핵심 교훈: ① **퇴출은 보호를 먼저 보고 약한 쪽을 고른다** — 정원이 찬 상태에서 더 높은 우선순위 HIGH 가 와도 확인·보류 항목은 후보에서 빠지고, 남은 후보 중 우선순위 최하 → 발생 횟수 최소 → 먼저 저장된 항목이 나간다. ② **우선순위 숫자는 작을수록 높다** — 최고 우선순위(1)를 뽑는 결함은 기준이 LOW(50)를 밀어낼 때 CRITICAL(1)을 지운다. ③ **같은 우선순위에서는 발생 횟수가 이긴다** — 발생 3(LOW, 먼저 저장)과 발생 1(LOW, 나중 저장)이 함께 있을 때 기준은 발생 1, 결함은 먼저 저장된 발생 3 을 퇴출한다. ④ **보호는 두 비트다** — `PDTC 0x04` 는 깨끗한 사이클이 지나야 풀리고, `CDTC 0x08` 은 두 번째 운영 사이클 실패에서 선다. ⑤ **에이징은 실패·보류 항목을 건너뛴다** — 카운터 1 인 항목이 실패해 보류가 붙으면 기준은 카운터를 유지하고 보류를 무시하는 결함만 삭제한다. ⑥ **확인 항목은 에이징으로 회복된다** — 기준은 4→3 으로 줄지만 확인 항목이 에이징되지 않는 결함은 4 에 머문다. ⑦ **초기화는 확인 항목까지 지운다**. ⑧ **NVM 쓰기 마모는 관측 밖이다** — 표본 25,600개를 남겨도 관측이 같아 보이지 않는다(한계 0/200). 한계: 실제 차량·ECU·AUTOSAR DEM 스택이 아닌 표준 라이브러리 합성 시뮬레이션이고, 규칙(정원 12칸 · 에이징 한도 4 · 확인 임계 2사이클 · 보호 비트)은 학습용 단순화다. DEM 콜백·프리즈 프레임·이벤트 메모리 종류(Primary/Secondary)·DTC 설정 조건·UDS 0x19/0x14 서비스 계층·NVM 블록 관리·다중 결함 동시 주입은 넣지 않았다. 다음 편 후보: P2/P2* 응답 대기 타임아웃 감독, SecOC 32비트 MAC 비교, DEM 프리즈 프레임·확장 데이터 우선순위 결함. 기준선 게이트 2,040/2,040 · 정상 0/600 · 탐지 2,800/2,800 · 한계 0/200 · 대조 0/3,000.
