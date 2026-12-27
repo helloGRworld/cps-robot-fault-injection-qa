@@ -2863,3 +2863,53 @@ python3 -m pytest tests/unit/test_season23_summary.py -q            # 119 passed
 - 게이트 407개: contract 16 · traceability 119 · coverage 140 · performance 17 · determinism 10 · aggregate 99 · replay 6. 모듈별 12필드 커버리지 108/108(100.0 %). #12 `matrix.py`(`SUMMARY_NUMBER(12)` 제한)는 건드리지 않았고, 이 모듈의 요약 범위는 #13~#22다. 시드 20261236~20261244 연속, 총결산 시드 20261245.
 - 한계: 시뮬레이션을 다시 돌리지 않고 기록·정의·게이트 계약을 읽어 집계하므로 기록이 틀리면 요약도 같은 값을 비춘다. 얕은 클론에서는 커밋 대장 SHA 만 검증하고, 테스트 수집 수는 함수 × parametrize 인자 수 규칙에 의존한다.
 
+
+## 76. SecOC CMAC·신선도 값·키 수명·재전송 공격 결함 주입 (차량 SW QA #23)
+
+```bash
+python3 experiments/vehicle_sw/secoc_cmac/secoc_sim.py \
+    --json reports/vehicle-sw-secoc23/run.json   # ~8 s
+python3 experiments/vehicle_sw/secoc_cmac/gate_secoc23.py \
+    --from-json reports/vehicle-sw-secoc23/run.json \
+    --gate-json reports/vehicle-sw-secoc23/gate.json \
+    --txt reports/vehicle-sw-secoc23/gate-run.txt   # 1846/1846 PASS (model 157 · normal 161 · scenario 254 · contract 1242 · replay 32)
+python3 -m pytest tests/unit/test_secoc_cmac.py -q            # 186 passed
+```
+
+차량 SW QA 시리즈의 스물세 번째 실험이다. 실제 차량·ECU·HSM·상용 AUTOSAR SecOC 스택 없이 표준 라이브러리만으로 HMAC-SHA256 앞 3바이트(24비트) 절단 MAC 과 합성 epoch 키(공개 교육용 라벨에서 HMAC 파생)를 쓰는 SecOC 스타일 인증 PDU 검증기를 만들었다. FV 는 TripCounter 16b + ResetCounter 8b + MessageCounter 16b = 5바이트이고, 인증 PDU 는 CAN ID 0x180 · epoch 1B · FV 5B · 페이로드 8B · MAC 3B, FV 동기화 프레임은 CAN ID 0x7F0 · 제안 FV · FV_SYNC 도메인 MAC 이다. 도메인 분리 태그는 `SECOC23|AUTH_PDU|v1|` · `SECOC23|FV_SYNC|v1|` · `SECOC23|GENERIC|v1|` 이고, 검증은 잠금 → epoch 정책(회전 유예 400 ms) → 길이 → MAC(도메인 분리) → 신선도(중앙 창 4 · 동기화 창 12 · 중복·역순 거부) 순이다. 실패 3회면 480 ms 잠금, 빌드 시도 예산 4회, 감독관 도메인 8(FV · MAC · KEY · REPLAY · RESYNC · AUTH · LENGTH · CONFIG)이다. 15구간 150스텝(80 ms · 12,000 ms) 스케줄에서 정상 3갈래 × 200회, 결함 시나리오 14종 × 200회 + 의도된 한계 1종 × 200회 + 같은 시드 정상 대조 200회/종을 돌렸다.
+
+| 시나리오 | 결함 주입 (창 ms) | 탐지 | 격리·복구 | 도메인 | 첫 탐지 ms | 복구 시각 ms | 대조 오탐 |
+|---|---|---|---:|---|---:|---:|---:|
+| replay_old_frame_accepted | 960~970 같은 FV(msg 10) 재전송 수용 | 200/200 | 200·200 | REPLAY | 960 | 1260 | 0/200 |
+| out_of_order_lower_counter_accepted | 1840~1850 msg 5(<8) 역순 수용 | 200/200 | 200·200 | REPLAY | 1840 | 2140 | 0/200 |
+| resync_beyond_window_accepted | 2800~2810 전진 폭 13(창 12) 제안 수용 | 200/200 | 200·200 | RESYNC | 2800 | 3100 | 0/200 |
+| resync_rolls_counter_backward | 3360~3370 msg 5→2 역행 제안 수용 | 200/200 | 200·200 | RESYNC | 3360 | 3660 | 0/200 |
+| key_expired_frame_accepted | 4400~4410 유예 지난 epoch 0 수용 | 200/200 | 200·200 | KEY | 4400 | 4700 | 0/200 |
+| key_rotation_not_applied | 4800~4810 epoch 2 회전 미적용 | 200/200 | 200·200 | KEY | 4800 | 5100 | 0/200 |
+| key_epoch_rollback_accepted | 5600~5610 폐기 epoch 1 수용 | 200/200 | 200·200 | KEY | 5600 | 5900 | 0/200 |
+| mac_excludes_freshness | 6480~6490 FV 없는 MAC 수용 | 200/200 | 200·200 | FV | 6480 | 6780 | 0/200 |
+| tampered_payload_accepted | 7280~7290 페이로드 1비트 변조 수용 | 200/200 | 200·200 | MAC | 7280 | 7580 | 0/200 |
+| mac_prefix_only_compare | 8080~8090 앞 1바이트만 맞춘 MAC 수용 | 200/200 | 200·200 | MAC | 8080 | 8380 | 0/200 |
+| mac_length_mismatch_accepted | 8880~8890 2바이트로 잘린 MAC 수용 | 200/200 | 200·200 | LENGTH | 8880 | 9180 | 0/200 |
+| verify_fail_threshold_ignored | 9600~9850 실패 3회 잠금 무시 · 9840 ms 유효 프레임 수용 | 200/200 | 200·200 | AUTH | 9760 | 10140 | 0/200 |
+| build_attempt_budget_ignored | 10400~10410 5번째 빌드 시도 허용 | 200/200 | 200·200 | CONFIG | 10400 | 10700 | 0/200 |
+| domain_separation_omitted | 11280~11290 GENERIC 도메인 MAC 수용 | 200/200 | 200·200 | AUTH | 11280 | 11580 | 0/200 |
+| key_material_leak_unobservable (한계) | 0~12000 키 복사(관측 상태·응답 변화 없음) | **0/200** | 200·200 | — | — | — | 0/200 |
+
+`secoc_model.py` 는 FV 5바이트 · `AuthFrame`/`SyncFrame` · 도메인 분리 MAC 입력 · `derive_epoch_key`(합성 키 앞 8바이트 epoch 0 `0AA7276B74095D4A` · 1 `BB770F1D1072C1ED` · 2 `DD9085B344C95F50`) · `ReceiverState`(키 정책 · 길이 · MAC · 신선도 · 재전송 · 동기화 · 잠금 · 합성 결함 스위치 15종) · `build_result`(예산 4회) · `classify_mismatch` · `ControlMonitor`(도메인 8 · 래치) · SplitMix64 · Wilson 구간을 제공한다. 시드·MAC 벡터: 시행 시드 20261246 → `seed_for 0 7498159C96819B0C` · `1 165499F289E56B77` · `FV(1,2,0x1234) 0001021234` · 샘플 MAC `A6E650` · FV_SYNC 샘플 `F83D6C`. 프로브 27행(요청 → 응답)은 `first_frame_accept ACCEPTED` · `duplicate_rejected REJECT_REPLAY_DUPLICATE` · `older_rejected REJECT_REPLAY_OLD` · `fv_gap_rejected REJECT_FV_GAP` · `window_edge_accept ACCEPTED` · `bad_mac_rejected REJECT_MAC_INVALID` · `short_mac_rejected REJECT_LENGTH_MISMATCH` · `lockout_rejects_valid REJECT_LOCKOUT` · `lockout_expires_accept ACCEPTED` · `grace_epoch_accept ACCEPTED` · `expired_epoch_reject REJECT_KEY_EXPIRED` · `resync_within_window_accept RESYNC_ACCEPTED` · `resync_beyond_window_reject RESYNC_REJECTED_OUT_OF_WINDOW` · `resync_rollback_reject RESYNC_REJECTED_ROLLBACK` · `build_4_attempts_built BUILT` · `build_5_attempts_exhausted BUILD_BUDGET_EXHAUSTED` · `builder_ignored_budget_built BUILT` · `generic_domain_rejected REJECT_MAC_INVALID` · `no_fv_binding_rejected REJECT_MAC_INVALID` · `prefix_only_mac_rejected REJECT_MAC_INVALID` 등을 게이트 계약에 고정했다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-27, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261246 · 합성 시뮬레이션 · 실행 약 8.2초) |
+|---|---|---|
+| 정상 3갈래 × 200회 | 오탐·여유 | 전체 흐름(15구간) 검증 25,400 · 신선도·재전송·동기화(5구간) 8,200 · 키 회전·MAC·인증 잠금·빌드(10구간) 17,200 → **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** · 검증 50,800(수락 43,600 · 거부 7,200) · 동기화 1,200(수락 400 · 거부 800) · 빌드 800(예산 소진 400) · 회전 800 · 리셋 5,200 · 유실 8,000 · 체크포인트 60,000 · 이벤트 0 |
+| REPLAY 2종 | 재전송·역순 | replay_old_frame_accepted 960 ms(복구 1260 ms) · out_of_order_lower_counter_accepted 1840 ms(2140 ms) — 200/200 |
+| RESYNC 2종 | 동기화 창·역행 | resync_beyond_window_accepted 2800 ms(3100 ms) · resync_rolls_counter_backward 3360 ms(3660 ms) — 200/200 |
+| KEY 3종 | epoch 만료·회전·롤백 | key_expired_frame_accepted 4400 ms(4700 ms) · key_rotation_not_applied 4800 ms(5100 ms) · key_epoch_rollback_accepted 5600 ms(5900 ms) — 200/200 |
+| FV 1종 | MAC 의 FV 미결합 | mac_excludes_freshness 6480 ms(6780 ms) — 200/200 |
+| MAC 2종 | 페이로드 변조·접두 비교 | tampered_payload_accepted 7280 ms(7580 ms) · mac_prefix_only_compare 8080 ms(8380 ms) — 200/200 |
+| LENGTH 1종 | 잘린 MAC 길이 | mac_length_mismatch_accepted 8880 ms(9180 ms) — 200/200 |
+| AUTH 2종 | 실패 잠금·도메인 분리 | verify_fail_threshold_ignored 9760 ms(10140 ms·2건/시행) · domain_separation_omitted 11280 ms(11580 ms) — 200/200 |
+| CONFIG 1종 | 빌드 시도 예산 | build_attempt_budget_ignored 10400 ms(10700 ms) — 200/200 |
+| 의도된 한계 | 키 복사 관측 불가 | key_material_leak_unobservable — 키 사본 15,200회 · 사유 0 · 탐지 **0/200**(Wilson 상한 1.8845 %) |
+| 합계 · 게이트 | 탐지·격리·복구·계약 | 탐지 14종 × 200회 = **2,800/2,800 (100.0 %, Wilson 하한 99.863 %)** · 격리 3,000 · 복구 3,000 · 한계 0/200 · 대조 오탐 **0/3,000**(상한 0.1279 %) · 검증 381,000(수락 327,000 · 거부 54,000) · 동기화 9,000(수락 3,000 · 거부 6,000) · 빌드 6,000(기준 시도 24,000/예산 소진 3,000 · 결함 시도 24,200/2,800) · 결함 이벤트 3,000 · 회전 6,000 · 리셋 39,000 · 유실 60,000 · **1,846/1,846 PASS**(model 157 · normal 161 · scenario 254 · contract 1242 · replay 32) · 단위 테스트 186 · 대표 추적 166이벤트(구간 15 · 스텝 150 · 결함 1, 시드 14590797958256889446) · 재현 다이제스트 `c91e7fa5560a77b6` 일치 |
+
+핵심 교훈: ① **신선도 값은 카운터가 아니라 세션 3중 키다** — `(trip, reset, message)` 중 어느 축이 낮아지면 재전송·역순이고 같은 값은 중복이다(960 ms · 1840 ms). ② **MAC 앞 1바이트 비교와 길이 미검사는 따로 열린다** — 접두만 맞춘 위조 MAC 은 8080 ms, 2바이트로 잘린 MAC 은 8880 ms 로 MAC 과 LENGTH 도메인이 갈린다. ③ **FV 는 MAC 입력에 묶여야 한다** — MAC 입력에서 FV 를 빼면 6480 ms 에 가짜 FV 프레임이 수용된다. ④ **키 회전은 active 와 유예 두 축이다** — 4400 ms 만료 epoch 0 · 4800 ms 회전 미적용 · 5600 ms 폐기 epoch 1 롤백이 KEY 도메인 세 사유다. ⑤ **동기화 창과 인증 창은 다르다** — 일반 인증 창은 4, 동기화 창은 12 이며 13 전진(2800 ms)과 역행(3360 ms)이 동기화 도메인에서 갈린다. ⑥ **실패 잠금은 상태로만 보인다** — 실패 3회째 9760 ms 에 잠금 상태가 기준에만 서고, 9840 ms 유효 프레임이 기준에서 거부되는 순간 두 번째 불일치가 난다. ⑦ **빌드 예산은 응답 코드가 다르다** — 5번째 시도를 허용하면 기준 `BUILD_BUDGET_EXHAUSTED` · 결함 `BUILT` 로 10400 ms 에 갈린다. ⑧ **키 유출은 프로토콜 밖이다** — 키 사본을 15,200회 남겨도 응답·상태가 같아 보이지 않는다(한계 0/200). 한계: 실제 차량·ECU·HSM·AUTOSAR SecOC 스택이 아닌 표준 라이브러리 합성 시뮬레이션이고 MAC 은 HMAC-SHA256 절단(24비트)이며 AES-CMAC 이 아니다. CAN 프레임·ISO-TP·SecOC 프로파일·하드웨어 보안 모듈·실제 키 주입·다중 수신기·랜덤 퍼징은 넣지 않았다. 다음 편 후보: 진단 세션 타임아웃(S3) 감독, DEM 이벤트 메모리 우선순위, SecOC 32비트 MAC 비교.
