@@ -2974,3 +2974,53 @@ python3 -m pytest tests/unit/test_prewindow_change_guard.py -q                  
 | 게이트 | `gate31.py` | **34/34 GREEN** (setup 6 · calib 7 · boundary 8 · strength 4 · sweep 2 · loop 7) · 단위 테스트 22개 |
 
 `prewindow_change_guard.py` 는 30편 모듈(`min_visible_track`)의 `run_policy30` 을 확장한 `run_policy31`(pre 플래그 · pre 재동결 카운터)과 창 앞 계단 증거 `pre_change_test`(=`seg_slope` 의 `jump_ev`·`cstar`·`cp`), 비교용 단순 분할 검정 `wide_blocked_split`, 경계 스트림 `gap_stream` 을 제공한다. `gate31.py` 는 모든 주장을 수치로 박아 두고 하나라도 깨지면 종료 코드 1을 낸다. 핵심 교훈: ① **재동결을 늦추는 대신 계단 전 수준으로 밀면 계단이 조용히 보인다** — gap 1,000틱에서 30편 M=600 은 흡수(0.1667 %) 대신 65 %/틱 가시(전체 10.3554 %)를 골랐지만, 창 앞 가드는 [cp−W, cp) 재동결로 기준선을 계단 전(+2σ)에 두어 late2 4.2944 % · 전체 5.6707 % 로 보인다(MV600 대비 −4.685 %p · 동결 중 알람 28.9268 → 10.6678 %, 2.71배). ② **넓힌 창의 분할 검정은 드리프트에 100 % 켜진다** — 단순 80블록 분할 검정은 정상 문턱에서도 δ=0.002/0.004 창 100.0 % 오탐이다. 평행선 회귀의 절편 이동 증거는 정상 max 1.401 · δ0.002 max 1.652 · δ0.004 max 1.457(오탐 0 %)로 조용하다. ③ **변화점은 정확히 짚는다** — 위치 9곳에서 c* 중앙값이 참 c 와 같고(정확 95.7~99.3 %), 2σ 검출은 99.67~100.0 %다. 1.5σ 는 98.0 %, 1.0σ 는 19.33 % 뿐이다. ④ **겹침·창 뒤는 건드리지 않는다** — gap 1,100/1,200 은 분할 가드가 먼저 잡아 PRE = SMOOTH 정확히 같고(창 앞 재동결 0), gap 1,300~1,500 도 같다. ⑤ **드리프트·정상·순수 계단·드리프트 위 계단·step_two 일곱 시나리오에서 SMOOTH 와 같다** — 유일한 비용은 step_clear(해제 계단을 계단으로 읽는 꼬리 3/60 스트림 · 0.05회/시행 · +0.031 %p). ⑥ **가드가 못 잡는 약한 계단은 폴백 M=600 이 맡는다** — 1.0σ 에서 PRE 는 13 % 만 잡아 흡수(2.4855 · late2 0.2611)하고 PRE_MV600 은 유예 14.03 으로 3.9373(14.4333)이다. gap 1,000 의 M 스윕(0~750)이 평평한 것은 가드가 60스트림을 다 잡기 때문이다. 한계: 분산 드리프트 창에서 T_pre 오탐 0.70 % · 최대 3σ 계단은 계단 전 기준선 위 +3σ 라 20.7944 %/틱 · 두 번째 계단이 t_ref 보다 760틱 이상 앞(gap ≤ 약 500틱)이면 창 [t−800, t) 밖이라 못 잡는다 · 재동결은 여전히 수명 F=1,200틱이 다한 체크에서만 한다(창 앞 계단을 본 즉시 재동결하는 조기 가드는 다음 몫). 다음 편(#32) 후보: 동결 중 창 앞 계단이 보이면 수명을 기다리지 않고 재동결하는 조기 창 앞 가드, 또는 분산 드리프트에서 T_pre 누수를 막는 스케일 보정. 기준선 게이트 34/34 · SMOOTH_MV600 gap 1,000 10.3554 · PRE 5.6707 · 29편 TRACK_SPLIT 4.4757.
+
+## 79. UDS S3 세션 타임아웃·TesterPresent(0x3E)·상태 복귀 결함 주입 (차량 SW QA #24)
+
+```bash
+python3 experiments/vehicle_sw/s3_testerpresent/s3_sim.py \
+    --json reports/vehicle-sw-s3-24/run.json   # ~2 s
+python3 experiments/vehicle_sw/s3_testerpresent/gate_s3_24.py \
+    --from-json reports/vehicle-sw-s3-24/run.json \
+    --gate-json reports/vehicle-sw-s3-24/gate.json \
+    --txt reports/vehicle-sw-s3-24/gate-run.txt   # 2027/2027 PASS (model 207 · normal 165 · scenario 404 · contract 1217 · replay 34)
+python3 -m pytest tests/unit/test_s3_testerpresent.py -q            # 174 passed
+```
+
+차량 SW QA 시리즈의 스물네 번째 실험이다. 실제 차량·ECU·UDS 스택 없이 표준 라이브러리만으로 ISO 14229-1 스타일의 가상 UDS 서버 2대(기준·결함)를 만들었다. 세션은 기본 0x01 · 프로그래밍 0x02 · 확장 0x03, S3Server 타이머는 5,000 ms 로 비기본 세션에서만 무장되며 요청 처리 전에 `t − 마지막활동 ≥ 5,000 ms` 이면 기본 세션으로 복귀한다(세션 · 보안 레벨 0 · 통신 제어 NORMAL · 세션 DID 0000 · S3 해제). 인식 서비스 ID(0x10 · 0x11 · 0x22 · 0x27 · 0x28 · 0x2E · 0x3E) 요청은 부정 응답(NRC)이어도 타이머를 재시작하고, 미지 서비스 ID(0x99 → NRC 0x11)와 다른 주소(0x7E8) 프레임은 재시작하지 않는다. TesterPresent 는 0x3E 0x00 → `7E 00` · 0x3E 0x80 → 응답 억제(`SUPPRESSED`) 이며 둘 다 타이머를 재시작한다. SecurityAccess 시드는 시행 시드에서 파생한 16비트이고 키는 `시드 XOR 0x5AA5`, 0x10 0x02 는 보안 레벨 1 에서만 허용(NRC 0x33), 0x2E F199 는 확장 세션 전용 2바이트 세션 한정 DID, 0x22 F186 은 현재 세션을 돌려준다. 감독관 도메인 8(S3 · TP · SUPP · ADDR · SESSION · SEC · STATE · CFG), 16구간 82스텝(100 ms 격자 · 62,000 ms) 스케줄에서 정상 3갈래 × 200회, 결함 시나리오 14종 × 200회 + 의도된 한계 1종 × 200회 + 같은 시드 정상 대조 200회/종을 돌렸다.
+
+| 시나리오 | 결함 주입 (창 ms) | 탐지 | 격리·복구 | 도메인 | 첫 탐지 ms | 복구 시각 ms | 대조 오탐 |
+|---|---|---|---:|---|---:|---:|---:|
+| timeout_does_not_revert_session | 6000~6200 만료 시 타이머만 정리(세션 유지) | 200/200 | 200·200 | S3 | 6000 | 6400 | 0/200 |
+| tester_present_not_refreshing | 6400~11400 0x3E 0x00 이 타이머 재시작 누락 | 200/200 | 200·200 | TP | 11300 | 11600 | 0/200 |
+| suppress_bit_sends_response | 11600~11700 0x3E 0x80 에 `7E 00` 응답 | 200/200 | 200·200 | SUPP | 11600 | 11900 | 0/200 |
+| suppress_bit_not_refreshing | 12000~17000 0x3E 0x80 이 재시작 누락 | 200/200 | 200·200 | SUPP | 16900 | 17200 | 0/200 |
+| invalid_tp_subfunction_accepted | 17200~17300 0x3E 0x01 수용(`7E 01`) | 200/200 | 200·200 | TP | 17200 | 17500 | 0/200 |
+| foreign_address_tp_refreshes | 17600~22600 0x7E8 주소 TesterPresent 가 연장 | 200/200 | 200·200 | ADDR | 22500 | 22800 | 0/200 |
+| unknown_service_refreshes_s3 | 22900~27900 0x99(NRC 0x11) 가 재시작 | 200/200 | 200·200 | S3 | 27800 | 28100 | 0/200 |
+| nrc_does_not_refresh_s3 | 28200~33200 NRC 0x35 요청이 재시작 누락 | 200/200 | 200·200 | S3 | 33100 | 33400 | 0/200 |
+| session_change_not_restarting_s3 | 33800~38800 확장→프로그래밍 전환 재시작 누락 | 200/200 | 200·200 | SESSION | 38700 | 39000 | 0/200 |
+| programming_without_security_allowed | 39100~39300 잠금 상태 0x10 0x02 수용 | 200/200 | 200·200 | SESSION | 39100 | 39500 | 0/200 |
+| security_not_locked_on_timeout | 44600~44800 만료 뒤 보안 레벨 1 유지 | 200/200 | 200·200 | SEC | 44600 | 45000 | 0/200 |
+| comm_control_not_restored_on_timeout | 50000~50200 만료 뒤 통신 제어 0x03 유지 | 200/200 | 200·200 | STATE | 50000 | 50400 | 0/200 |
+| session_did_not_restored_on_timeout | 55400~55600 만료 뒤 세션 DID 유지 | 200/200 | 200·200 | STATE | 55400 | 55800 | 0/200 |
+| s3_timeout_short_config | 55700~59800 타임아웃 4,000 ms 단축 | 200/200 | 200·200 | CFG | 59700 | 60700 | 0/200 |
+| timer_jitter_unobservable (한계) | 0~62000 지터 보정 샘플 적재(관측 변화 없음) | **0/200** | 200·200 | — | — | — | 0/200 |
+
+`s3_model.py` 는 `Request` · `ServerState`(세션 · 보안 레벨 · 통신 제어 · 세션 DID · S3 무장 · 만료 복귀 · 합성 결함 스위치 15종) · `classify_mismatch` · `ControlMonitor`(도메인 8 · 300 ms 래치) · SplitMix64 · `access_seed` · `expected_key` · `did_value_for` · Wilson 구간을 제공한다. 시드·프로브 벡터: 시행 시드 20261247 → `seed_for 0 A1F58D30BDE687A9` · `1 4A95BDD9A1C8F42C`, `access_seed 70FB` · `expected_key 2A5E` · `did_value_for 0 01BA` · `1 3FF8`. 프로브 35행(요청 → 응답)은 `default_read_session 62 F1 86 01` · `enter_extended 50 03` · `tp_positive 7E 00` · `tp_suppressed SUPPRESSED` · `tp_invalid_sub 7F 3E 12` · `tp_foreign_ignored IGNORED` · `unknown_sid_rejected 7F 99 11` · `programming_without_security 7F 10 33` · `sec_seed_sample 67 01 70 FB` · `sec_key_wrong 7F 27 35` · `sec_key_ok 67 02` · `programming_with_key 50 02` · `comm_disable 68 03` · `write_did_extended 6E F1 99` · `read_did_setting 62 F1 99 12 34` · `ecu_reset 51 01` · `timeout_not_yet_4900 62 F1 86 03` · `timeout_at_5000_reverts 62 F1 86 01` · `keepalive_tp_alive_9800 62 F1 86 03` · `keepalive_tp_timeout_14800 62 F1 86 01` · `suppressed_tp_alive_9800 62 F1 86 03` · `timeout_clears_security 7F 10 33` · `timeout_clears_did 62 F1 99 00 00` · `session_change_restarts_s3 62 F1 86 02` 등을 게이트 계약에 고정했다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-27, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261247 · 합성 시뮬레이션 · 실행 약 1.7초) |
+|---|---|---|
+| 정상 3갈래 × 200회 | 오탐·여유 | 전체 흐름(16구간) 요청 12,800 · 세션 수명주기(3구간) 3,000 · 상태 복귀(5구간) 4,000 → **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** · 요청 19,800(긍정 17,600 · 부정 1,200 · 억제 800 · 무시 200) · S3 만료 3,400 · 리셋 3,800 · 세션 전환 4,600 · TesterPresent 2,800 · 체크포인트 25,000 · 이벤트 0 |
+| S3 3종 | 만료 복귀 · 미지 서비스 · NRC 재시작 | timeout_does_not_revert_session 6000 ms(복구 6400) · unknown_service_refreshes_s3 27800 ms(28100) · nrc_does_not_refresh_s3 33100 ms(33400) — 200/200 |
+| TP 2종 | TesterPresent 재시작 · 하위 기능 | tester_present_not_refreshing 11300 ms(11600 · 지연 4900) · invalid_tp_subfunction_accepted 17200 ms(17500) — 200/200 |
+| SUPP 2종 | 억제 비트 응답 · 재시작 | suppress_bit_sends_response 11600 ms(11900) · suppress_bit_not_refreshing 16900 ms(17200 · 지연 4900) — 200/200 |
+| ADDR 1종 | 외부 주소 TesterPresent | foreign_address_tp_refreshes 22500 ms(22800 · 지연 4900) — 200/200 |
+| SESSION 2종 | 세션 전환 재시작 · 보안 없이 진입 | session_change_not_restarting_s3 38700 ms(39000 · 지연 4900) · programming_without_security_allowed 39100 ms(39500·2건/시행) — 200/200 |
+| SEC 1종 | 만료 뒤 보안 잠금 누락 | security_not_locked_on_timeout 44600 ms(45000·2건/시행) — 200/200 |
+| STATE 2종 | 통신 제어 · 세션 DID 복원 | comm_control_not_restored_on_timeout 50000 ms(50400·2건/시행) · session_did_not_restored_on_timeout 55400 ms(55800·2건/시행) — 200/200 |
+| CFG 1종 | 타임아웃 단축 설정 | s3_timeout_short_config 59700 ms(60700 · 지연 4000 · 복구 지연 1000) — 200/200 |
+| 의도된 한계 | 지터 보정 관측 불가 | timer_jitter_unobservable — 지터 샘플 10,400개 · 사유 0 · 탐지 **0/200**(Wilson 상한 1.8845 %) |
+| 합계 · 게이트 | 탐지·격리·복구·계약 | 탐지 14종 × 200회 = **2,800/2,800 (100.0 %, Wilson 하한 99.863 %)** · 격리 3,000 · 복구 3,000 · 한계 0/200 · 대조 오탐 **0/3,000**(상한 0.1279 %) · 요청 192,000(긍정 165,000 · 부정 15,000 · 억제 9,000 · 무시 3,000) · 결함 이벤트 3,800 · 만료 33,000 · 리셋 39,000 · 세션 전환 48,000 · TesterPresent 27,000 · **2,027/2,027 PASS**(model 207 · normal 165 · scenario 404 · contract 1217 · replay 34) · 단위 테스트 174 · 대표 추적 99이벤트(구간 16 · 스텝 82 · 결함 1, 시드 13292015409244912228) · 재현 다이제스트 `5ce825a1299ebee7` 일치 |
+
+핵심 교훈: ① **S3 는 요청을 받기 전에 먼저 만료를 본다** — 정확히 5,000 ms 에 도착한 요청은 만료 복귀 뒤 기본 세션에서 처리된다(4900 ms 는 아직 세션 유지, 5000 ms 는 기본 세션). ② **TesterPresent 는 응답 억제 비트여도 타이머를 재시작한다** — 0x3E 0x80 은 응답 없이도 수명을 늘리고, 그 재시작이 빠지면 기준보다 100 ms 먼저 만료돼 4900 ms 지연(11300 ms)으로 잡힌다. ③ **타이머 재시작 대상은 인식 서비스 ID 뿐이다** — 4,900 ms 에 온 미지 서비스 0x99 와 외부 주소 0x7E8 TesterPresent 는 기준에서 무시되어 22500/27800 ms 에 만료가 먼저 오지만, 결함에서는 타이머가 연장돼 기준이 먼저 만료된다. 반대로 NRC 0x35 응답 요청은 기준에서 재시작한다(결함만 누락 → 33100 ms). ④ **세션 전환은 타이머를 새로 시작한다** — 확장→프로그래밍 전환에서 재시작이 빠지면 4,900 ms 뒤 기준은 아직 프로그래밍 세션인데 결함은 기본 세션으로 복귀한다(38700 ms). ⑤ **만료 복귀는 세션만이 아니다** — 세션 · 보안 레벨 · 통신 제어 · 세션 DID 를 함께 되돌려야 하고, 하나씩 빠뜨리면 44600 · 50000 · 55400 ms 에 갈리며 다음 체크포인트(0x10 0x02 · 0xF199 읽기)에서 한 번 더 갈린다. ⑥ **보안 없이 프로그래밍 진입은 두 스텝에서 갈린다** — 39100 ms 응답(NRC 0x33 vs 50 02)과 39200 ms 세션 읽기(03 vs 02)가 모두 다르다. ⑦ **타임아웃 설정 단축은 만료 시각 자체를 옮긴다** — 4,000 ms 단축이면 기준보다 1,000 ms 먼저 만료(59700 ms)되고, 수렴은 기준 만료(60700 ms)에서야 이뤄져 복구 지연이 1,000 ms 다. ⑧ **지터 보정은 프로토콜 밖이다** — 샘플을 10,400개 남겨도 응답·상태가 같아 보이지 않는다(한계 0/200). 한계: 실제 차량·ECU·UDS 스택이 아닌 표준 라이브러리 합성 시뮬레이션이고, 서비스 규칙(S3 재시작 범위 · 만료 시 통신 제어·DID 복원)은 학습용 단순화다. CAN 프레임·ISO-TP·P2/P2* 타임아웃·ResponsePending(0x78)·다중 테스터·기능 주소·실제 시드/키 알고리즘·랜덤 퍼징은 넣지 않았다. 다음 편 후보: P2/P2* 응답 대기 타임아웃 감독, DEM 이벤트 메모리 우선순위, SecOC 32비트 MAC 비교. 기준선 게이트 2,027/2,027 · 정상 0/600 · 탐지 2,800/2,800 · 격리·복구 3,000 · 한계 0/200 · 대조 0/3,000.
