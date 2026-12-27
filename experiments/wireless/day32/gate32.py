@@ -743,7 +743,7 @@ def render_text(ev: dict, rep: dict) -> str:
     )
     lo.append(
         "  시나리오                 구분  "
-        + " ".join(f"{m[:11]:>12}" for m in D32.METHODS)
+        + " ".join(f"{m.replace('EB_X_', ''):>12}" for m in D32.METHODS)
     )
     for s in rep["scenario_order"]:
         good = rep["grid"][s]["good"]
