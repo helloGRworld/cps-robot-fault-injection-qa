@@ -443,7 +443,7 @@ def _contracts_body(rep: dict, add) -> None:  # type: ignore[no-untyped-def]
     )
     add(
         "RA 신뢰도: 오탐 1.00 · 검출 55.45 · 정확 77.22 · PPV 98.22 · 절감 10.20 "
-        "(AR 0.89/47.17/73.14/98.15/3.54) · 절감 +6.66 %p",
+        "(AR 0.89/47.17/73.14/98.15/3.54) · 절감 +6.65 %p",
         _near(rel["EB_X_ACDGLRS_AR_RA"]["false_alarm"], 1.00, 0.02)
         and _near(rel["EB_X_ACDGLRS_AR_RA"]["detection"], 55.45, 0.05)
         and _near(rel["EB_X_ACDGLRS_AR_RA"]["accuracy"], 77.22, 0.05)
