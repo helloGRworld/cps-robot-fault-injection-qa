@@ -396,7 +396,7 @@ def _contracts_body(rep: dict, add) -> None:  # type: ignore[no-untyped-def]
         ],
     )
     add(
-        "AR B4 79.78 (miss 20.22) — #32 73.42 에서 +6.36 %p",
+        "AR B4 79.78 (miss 20.22) — #32 73.42 에서 +6.35 %p",
         _near(_pct(rep, "B4", "EB_X_ACDGLRS_AR"), 79.78, 0.02)
         and _near(_pct(rep, "B4", "EB_X_ACDGLRS"), 73.42, 0.02)
         and _pct(rep, "B4", "EB_X_ACDGLRS_AR") - _pct(rep, "B4", "EB_X_ACDGLRS") > 6.0,

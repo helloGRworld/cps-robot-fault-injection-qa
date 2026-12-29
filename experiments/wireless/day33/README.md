@@ -61,7 +61,7 @@ the adaptive scope changes no result).
   rules** (`EB_X_DS`, `EB_X_AC`, `EB_X_ACDGC`, `EB_X_ACDGLR`, `EB_X_ACDGLRS`);
   i.i.d. 21/27 · non-stationary 20/45; 28 numeric contracts all green.
 - vs #32 `EB_X_ACDGLRS`: **B1 90.32 → 95.15 %** (+4.83 %p; miss 9.68 → 4.85 %,
-  first time under the 5 % line) · **B4 73.42 → 79.78 %** (+6.36 %p) ·
+  first time under the 5 % line) · **B4 73.42 → 79.78 %** (+6.35 %p) ·
   G2 1.92 → 2.39 % (+0.47 %p; margin to the 2.5 % limit is **0.11 %p**) ·
   G3 0.74 → 0.94 % · B3 misattribution 0.19 → 0.23 % · savings 3.03 → 3.54 %.
 - Reliability (pooled good 4 · bad 5): false alarm 0.89 % · detection 47.17 % ·
