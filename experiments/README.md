@@ -3728,3 +3728,37 @@ python3 -m pytest tests/unit/test_fs_ramp.py -q                                 
 | 게이트 | `gate37.py` 8섹션 | **48/48 GREEN** · 단위 테스트 20개 |
 
 핵심 교훈: ① **문턱은 시간의 함수로 둘 수 있다** — 관측 나이 n 에 따라 Q12 → Q10 → Q8 로 낮추면 2.0σ 꼬리는 이른 체크(Q12·Q10)에서 0.0 % 로 닫히고(교정), 2.5σ 는 Q8 이 되는 n=115 에 76.5 % 가 넘어 단일 2.5σ 알람이 1.6178 → 0.808 %(late 5.5944 → 1.8944 %) 로 반으로 준다(승격 0.40 → 0.77). ② **고정 문턱 FS10 보다 33행 중 26행이 낮고 3행만 높다** — 평균 1.6520 → 1.5815 · 큰 계단 1,300~1,500 · 되돌림 3.0σ · var_step_3 이 모두 내려간다. ③ **FS(Q8) 와의 차이를 지키는 것은 이른 체크다** — FS 는 33행 모두 알람이 더 낮지만(평균 1.4721) 2.0σ 승격이 13 %(교정 n=40)이고 단일 2.0σ 알람 1.1333 · 1.0σ det2 90.0 이다. FSR 은 2.0σ 승격 0.03 · det2 95.0 으로 그 끝을 지키면서 2.5σ 이득의 77 % 를 가져온다. ④ **수명 400틱(FSRH400)은 거의 무익** — 단일 2.5σ 0.7167 까지 내려가지만 평균 이득 0.011 %p 에 gap 400 에서 n=390 Q8.49 승격 0.15 가 생긴다. ⑤ 남은 비용 — step_clear 1.0884 → 1.1116 · drift_step 1.3826 → 1.408(알람이 오른 두 행, +0.0254 %p 이하) · 1.0σ det2 96.67 → 95.0 · gap 500 +0.0014 %p. 한계: 합성 AR(1) φ=0.3 스트림이고 12/10/8 문턱과 n=65/115 경계는 이 스트림의 교정표에서 고른 값이라 φ · 상관 구조가 바뀌면 다시 잡아야 한다. 기준선 게이트 48/48 · 단일 2.5σ 0.808 % · 33행 평균 1.5815 %.
+
+## 97. 다중 노드 CAN NM 경합과 NM PDU 페이로드 비트 검증 — 4-way 경합·AWB/RMR/소스 ID/길이·REC 오류 수동 (차량 SW QA #30)
+
+```bash
+python3 experiments/vehicle_sw/nm_contention/nm_contention_sim.py --json reports/vehicle-sw-nm30/run.json
+python3 experiments/vehicle_sw/nm_contention/gate_nm30.py --from-json reports/vehicle-sw-nm30/run.json \
+    --gate-json reports/vehicle-sw-nm30/gate.json --txt reports/vehicle-sw-nm30/gate-run.txt   # 2,333/2,333 PASS
+python3 -m pytest tests/unit/test_nm_contention.py -q                                          # 121 passed
+```
+
+29편의 가상 NM 노드 한 대(감독 노드 + 피어)를 **노드 4개가 한 버스에서 중재로 NM PDU 를 주고받는 합성 CAN NM 버스**로 넓히고, NM PDU 8바이트(바이트 0 소스 ID · 바이트 1 제어 비트 벡터 RMR·AWB·PNI·예약 bit3~7 · 길이 8)의 비트를 검증한다. 합성 NM CAN ID `0x400 + 슬롯 × 0x10 + (주소 & 0x0F)` 라 슬롯 0(A)→3 이 우선순위다. 같은 스텝에 송신을 요청한 노드가 여럿이면 슬롯이 가장 낮은 노드가 이기고, 진 노드는 `ARB_LOST` 를 남기고 다음 스텝에 다시 시도한다(성공할 때까지 주기 마감 500 ms 를 미루지 않는다). 이긴 노드의 프레임을 나머지 노드가 같은 스텝에 수신해 타임아웃(1,500 ms)을 갱신하고 REC 를 1 깎으며, BS·PBS 면 수동 기동(RM)으로 깨고 NO·RS 에서 RMR=1 을 받으면 RM 으로 재진입한다. 수신 오류 버스트(RX_ERR) 1회 = 4건 × REC +8 = +32 · TEC > 127 또는 REC > 127 이면 ERROR_PASSIVE · 성공 송신 TEC -1 · 성공 수신 REC -1 이다(BUS_OFF 없음). 결함 16종은 도메인 4개 — CONTEND 4종 · WAKE 3종 · PAYLOAD 5종 · RXERR 4종 — 이고, 의도된 한계 1종 `bus_load_sample_unobservable` 이 있다.
+
+① **경합은 4-way 에서 6패배** — 전 노드 동시 기동(스텝 7 `NET_REQ_ON mask=0F`)이면 스텝 7 에 A 가 이기고 B·C·D 가 `ARB_LOST`(3), 8 에 B(2), 9 에 C(1), 10 에 D(0) — 4스텝 만에 프레임 4개와 중재 패배 6건이 나온다. A 만 기동하면 스텝 7 에 A 의 능동 기동 프레임(`cbv=03`, RMR=1 AWB=1)에 피어 3개가 수동 기동하고 스텝 8·9·10 에 3-way 경합(3패배)이 된다. 정상 전체 타임라인 1회에 조작 72개 · 중재 패배 66건 · NM_TX 290건(awb=1 32건 · rmr=1 85건) · NM_RX 870건이다.
+
+② **탐지 지연 0 ms 10종 · 100 ms 2종 · 300 ms 1종 · 500 ms 1종 · 600 ms 2종** — `arb_lost_not_retried` 는 스텝 7 에 패배한 3노드가 주기를 넘겨 스텝 8 에 아무도 송신하지 않아 다음 스텝(800 ms)에 갈리고, `awb_sticky` 는 스텝 6 의 두 번째 A 프레임(RM)부터, `rmr_bit_stuck_rs` 는 스텝 13 의 첫 RS 프레임(B)부터, `rec_not_decrementing` 은 스텝 13 의 첫 성공 수신(REC 159 vs 160)부터 갈린다. `rec_passive_not_entered` 는 4번째 버스트ে REC 128 로 기준만 ERROR_PASSIVE 가 되는 스텝 10 에 드러난다.
+
+③ **RS 의 RMR=1 하나가 버스 전체를 RM 으로 되돌린다** — 기준은 스텝 13 에 모든 노드가 RS 로 내려가 B 프레임이 `cbv=00` 인데, 결함은 B 프레임이 `cbv=01` 이라 RS 의 A·C·D 가 그 자리에서 RM 으로 재진입한다(RM_REENTER 3). 다음 스텝부터 A·C·D 가 3-way 경합하고 그 RM 프레임(RMR=1)을 받은 B 가 다시 RM 으로 재진입해 16스텝 내내 경합 파동이 반복된다(스텝 13~28 16행 · 재진입 12건 · 중재 패배 66 → 82/시행 · 타임아웃 0 → 2/시행).
+
+④ **REC 160 과 성공 수신 3번 = 157** — RX_ERR 5버스트로 REC 32·64·96·128(스텝 10 PASSIVE)·160 이 된다. 스텝 12 에 깨어나 피어 3개 프레임을 받으면 REC 가 159·158·157 로 깎이는데, `rec_not_decrementing` 은 160 에 머문다. `rx_error_counts_tec` 는 같은 160 이 REC 가 아니라 TEC 로 쌓여 `ERR_PASSIVE tec=128` · TEC 160 이 된다.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2026-12-30, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20261253 · 합성 시뮬레이션 · 약 28초) |
+|---|---|---|
+| 정상 3갈래 | 오탐 · 조작 · 체크포인트 | **0/600 (0.0 %, 상한 0.6362 %)** · 조작 28,800 · 체크포인트 244,800 · ARB_LOST 26,400 · NM_TX 116,000(awb=1 12,800 · rmr=1 34,000) · NM_RX 348,000 · ERROR_PASSIVE 1,600 |
+| 탐지 16종 | 탐지·격리·복구 · 이벤트 | **3,200/3,200 (100.0 %, 하한 99.8801 %)** · 격리 3,200 · 복구 3,200 · 이벤트 47,800 · 시행당 1~22건 |
+| CONTEND 4종 | 탐지 지연 · 이벤트/시행 | `arb_lost_not_retried` 100 ms·18 · `arb_winner_highest_id` 0·18 · `arb_lost_counts_tec` 0·22 · `arb_collision_allowed` 0·19 |
+| WAKE 3종 | 탐지 지연 · 이벤트/시행 | `awb_missing` 0·1 · `awb_sticky` 500·4 · `passive_wake_sets_awb` 100·3 |
+| PAYLOAD 5종 | 탐지 지연 · 이벤트/시행 | `rmr_bit_missing` 0·5 · `rmr_bit_stuck_rs` 600·16 · `src_id_wrong` 0·18 · `reserved_bits_nonzero` 0·18 · `payload_len_short` 0·18 |
+| RXERR 4종 | 탐지 지연 · 이벤트/시행 | `rx_error_not_counted` 0·22 · `rx_error_counts_tec` 0·22 · `rec_passive_not_entered` 300·19 · `rec_not_decrementing` 600·16 |
+| 한계 1종 | 표본 vs 관측 | **0/200 (상한 1.8845 %)** · 부하 표본 4,800(시행당 24) · 관측 변화 0 |
+| 대조 | 같은 시드 정상 대조 | **0/3,400 (상한 0.1129 %)** · 시행 다이제스트 200개 모두 다름(시나리오 17종 서로 다른 다이제스트) |
+| 카운터 합계 | 기준 → 결함 | ARB_LOST 224,400 → 230,400 · NM_TX 986,000 → 981,800 · NM_RX 2,958,000 → 2,945,400 · RM 재진입 0 → 3,600 · 타임아웃 0 → 400 · ERROR_PASSIVE 13,600 → 13,200 · NM_TX rmr=1 289,000 → 290,400 · awb=1 108,800 → 109,000 · 수동 기동 122,400 → 122,800 · 반복 종료 231,200 → 233,200 |
+| 게이트 | `gate_nm30.py` 5그룹 | **2,333/2,333 PASS** · model 193 · normal 158 · scenario 1,856 · contract 100 · replay 26 · 단위 테스트 121개 |
+
+핵심 교훈: ① **중재 패배는 출력으로만 보인다** — 패배 노드의 재시도 여부는 상태 키(NM 상태·오류 상태·TEC·REC·요청)에 흔적을 남기지 않고 그 스텝의 출력 줄(`ARB_LOST`·`TX`)에만 드러나므로 프레임 출력을 관측에 넣어야 잡힌다. ② **AWB 는 첫 프레임 한 번만** — 수동 기동에 AWB=1 을 세우는 결함과 활성 기동 비트를 지우지 않는 결함은 같은 비트 차이지만, 최근 `WAKE ... passive` 이력이 있는지를 같이 보면 갈린다. ③ **소스 ID·예약 비트·길이는 한 바이트안에서도 다음 노드의 동작을 바꾸지 않는다** — `src_id_wrong`·`reserved_bits_nonzero`·`payload_len_short` 는 NM 상태·카운터가 기준과 같아 상태만 보면 놓치고, 감독관의 프레임 비트 대조가 잡는다. ④ **RMR=1 은 RS 에서도 버스를 깨운다** — 비트 하나가 RM 재진입을 불러 경합 파동과 타임아웃까지 만든다(기준 타임아웃 0 → 결함 400). ⑤ **REC 는 쌓는 것만큼 깎이는 것을 봐야 한다** — 5버스트 160 에서 성공 수신 3번이면 157, 깎이지 않으면 160 에 남는다.
