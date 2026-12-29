@@ -3744,7 +3744,7 @@ python3 -m pytest tests/unit/test_nm_contention.py -q                           
 
 ② **탐지 지연 0 ms 10종 · 100 ms 2종 · 300 ms 1종 · 500 ms 1종 · 600 ms 2종** — `arb_lost_not_retried` 는 스텝 7 에 패배한 3노드가 주기를 넘겨 스텝 8 에 아무도 송신하지 않아 다음 스텝(800 ms)에 갈리고, `awb_sticky` 는 스텝 6 의 두 번째 A 프레임(RM)부터, `rmr_bit_stuck_rs` 는 스텝 13 의 첫 RS 프레임(B)부터, `rec_not_decrementing` 은 스텝 13 의 첫 성공 수신(REC 159 vs 160)부터 갈린다. `rec_passive_not_entered` 는 4번째 버스트ে REC 128 로 기준만 ERROR_PASSIVE 가 되는 스텝 10 에 드러난다.
 
-③ **RS 의 RMR=1 하나가 버스 전체를 RM 으로 되돌린다** — 기준은 스텝 13 에 모든 노드가 RS 로 내려가 B 프레임이 `cbv=00` 인데, 결함은 B 프레임이 `cbv=01` 이라 RS 의 A·C·D 가 그 자리에서 RM 으로 재진입한다(RM_REENTER 3). 다음 스텝부터 A·C·D 가 3-way 경합하고 그 RM 프레임(RMR=1)을 받은 B 가 다시 RM 으로 재진입해 16스텝 내내 경합 파동이 반복된다(스텝 13~28 16행 · 재진입 12건 · 중재 패배 66 → 82/시행 · 타임아웃 0 → 2/시행).
+③ **RS 의 RMR=1 하나가 버스 전체를 RM 으로 되돌린다** — 기준은 스텝 13 에 모든 노드가 RS 로 내려가 B 프레임이 `cbv=00` 인데, 결함은 B 프레임이 `cbv=01` 이라 RS 의 A·C·D 가 그 자리에서 RM 으로 재진입한다(RM_REENTER 3). 다음 스텝부터 A·C·D 가 3-way 경합하고 그 RM 프레임(RMR=1)을 받은 B 가 다시 RM 으로 재진입해 16스텝 내내 경합 파동이 반복된다(스텝 13~28 16행 · 재진입 12건 · 중재 패배 66 → 82/시행 · 타임아웃 0 유지(RM 프레임이 RS 타임아웃을 계속 갱신)).
 
 ④ **REC 160 과 성공 수신 3번 = 157** — RX_ERR 5버스트로 REC 32·64·96·128(스텝 10 PASSIVE)·160 이 된다. 스텝 12 에 깨어나 피어 3개 프레임을 받으면 REC 가 159·158·157 로 깎이는데, `rec_not_decrementing` 은 160 에 머문다. `rx_error_counts_tec` 는 같은 160 이 REC 가 아니라 TEC 로 쌓여 `ERR_PASSIVE tec=128` · TEC 160 이 된다.
 
