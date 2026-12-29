@@ -161,7 +161,7 @@ publish_ground_truth(frame)            # publish_ground_truth 설정 시에만
 5. **양자화를 숨기지 않는다.** 20 ms 제어 주기에서 3 ms 지연은 다음 틱 도착이다. `delay_ms` 는
    설정값이 아니라 실제 큐 체류 시간을 기록한다.
 
-증명: 같은 커밋에서 `pytest` 전부 통과 · 게이트 야간 시드 블록(232런)이 결정론적 · CI(py3.12,
+증명: 같은 커밋에서 `pytest` 전부 통과 · 게이트 야간 시드 블록(338런)이 결정론적 · CI(py3.12,
 mujoco 4.1.0)와 로컬(mujoco 4.0.1)의 certify 값이 숫자까지 동일(오탐 0/96, 감지 95/96, p95 0.66 s).
 
 ---
@@ -233,18 +233,22 @@ History 는 **이력이 미래를 바꾸지 않는다**는 성질(안전 코어�
 
 ---
 
-## 5. CI — 두 개의 문
+## 5. CI — 네 개의 문
 
 | 문 | 트리거 | 도는 것 | 실측 |
 |---|---|---|---|
-| 회귀 | `push`·`pull_request` | `pytest`(174) → `robot tests`(27) → 게이트 25런(`--seeds-scale 0.25 --rule point`) | 로컬 pytest 25 s + robot 9 s + gate 10 s · CI 런 43~67 s(설치 포함) |
-| 야간 증명 | `schedule`(KST 04:00)·`workflow_dispatch` | 게이트 232런(`--seeds-scale certify --rule bound`) — Wilson 95 % 구간 전체가 기준 통과 | 4/4 · 88.3 s(로컬) · CI 1m48s |
+| 회귀 | `push`·`pull_request` | `pytest`(5,242) → `robot tests`(27) → 게이트 PR 예산(`--rule unified --mode pr`) | 잡 **769 s** (2026-12-29 push 실행 · 설치 포함) |
+| 컨테이너 스모크 | `push`·`pull_request` | `docker compose --profile e2e` 프로브 1회 | 잡 **약 60~70 s** (2026-12-29 push 67 s · 2026-12-27 야간 79 s) |
+| 야간 E2E 판정 | `schedule`(KST 04:00)·`workflow_dispatch` | 흔들림 측정 → 컨테이너 프로브 **5회** → 판정·증적 | 잡 176 s · PASS 5/5 · 뮤턴트 4/5 포착 (2026-12-27 야간) |
+| 야간 증명 | `schedule`(KST 04:00)·`workflow_dispatch` | 게이트 **338런**(`--rule unified --mode nightly`: 오탐 96 · 감지 96 · 반응 73 · 콜드스타트 73) — Wilson 95 % 구간 전체가 기준 통과 | 잡 183 s · 게이트 자체 162.5 s · 4/4 PROVEN → CERTIFIED (2026-12-27 야간) |
 
-- 증적은 `reports/ci/`(gitignore) → `actions/upload-artifact@v4`(`if: always()`) →
+- 증적은 `reports/ci/`(gitignore) → `actions/upload-artifact@v7`(`if: always()`) →
   `experiments/ci_summary.py` 가 Job Summary 표로 접는다.
 - 야간은 **시드 고정 블록**이라 초록이면 내일도 초록이고, 빨강이면 안전 코어가 실제로 바뀐 것이다.
-- certify 시드 수는 Wilson 구간이 임계값을 통과할 수 있는 최소치에서 잡았다(96·96·20·20). 72·36
+- certify 시드 수는 Wilson 구간이 임계값을 통과할 수 있는 최소치에서 잡았다(96·96·73·73). 72·36
   으로는 `--rule bound` 가 구조적으로 통과 불가(0/72 상한 5.1 % > 5 %, 35/36 하한 85.8 % < 90 %).
+- 같은 `ci.yml` 안에 C++17 안전 모니터 잡(GoogleTest 30 · 약 21~23 s)이 있고, 별도 `static-analysis.yml` 이
+  push/PR 마다 정적 분석 게이트(cppcheck·ruff·mypy·bandit · 정적 분석 QA #1~#16 · 약 4분)를 돌린다.
 
 ---
 
@@ -272,9 +276,6 @@ History 는 **이력이 미래를 바꾸지 않는다**는 성질(안전 코어�
    `count_subscribers("/cmd_vel_in") >= 1` 과 첫 텔레메트리를 8 s 까지 기다린 뒤 시작한다.
 9. **CI 와 로컬의 mujoco 버전 차이(4.1.0 vs 4.0.1)** — certify 수치가 같았다. 물리 모델이 단순
    하고 접촉이 없어 해석적 해와 일치하기 때문. 버전을 README 에 적어 두는 이유이기도 하다.
-10. **GitHub App 권한 경계** — `.github/workflows/` 는 별도 `workflows` 권한이 필요하다. 이
-    저장소의 앱 설치에는 그 권한이 없어, 워크플로 파일은 사용자가 웹에서 커밋하고 나머지를 그
-    위에 얹는 방식으로 진행했다. 자동화가 조용히 실패하는 대신 경계를 기록해 둔다.
 
 ---
 

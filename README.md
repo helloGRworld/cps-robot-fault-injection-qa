@@ -1,17 +1,17 @@
 # CPS Robot Fault-Injection QA
 
-**로봇/CPS 장애 주입 QA · 무선 펌웨어 SIL/통계 검증 · C++17 GTest 안전 모니터**
-*Deterministic fault injection for mobile robots — measure where a live link breaks the mission, then gate every commit on it.*
+**결정론적 장애 주입 · 통계 기반 CI 게이트 · 경계값 검증 — 차량 SW · 무선 펌웨어 · 로봇/CPS · C++17 안전 모니터**
+*Deterministic fault injection, statistical CI gates, and boundary-value verification across vehicle SW, wireless firmware, robot/CPS, and a C++17 safety monitor.*
 
 [![CI](https://github.com/helloGRworld/cps-robot-fault-injection-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/helloGRworld/cps-robot-fault-injection-qa/actions/workflows/ci.yml)
 
-## 30초 요약 (면접관용)
+## 요약
 
-ROS2 + MuJoCo 모바일 로봇에 통신·센서 장애를 **파라미터가 있는 결정론적 테스트 케이스**로 주입해
-미션이 무너지는 경계를 숫자로 찾고, 그 숫자를 CI 게이트로 고정한다. 같은 원칙을 무선 펌웨어
-SIL(레이어·전원·로밍·OTA·HIL·릴리스 통계)과 Physical AI(Real-to-Sim 경계·안전 감시·드리프트),
-차량 SW(가상 CAN·UDS·E2E·OTA·SecOC·DEM·DoIP)로 넓혔고, 같은 안전 규칙을 C++17 + GoogleTest
-미니 모듈로도 구현했다.
+차량 ECU·무선 펌웨어·모바일 로봇·안전 모니터 공통의 문제 — 통신·센서 장애를 **파라미터가 있는 결정론적
+테스트 케이스**로 주입해 시스템이 무너지는 경계를 숫자로 찾고, 그 숫자를 통계 기반 CI 게이트로 고정한다.
+같은 방법론(결정론적 장애 주입 · 경계값 검증 · 통계 게이트)을 네 축에 적용했다 — 차량 SW(가상 CAN·UDS·E2E·OTA·SecOC·DEM·DoIP),
+무선 펌웨어 SIL(레이어·전원·로밍·OTA·HIL·릴리스 통계), 로봇/CPS(ROS2 + MuJoCo, Physical AI Real-to-Sim 경계·안전 감시·드리프트),
+C++17 + GoogleTest 안전 모니터(같은 안전 규칙을 상태기계로).
 
 > **구분**: 무선 FW QA 파트는 현업 경험을 바탕으로 한 내용(실장비 수치 없이 합성 스트림으로 검증한 통계 편 포함)이고, 로봇·Physical AI·ROS2/MuJoCo 파트와 차량 SW QA 파트는 현업이 아닌 개인 스터디에서 시뮬레이션으로 직접 구현·검증해 정리한 학습 기록이다. 차량 SW QA 는 실차·ECU·CANoe·AUTOSAR·ISO 26262 인증이 아니라 표준 라이브러리 합성 시뮬레이션 모델 기반 결과다.
 
@@ -23,13 +23,13 @@ SIL(레이어·전원·로밍·OTA·HIL·릴리스 통계)과 Physical AI(Real-t
 
 | 영역 | 핵심 기법 | 대표 정량 결과 | 모듈 경로 |
 |---|---|---|---|
+| 차량 SW QA #1~#27 (합성 시뮬레이션 · 개인 학습 — 실차·ECU·CANoe·AUTOSAR·ISO 26262 인증 아님) | 가상 CAN·UDS(세션·SecurityAccess·DTC·재프로그래밍·방화벽·0x2F/0x31·0x3E)·E2E·OTA A/B·SOME/IP·SOME/IP-SD·전원 상태기·gPTP·HIL 센서 플라우지빌리티·FTTI·플레이키 ddmin·크로스 도메인·SecOC CMAC·DEM 이벤트 메모리·DoIP 라우팅·차량 식별 | 시나리오 **352종** · 탐지 **63,400/63,400 (100.0 %)** · 게이트 **24,702/24,702 PASS** · 단위 테스트 **3,748** · 정상 오탐 **0/14,400** · 같은 시드 대조 오탐 **0/69,000** · 의도된 한계 24종 | `experiments/vehicle_sw/` |
 | 로봇 통신 장애 주입 QA | ROS2 + MuJoCo 폐루프, 시드 고정 지연·유실·핸드오버·버스트·드리프트 프로파일, RF 시나리오 01~06 | 기준선 4 s **1.1686 m** · 핸드오버 최대 간격 **900 ms**·오탐 정지 1회 · 버스트 연속 유실 **6**·정지 3회 · 드리프트 odom rms **46.4 mm**(물리 bit 동일) · 묵은 명령 재생 1건(0.163 m) → 가드 **0건**(0.007 m) | `sim/` · `fault_injector/` · `tests/scenarios/` |
 | 회귀 게이트 · 뮤테이션 | 세 값 판정(PROVEN/REFUTED/UNDECIDED), Wilson 95 % 구간, 고정 시드 접두 블록, 뮤턴트 주입 | 오탐 ≤ 5 % · 감지 ≥ 90 % · 반응 p95 ≤ 0.75 s · 콜드스타트 ≤ 1 cm · 뮤턴트 **8/8 killed** · 야간 338런 **CERTIFIED** (0/96 · 95/96 · 0/73 ×2 PROVEN) | `experiments/gate.py` · `gate_verdict.py` · `mutants.py` · `qa/gate_policy.json` |
 | CI · 야간 E2E 판정 | 컨테이너 프로브 5회 반복, 실측 지터 문턱, 실패를 회귀/오탐으로 분리, 증적 보존 정책 | 뮤턴트 **4/5** 포착 · 지터 p99 **2.95 ms** → 문턱 2.108 s · 증적 **18,300 → 1,105 B(94 % 절감)** · pytest 5,242 · robot 27 | `experiments/nightly_gate.py` · `jitter_probe.py` · `e2e_artifacts.py` · `.github/workflows/ci.yml` |
 | 안전 기본값 계약 · 간헐 실패 격리 | 기본값 스냅샷 + 상태기계 실주행 계약 검사, 격리 목록 6규칙 | 계약 검사 **8/8**(검출) · 뮤턴트 **8/8** · 14밤 빨간불 **9 → 4밤** · 회귀 은폐 **0건** | `experiments/default_contract.py` · `quarantine.py` · `contracts/safety_defaults.json` |
 | 무선 FW QA #1~#14 | 4계층·해제 순서·재키잉 PN·저전력 GTK·로밍 시뮬레이터, STRIDE/TARA 28위협, 72 h 소크, RF 혼잡, 호스트 버스/로그 동기, HIL 자동화, OTA·시큐어부트, 윌슨 CI 게이트 | Kr00k류 제로키 프레임 **9,347 → 0** · OTA 브릭 **0/2000** · 72 h × 3시드 **216 device-hours** · HIL 재시도 한도 0.2 % → **730 ms** · 윌슨 게이트 0/189 → **20.3분**에 2.0 % 증명 | `experiments/wireless/wireless-layer-qa/` · `experiments/wireless/day6`~`day14/` |
 | 무선 FW QA #16~#32 (순차 검정·과대산포·드리프트 가드) | Lan-DeMets OBF/Pocock alpha spending, SPRT, always-valid e-value, Bonferroni/Holm/BH(FDR), 베타-이항 과대산포, 계층 EB 수축 ρ̂·EB-X, 적응 소비, 드리프트 가드·수준 돌출 통계 | 무보정 8회 열람 경계 오탐 **15.6 %** → OBF **2.3 %**(평균 380.3런, 50.3 % 절감) · Pocock **2.1 %**(312.7런, 59.1 % 절감) · M=12 경계 FWER 61.5 → **2.4 %** · #32 `EB_X_ACDGLRS` 5/8 — G2 **1.92 %** · G3 **0.74 %** · B1 **90.32 %** · B4 **73.42 %** · 통합 오탐 **0.72 %** · 검출 **42.72 %** (합성 스트림 9시나리오 × 30,000회) | `experiments/wireless/day16`~`day32/` |
-| 차량 SW QA #1~#27 (합성 시뮬레이션 · 개인 학습 — 실차·ECU·CANoe·AUTOSAR·ISO 26262 인증 아님) | 가상 CAN·UDS(세션·SecurityAccess·DTC·재프로그래밍·방화벽·0x2F/0x31·0x3E)·E2E·OTA A/B·SOME/IP·SOME/IP-SD·전원 상태기·gPTP·HIL 센서 플라우지빌리티·FTTI·플레이키 ddmin·크로스 도메인·SecOC CMAC·DEM 이벤트 메모리·DoIP 라우팅·차량 식별 | 시나리오 **352종** · 탐지 **63,400/63,400 (100.0 %)** · 게이트 **24,702/24,702 PASS** · 단위 테스트 **3,748** · 정상 오탐 **0/14,400** · 같은 시드 대조 오탐 **0/69,000** · 의도된 한계 24종 | `experiments/vehicle_sw/` |
 | Physical AI QA #17~#21 | Real-to-Sim 경계 재구성, SysID·도메인 랜덤화·능동 탐색, 비선형(LuGre·백래시) 부분 관측, 감시 포함 DR, 드리프트 EWMA/CUSUM/EKF, 제약 CEM(라그랑주 승수) | 경계 커버리지 **79.6 %**(1,200회) · TTC+워치독 충돌 **0/40** · 이분법 PASS 145/160 중 **120(75 %)이 회귀** · A-최적 SysID **0.068 %** · 비선형 보정 DR **92.0 %** · 드리프트 감지 **100 %**·정상 오탐 0 · 재보정 성공률 56.0 → **69.6 %** · 평균 위반율 2.83 → **1.83 %** | `experiments/physical_ai/` |
 | C++17 안전 모니터 | 워치독 timeout, 관절 한계(위치·속도·토크), 접촉 디바운스 + 히스테리시스, E-stop 래치 & 안전 리셋, NaN/역행 입력 감지 | GoogleTest **30 passed** (2 suites) — 경계값 허용, 단발 노이즈 무시, 지속 위반만 트립, 위반이 살아 있으면 reset 거부 | `cpp/safety_monitor/` |
 
@@ -50,29 +50,30 @@ ctest --test-dir cpp/safety_monitor/build --output-on-failure
 
 ## 1. 개요
 
-모바일 로봇의 필드 장애는 대개 "기능이 틀렸다"가 아니라 **통신이 흔들릴 때 시스템이 어떻게
-버티는가**에서 갈린다. 무선 구간의 지연 스파이크, 패킷 유실, 재결합(rejoin) 상황에서 로봇은
-토픽을 놓치고, 옛 명령을 다시 실행하고, 위치 추정이 조용히 틀어지고, 결국 미션을 실패한다.
-문제는 이 장애를 실기에서 재현하기가 거의 불가능하다는 것이다 — 발생 시점이 비결정적이고,
+차량 ECU·무선 펌웨어·모바일 로봇·안전 모니터의 필드 장애는 대개 "기능이 틀렸다"가 아니라 **통신·센서·전원이
+흔들릴 때 시스템이 어떻게 버티는가**에서 갈린다. 지연 스파이크, 패킷 유실, 재결합(rejoin), 세션·전원
+전환 상황에서 시스템은 명령을 놓치고, 옛 명령을 다시 실행하고, 위치 추정이 조용히 틀어지고, 결국 미션을
+실패한다. 문제는 이 장애를 실기에서 재현하기가 거의 불가능하다는 것이다 — 발생 시점이 비결정적이고,
 재현하려면 필드에 나가야 하고, 재현됐다는 증거도 남기기 어렵다.
 
 범위를 먼저 밝혀 둔다 — 무선 FW QA 파트는 현업 경험을 바탕으로 한 내용(실장비 수치 없이 합성 스트림으로 검증한 통계 편 포함)이고, 로봇·Physical AI·ROS2/MuJoCo 파트는 현업이 아닌 개인 스터디에서 시뮬레이션으로 직접 구현·검증해 정리한 학습 기록이다. 차량 SW QA 파트도 실차·ECU·CANoe·AUTOSAR·ISO 26262 인증이 아닌 표준 라이브러리 합성 시뮬레이션 모델 기반 개인 학습 기록이다.
 
-이 프로젝트는 그 지점을 뒤집는다.
+이 프로젝트는 그 지점을 뒤집는다 — 장애를 **파라미터가 있는 결정론적 테스트 케이스**로 주입해 성능이
+무너지는 지점(**경계값**)을 **측정 가능한 수치**로 찾고, 그 수치를 통계 게이트로 CI 에 고정한다.
 
-> 로봇을 시뮬레이션(MuJoCo + ROS2)에 올려 두고, 통신·센서 장애를 **파라미터가 있는 결정론적
-> 테스트 케이스**(지연 200 ms ± 50 ms, 유실 5 %, 0.8 s 단절 …)로 주입해, 미션 성능이 무너지는
-> 지점을 **측정 가능한 수치**로 찾아낸다.
-
-- **로봇 코드는 고치지 않는다.** 주입기는 제어기와 로봇 사이의 토픽 경로에만 끼어든다.
+- **대상 코드는 고치지 않는다.** 주입기는 경계 계층(제어기와 로봇 사이의 토픽 경로, 전송·레이어 경계)에만 끼어든다.
 - **같은 커밋·같은 시드면 같은 숫자**가 나온다. 안전 판정은 시뮬레이션 시계만 본다.
 - **증거가 남는다.** 모든 실행이 시드·파라미터·궤적·이벤트 로그와 JUnit XML 을 남긴다.
 - **rclpy 없이도 전부 돈다.** 안전 코어는 stdlib 만 쓰고, CI 는 ROS2 없이 단위·폐루프·프로토콜
   계약을 검사한다. 실제 ROS2 흐름은 컨테이너 프로브가 확인한다.
 
+> 로봇 예시 — 로봇을 시뮬레이션(MuJoCo + ROS2)에 올려 두고, 통신·센서 장애를 파라미터가 있는 결정론적
+> 테스트 케이스(지연 200 ms ± 50 ms, 유실 5 %, 0.8 s 단절 …)로 주입해 미션 성능이 무너지는 지점을
+> 측정 가능한 수치로 찾아낸다. 같은 방법론을 차량 SW·무선 펌웨어 SIL·C++17 안전 모니터에 옮겼다.
+
 ---
 
-## 2. 무엇을 검증하는가 — 5+1 시나리오 (실측)
+## 2. 로봇/CPS 축 — 통신 장애 주입 5+1 시나리오 (실측)
 
 시나리오는 Robot Framework 문장으로 남고, 판정은 각 스위트의 `Should Be ...` 가 한다. 아래 숫자는
 `python3 -m robot tests` 로 그대로 재현된다(0.3 m/s · 하트비트 100 ms · Watchdog 500 ms).
@@ -129,7 +130,7 @@ python3 -m pytest -q                                   # 단위·폐루프·실�
 python3 -m robot tests                                 # 스모크 + 시나리오 — 27 passed
 python3 -m sim.ros2_bridge --demo watchdog             # Watchdog 자동 정지·복귀
 python3 -m fault_injector.proxy_node --demo handover   # 오탐 정지 재현 (기준선과 나란히 출력)
-python3 experiments/gate.py --seeds-scale 0.25 --rule point   # CI 게이트와 같은 25런 · 4/4
+python3 experiments/gate.py --rule unified --mode pr          # CI 게이트와 같은 PR 예산 25런 · PROVISIONAL
 python3 reports/generate_report.py                     # 5시나리오 궤적·지연 PNG + 단일 HTML 리포트
 
 # C++17 + GoogleTest 안전 모니터 — 30 passed
@@ -144,7 +145,8 @@ python3 experiments/physical_ai/bottlenecks.py --json reports/physical-ai-day17/
 python3 experiments/physical_ai/gate.py --json reports/physical-ai-day17/run.json   # 16/16 GREEN
 ```
 
-차트 PNG 는 각 실험 폴더의 `gen_charts.py` 가 만들고 `reports/` 아래 `*.png` 는 gitignore 대상이다.
+차트 PNG 는 무선 실험 폴더(`experiments/wireless/day*`)의 `gen_charts.py` 가 만들고, 로봇 5시나리오 리포트의
+차트는 `reports/generate_report.py` 가 만든다. `reports/` 아래 `*.png` 는 gitignore 대상이다.
 
 ### 4.3 Docker — 실환경 ROS2 와 E2E
 
@@ -169,12 +171,12 @@ docker compose -f docker/docker-compose.yml --profile e2e run --rm e2e
 `probe.json`(판정 값) · `timeline.jsonl`(발견·주행·E-Stop·해제·판정의 시각) ·
 `topics.json`(그 시점 ROS2 그래프) · `env.json`(ROS_DISTRO·RMW·DOMAIN_ID·CPU).
 
-### 4.4 CI — 세 개의 문
+### 4.4 CI — 네 개의 문
 
 | 문 | 트리거 | 도는 것 | 실측 |
 |---|---|---|---|
 | 회귀 | `push`·`pull_request` | `pytest`(5,242) → `robot tests`(27) → 게이트 25런 | 회귀 잡 **817 s** (2026-12-27 push 실행) |
-| 컨테이너 스모크 | `push`·`pull_request` | `docker compose --profile e2e` 프로브 1회 | 잡 **60 s** |
+| 컨테이너 스모크 | `push`·`pull_request` | `docker compose --profile e2e` 프로브 1회 | 잡 **약 60~70 s** (2026-12-29 push 67 s) |
 | 야간 E2E 판정 | `schedule`(KST 04:00)·수동 | 흔들림 측정 → 컨테이너 프로브 **5회** → 판정·증적 | **PASS 5/5** · 뮤턴트 **4/5** 포착 |
 | 야간 증명 | `schedule`(KST 04:00)·수동 | 게이트 **338런**(오탐 96 · 감지 96 · 지연 73 · 콜드스타트 73) · 세 값 판정 전부 PROVEN | **4/4 PROVEN → CERTIFIED** · 84.6 s |
 
@@ -212,6 +214,8 @@ docker compose -f docker/docker-compose.yml --profile e2e run --rm e2e
 리포트가 데이터에서 계산한 문장의 예: "지터의 평균 지연은 125 ms 로 핸드오버 94 ms 보다 크지만
 p95 는 400 vs 620 ms — **정지를 가른 것은 평균이 아니라 꼬리**다."
 
+로봇 QA #22~#35(World Action Model 예측 잔차 감시·온라인 캘리브레이션·적응 리드 타임·드리프트 재동결·큰 계단 기준선 승격)와
+정적 분석 QA #1~#16(`experiments/static_analysis/` — cppcheck·ruff·mypy·bandit CI 게이트)을 포함한
 무선 FW QA · Physical AI QA · 차량 SW QA 의 전체 실측 표와 모델 가정은 **[experiments/README.md](experiments/README.md)**
 와 각 모듈 README 에 정리했다.
 
@@ -231,14 +235,15 @@ cps-robot-fault-injection-qa/
 │   ├── keywords/ · resources/ RF 커스텀 키워드 · 공용 변수
 ├── experiments/               게이트·리플레이·뮤턴트·비용·PokéWorld
 │   ├── wireless/              무선 FW QA #1~#14·#16~#32 SIL 시뮬레이터와 통계 게이트
-│   ├── physical_ai/           피지컬 AI QA #17~#21 (경계·SysID·DR·드리프트·제약 재보정)
-│   └── vehicle_sw/            차량 SW QA #1~#27 (가상 CAN·UDS·E2E·OTA·SecOC·DEM·DoIP — 합성 시뮬레이션)
+│   ├── physical_ai/           피지컬 AI QA #17~#21 + 로봇 QA #22~#35 (경계·SysID·DR·드리프트 감지·재동결·기준선 승격)
+│   ├── vehicle_sw/            차량 SW QA #1~#27 (가상 CAN·UDS·E2E·OTA·SecOC·DEM·DoIP — 합성 시뮬레이션)
+│   └── static_analysis/       정적 분석 QA #1~#16 — cppcheck·ruff·mypy·bandit CI 게이트 (결함 샘플·래칫·억제 대장·뮤테이션 비교)
 ├── cpp/safety_monitor/        C++17 + GoogleTest 안전 감시 미니 모듈 (헤더·구현·테스트·README)
 ├── qa/ · contracts/           게이트 정책 · 격리 목록 · 타이밍 예산 · 실행 비교(regression_diff.py) · 안전 기본값 계약
 ├── reports/                   리포트 생성기 + 산출물(gitignore)
 ├── docker/                    Dockerfile · compose · e2e/ (실환경 프로브·실행 스크립트)
 ├── docs/ARCHITECTURE.md       계약·결정론·검증 설계·트러블슈팅
-└── .github/workflows/ci.yml   회귀 + 야간 증명
+└── .github/workflows/         ci.yml(회귀·컨테이너 스모크·야간 E2E 판정·야간 증명) · static-analysis.yml(정적 분석)
 ```
 
 ---
@@ -267,7 +272,7 @@ cps-robot-fault-injection-qa/
 
 ---
 
-## 8. 면접용 핵심 포인트
+## 8. 핵심 설계 포인트
 
 1. **문제를 "재현 불가"에서 "파라미터가 있는 케이스"로 바꿨다.** 시드·시뮬레이션 시계·전송 shim
    세 가지로 비결정적 필드 장애를 CI 에서 도는 결정론적 검사로 만들었다.
@@ -302,9 +307,10 @@ cps-robot-fault-injection-qa/
 - 무선 링크 자체(802.11 재전송·로밍 시간)는 재현하지 않는다 — 애플리케이션 계층 주입과 프로파일
   파라미터로 근사한다.
 - 스텁 E2E 는 QoS 를 집행하지 않고 상수만 고정한다(실제 동작은 컨테이너).
-- 실기 하드웨어 검증은 다음 단계다. 브리지의 `ROS2BridgeNode` 가 그 자리를 비워 두었다.
-- 무선 FW QA · Physical AI QA · 차량 SW QA 실험은 결정론적 시뮬레이터 모델의 결과다 — 어느 모델을 가정했는지
-  각 모듈 README 에 적었고, 실기 측정값과 구분해 읽어야 한다. `cpp/safety_monitor` 도 순수 상태기계
+- 로봇/CPS 축의 실기 하드웨어 검증은 다음 단계다. 브리지의 `ROS2BridgeNode` 가 그 자리를 비워 두었다.
+- 무선 FW QA 실험은 현업 경험을 바탕으로 한 합성 스트림 검증이다 — 실장비 측정값이 아니라 결정론적
+  스트림 모델의 결과다. 로봇·Physical AI·차량 SW 실험은 개인 학습 시뮬레이터 모델의 결과로, 어느 모델을
+  가정했는지 각 모듈 README 에 적었고 실기 측정값과 구분해 읽어야 한다. `cpp/safety_monitor` 도 순수 상태기계
   코어이며 실기 드라이버·RT 스케줄러 통합은 범위 밖이다.
 
 ---

@@ -1,6 +1,6 @@
 # experiments — 재현 가능한 QA 실험
 
-> **구분**: 무선 FW QA 파트는 현업 경험을 바탕으로 한 내용(실장비 수치 없이 합성 스트림으로 검증한 통계 편 포함)이고, 로봇·Physical AI·ROS2/MuJoCo 파트는 현업이 아닌 개인 스터디에서 시뮬레이션으로 직접 구현·검증해 정리한 학습 기록이다.
+> **구분**: 무선 FW QA 파트는 현업 경험을 바탕으로 한 내용(실장비 수치 없이 합성 스트림으로 검증한 통계 편 포함)이고, 로봇·Physical AI·ROS2/MuJoCo 파트는 현업이 아닌 개인 스터디에서 시뮬레이션으로 직접 구현·검증해 정리한 학습 기록이다. 차량 SW QA 파트도 개인 스터디에서 표준 라이브러리 합성 시뮬레이션 모델로 구현·검증한 기록이다.
 
 시나리오(`tests/scenarios/`)가 **고정하는** 판정과 별개로, 여기 있는 스크립트는 "이 결론이
 우연인가, 구조인가"를 재는 실험이다. 모두 저장소 루트에서 실행하고, 산출물은 `reports/`
@@ -1875,7 +1875,7 @@ python3 experiments/vehicle_sw/can_fault_injection/gate_can01.py \
 python3 -m pytest tests/unit/test_can_fault_injection.py -q                # 29 passed
 ```
 
-차량 도메인 포트폴리오의 첫 실험이다. 실제 차량·ECU·CANoe/CAPL·HIL 없이 표준 라이브러리만으로 가상 CAN 버스와 DBC 신호 코덱(리틀 엔디안 Intel · 빅 엔디안 Motorola · 부호 있는 2의 보수 · 스케일·오프셋 · 물리값 범위 · CRC-8/SAE-J1850 · Alive Counter mod 16)을 만들고, 차량 제어 프레임 3개(VEH_DYN 0x120 10 ms · VEH_TQ 0x121 20 ms · VEH_BRK 0x122 20 ms, 신호 13개)에 결함 7종을 고정 시드(SplitMix64 · 20261225+)로 주입해 수신측 Fail-safe 모니터의 탐지율·오탐률·탐지 지연(ms)·Fail-safe 진입 시점을 실측했다. 정상 트래픽은 200회 × 5,000 ms(가상 시간) = 200,000프레임, 결함 시나리오는 각 200회(첫 결함 프레임 예정 시각 500 ms 고정)다.
+차량 도메인 시리즈의 첫 실험이다. 실제 차량·ECU·CANoe/CAPL·HIL 없이 표준 라이브러리만으로 가상 CAN 버스와 DBC 신호 코덱(리틀 엔디안 Intel · 빅 엔디안 Motorola · 부호 있는 2의 보수 · 스케일·오프셋 · 물리값 범위 · CRC-8/SAE-J1850 · Alive Counter mod 16)을 만들고, 차량 제어 프레임 3개(VEH_DYN 0x120 10 ms · VEH_TQ 0x121 20 ms · VEH_BRK 0x122 20 ms, 신호 13개)에 결함 7종을 고정 시드(SplitMix64 · 20261225+)로 주입해 수신측 Fail-safe 모니터의 탐지율·오탐률·탐지 지연(ms)·Fail-safe 진입 시점을 실측했다. 정상 트래픽은 200회 × 5,000 ms(가상 시간) = 200,000프레임, 결함 시나리오는 각 200회(첫 결함 프레임 예정 시각 500 ms 고정)다.
 
 | 시나리오 | 메시지 (주기) | 탐지율 | 지연 중앙 ms (min~max) | 진입 프레임 | 사유 |
 |---|---|---|---|---|---|
