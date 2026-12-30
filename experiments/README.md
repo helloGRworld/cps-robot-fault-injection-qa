@@ -3762,3 +3762,36 @@ python3 -m pytest tests/unit/test_nm_contention.py -q                           
 | 게이트 | `gate_nm30.py` 5그룹 | **2,333/2,333 PASS** · model 193 · normal 158 · scenario 1,856 · contract 100 · replay 26 · 단위 테스트 121개 |
 
 핵심 교훈: ① **중재 패배는 출력으로만 보인다** — 패배 노드의 재시도 여부는 상태 키(NM 상태·오류 상태·TEC·REC·요청)에 흔적을 남기지 않고 그 스텝의 출력 줄(`ARB_LOST`·`TX`)에만 드러나므로 프레임 출력을 관측에 넣어야 잡힌다. ② **AWB 는 첫 프레임 한 번만** — 수동 기동에 AWB=1 을 세우는 결함과 활성 기동 비트를 지우지 않는 결함은 같은 비트 차이지만, 최근 `WAKE ... passive` 이력이 있는지를 같이 보면 갈린다. ③ **소스 ID·예약 비트·길이는 한 바이트안에서도 다음 노드의 동작을 바꾸지 않는다** — `src_id_wrong`·`reserved_bits_nonzero`·`payload_len_short` 는 NM 상태·카운터가 기준과 같아 상태만 보면 놓치고, 감독관의 프레임 비트 대조가 잡는다. ④ **RMR=1 은 RS 에서도 버스를 깨운다** — 비트 하나가 RM 재진입을 불러 경합 파동과 타임아웃까지 만든다(기준 타임아웃 0 → 결함 400). ⑤ **REC 는 쌓는 것만큼 깎이는 것을 봐야 한다** — 5버스트 160 에서 성공 수신 3번이면 157, 깎이지 않으면 160 에 남는다.
+
+## 98. 중앙값 로버스트 배경 산포 + 이른 열람 앵커(Pocock) — B5 4.17 → 89.50 % · G2 여유 0.06 → 0.75 %p · EB_X_ACDGLRS_AR_RA_RM 7/8 (무선 FW QA #35)
+
+```bash
+python3 experiments/wireless/day35/robust_early.py --reps 30000 --only scn --json reports/wireless-day35/part_scn.json
+python3 experiments/wireless/day35/robust_early.py --reps 30000 --only prof,drift --json reports/wireless-day35/part_prof_drift.json
+python3 experiments/wireless/day35/robust_early.py --reps 30000 --only burst,ramp --json reports/wireless-day35/part_burst_ramp.json
+python3 experiments/wireless/day35/robust_early.py --reps 30000 --only sw_a --json reports/wireless-day35/part_sw_a.json
+python3 experiments/wireless/day35/robust_early.py --reps 30000 --only sw_b --json reports/wireless-day35/part_sw_b.json
+python3 experiments/wireless/day35/robust_early.py --reps 30000 --only sw_c --json reports/wireless-day35/part_sw_c.json
+# 여섯 조각을 run.json 으로 합친 뒤
+python3 experiments/wireless/day35/gate35.py --from-json reports/wireless-day35/run.json \
+    --json reports/wireless-day35/gate.json --txt reports/wireless-day35/gate-run.txt   # 62/96칸 · 0/12 GREEN · 계약 16/16
+python3 -m pytest tests/unit/test_robust_early.py -q                                    # 24 passed
+```
+
+#34 의 7/8(`EB_X_ACDGLRS_AR_RA`)에서 남은 빨간 칸은 savings(10.20 %) 하나, 맨 아래 칸은 B5(3개 지표 급성 5 % 회귀, 4.17 %)·G2 여유 0.06 %p 였다. #35 는 **수준 돌출 인정의 배경 산포 두 개(시간 `yt` · 교차 `yc`)를 후보를 뺀 11열의 중앙값**으로 바꾸고(같은 비율 격자 i.i.d. 앙상블에서 q99 재보정) **배경 수준 문턱을 1.0 → 0.75 %** 로 낮췄으며, **0.5 % 격자에서 소비 곡선만 Pocock(또는 Kim–DeMets 1.5·2.0)으로 바꾼 이른 열람 앵커 경계표**를 열람 2..6 에 겹쳤다(직전 열람에서도 같은 열이 수준 돌출 인정일 때만 — 지속 조건). B5 가 안 잡힌 까닭은 #22 `cross_dispersion_excl` 의 trim=1 평균(9열)이 회귀 열 둘 중 하나를 남겨 교차 산포를 부풀리기 때문이다(열람 6: `yc` 조건 통과 0.2 % vs `yt` 99.3 % · `own` 96.1 % · `bg` 97.9 %).
+
+| 무선 #35 (30,000회 · 시드 20261223+ · 합성 스트림) | #34 RA | **RM (추천)** | RM_EA (이른 앵커) | 기준 |
+|---|---|---|---|---|
+| α edge G1 | 0.22 | 0.22 | 0.25 | ≤ 2.5 % |
+| α norm G0 | 0.23 | 0.23 | 0.35 | ≤ 1.0 % |
+| α drift G2 | 2.44 | **1.75** | 2.53(표시 2.5) | ≤ 2.5 % |
+| α burst G3 | 1.12 | 1.17 | 2.22 | ≤ 2.5 % |
+| miss 급성 B1 | 1.49 | 1.37 | 1.23 | ≤ 5 % |
+| miss 점진 B4 | 5.07 | 4.72 | 4.79 | ≤ 10 % |
+| 오귀인 B3 | 0.29 | 0.33 | 0.75 | ≤ 5 % |
+| savings | 10.20 ✗ | 12.34 ✗ | 18.23 ✗ | ≥ 20 % |
+| 점수 | 7/8 | **7/8** | 7/8 | |
+
+① **B5 4.17 → 89.50 % (+85.33 %p) · 평균 런 741.3 → 593.8** — 중앙값 교차 산포가 회귀 열 둘을 무시한다(열람 6 회귀 열 통과 0.2 → 92.7 %). B1 98.63 · B4 95.28 · B2 77.77. ② **배경 수준 문턱 1.0 %(#34 값)로는 G2 3.65 % 빨간불**(BG100 6/8 · B5 96.15) — 0.75 % 가 드리프트 스트림을 수준 인정에서 빼 G2 를 1.75 %(여유 0.75 %p)로 지킨다. 0.5 % 는 너무 조여 B1 91.03 · B4 78.58 · B5 23.38. ③ **이른 앵커(0.5 % Pocock `[3,4,4,5,5,6,9,12]` · ρ 최상단 `[4,6,7,11,14,18,30,53]` · Kim–DeMets 1.5 `[4,4,5,5,6,7,9,12]` · 2.0 `[4,5,5,6,6,7,9,11]`)**: 절감 12.34 → 18.23 %(+5.89 %p · B1 평균 런 426.8 → 322.7 · B5 593.8 → 461.7 · 이른 앵커 스트림 B1 64.2 % · B5 65.1 %) 지만 G2 2.53(한계선) · G3 2.22. 지속 조건을 빼면 절감 25.14 지만 G2 4.89 · G3 7.25(6/8). KD2 이른 곡선은 G2 2.23 · G3 1.68 · 절감 17.28, 열람 ≤3 은 G2 2.12 · G3 1.27. ④ **게이트 12규칙 62/96칸 · 0/12 GREEN · 7/8 셋(RA · RM · RM_EA) · 6/8 하나(AR) · 5/8 다섯** · i.i.d. 30/36 · 비정상 32/60 · 계약 16/16 · 단위 테스트 24개. ⑤ 스윕: 범위 off B5 3.99 → both 89.50 · q995 B5 92.79 · 드리프트 σ0.30 2.06(= #34 2.06) · 버스트 λ0.30 2.69(= 2.69) · 램프 8 % 95.38(#34 95.00) · 12 % 99.06. ⑥ 참고 행: RM_YC 7/8(89.41) · RM_TRIM2 7/8(85.68) · RM_Q95 7/8(76.46) · EA_U4 7/8(17.26) · KD15 7/8(17.60).
+
+핵심 교훈: **중앙값은 G2 를 먼저 엿본다** — 중앙값만 씌우면 B5 가 96 % 로 오르지만 G2 도 2.44 → 3.65 로 오른다(드리프트에서도 위쪽 절반을 버려 조용 조건이 풀린다). **배경 수준 문턱을 0.75 % 로** 내려 드리프트 스트림을 수준 인정에서 빼면 둘 다 잡힌다. **이른 앵커는 지속 조건과 함께** — 같은 열이 직전 열람에서도 수준 돌출 인정을 받았을 때만 겹치면 G2 이른 앵커가 11.3 → 1.3 % 로 줄고 G3 7.25 → 2.22. 8/8 은 아직이다 — savings 20 % 와 G2 2.5 % 사이의 맞바꿈이 남았다.
