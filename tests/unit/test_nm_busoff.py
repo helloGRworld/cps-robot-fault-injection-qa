@@ -281,7 +281,7 @@ def test_title_shape() -> None:
     assert MD.TITLE.startswith("차량 SW QA #29: ")
     assert 35 <= len(MD.TITLE) <= 45
     assert "[" not in MD.TITLE and "]" not in MD.TITLE
-    for banned in ("TEO", "피클", "블루밍", "비서실", "면접", "포트폴리오"):
+    for banned in ("면접", "포트폴리오", "이력서", "블로그", "티스토리"):
         assert banned not in MD.TITLE
 
 
