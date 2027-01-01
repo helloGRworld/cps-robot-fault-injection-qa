@@ -3922,3 +3922,37 @@ python3 experiments/physical_ai/day39/pv_rollback.py --json reports/physical-ai-
 python3 experiments/physical_ai/day39/gate39.py --json reports/physical-ai-day39/run.json --out reports/physical-ai-day39/gate.json   # 52/52 GREEN
 python3 -m pytest tests/unit/test_pv_rollback.py -q                                                  # 22 passed
 ```
+
+---
+
+## 103. CAN FD 오류 속박 — TEC/REC·BUS_OFF 복구·ESI·29비트 확장 ID 중재 · 3,200/3,200 · 오탐 0/600 (차량 SW QA #32)
+
+31편 `canfd_supervision` 은 프레임 한 개의 비트(BRS·ESI·CRC-17/21·스터프·패딩)를 봤다. 32편은 노드의 **오류 속박**을 본다 — 송신 오류 TEC +8 · 수신 오류 REC +1 · 성공 −1 · TEC/REC > 127 이면 error passive · TEC > 255 면 BUS_OFF · BUS_OFF 복구는 128회 × 11연속 recessive 비트(1,408비트 · 2,816 µs). 여기에 29비트 확장 FD 프레임(IDE=1)의 29비트 ID 중재와 CRC-17/21 선택을 붙였다.
+
+- `canfd_error_model.py` — `FrameSpec` 6종(`A210` 0x210 · `B232` 0x232 · `C_EXT16` 0x08400001 · `D_EXT24` 0x08400002 · `E_EXT8` 0x08440000 · `S211` 0x211) · 확장 헤더 41비트 · `arbitrate`(기본 ID 11 → SRR/IDE → 확장 18비트) · `Confinement`(TEC/REC·BUS_OFF·결함 손잡이)
+- `canfd_error_sim.py` — 0~2,000 ms 타임라인 · 자극 6종(`clean_full`·`tx_burst20`·`ack_burst20`·`rx_burst`·`rx_burst60`·`mixed255`·`busoff_recovery`) · 결함 16종 + 한계 1종 · 정상 3갈래 · 같은 시드 대조 · 고정 벡터
+- `gate_canfd32.py` — **571/571 GREEN** (setup 90 · vectors 142 · normal 28 · scenarios 273 · limit 15 · control 5 · totals 18)
+- `tests/unit/test_canfd_error.py` — **47 passed**
+
+| 차량 #32 (고정 시드 20270102 · 200시행 · 합성, 실차 아님) | 결과 |
+|---|---|
+| 정상 3갈래 × 200 (`clean_full`·`passive_roundtrip`·`busoff_recovery`) | 245,000프레임 · 위반 **0/600** (Wilson 상한 0.6362 %) |
+| passive 왕복 (tx 오류 20회 → TEC 160 → 성공 33회) | 진입 175.695 ms · 복귀 456.437 ms (지속 280.7 ms) |
+| BUS_OFF 복구 (tx 오류 32회 → TEC 256 → 조밀 트래픽 → 700 ms 정적) | 진입 255.752 ms · 복구 지연 **2,816.0 µs** · 복구 703.391 ms |
+| 결함 16종 × 200 | **3,200/3,200 탐지**(100.0 % · Wilson 하한 98.1155 %) · 위반 172,600 · 1,437,100프레임 |
+| 의도된 한계 `rec_step_2_hidden` (REC +2 · 60회 → 120 < 127) | **0/200** (Wilson 상한 1.8845 %) · 최대 REC 120 |
+| 같은 시드 대조 17시나리오 × 200 | 3,400시행 · 위반 **0** |
+
+주요 결함 — ① ACK 오류 미계수/TEC +1 은 passive 진입 예정 프레임(180.469 ms)에서 ESI=0 → `ESI_MISMATCH` 8,200건. ② TEC 감소 누락은 464.423 ms(복귀 예정 프레임)에서 ESI=1 고정 38,600건. ③ `passive_entry_at_127`(TEC ≥127)은 복귀 경계 한 프레임만 어긋나 200건(1시행 1건)으로 잡혔다. ④ REC +8 은 130.466 ms(DUT) vs 354.435 ms(참조) passive, 수신 오류 1건에 8씩 올라 135.418 ms 첫 ESI 불일치. ⑤ passive 인데 dominant 오류 플래그 → `ERROR_FLAG_POLARITY` 800건. ⑥ TEC 255 조기 BUS_OFF → `BUSOFF_ENTRY_EARLY` 400건 + ESI 25,800건. ⑦ 복구 127×11(2,794 µs)은 703.369 ms 에 11비트 부족 복구 → `BUSOFF_RECOVERY_EARLY` 200건, dominant 에 리셋 안 하는 누적은 조밀 구간 258.913 ms 에 조기 복구. ⑧ 복구 뒤 TEC 미초기화 → 복구 프레임 ESI=1 `ESI_MISMATCH` 26,000건. ⑨ 확장 IDE=0 → `ARB_ID_MISMATCH` 2,600건(8.454 ms), 확장 18비트 무시 → 40 ms 경합 `ARB_ORDER_MISMATCH` 200건. ⑩ 24B CRC-17(2.436 ms · 1,000건) · 8B CRC-21(5.429 ms · 2,800건) → `CRC_WIDTH_MISMATCH`.
+
+고정 벡터 — 중재 4쌍: std 0x210 vs ext 0x08400001 → 표준이 비트 12(RRS/SRR) 승 · ext 0x08400001 vs 0x08400002 → 비트 30(확장 ID) 승 · std 0x211 vs 0x210 → 비트 11 승 · ext 기본 0x210 vs 0x211 → 비트 11 승. 프레임: `A210` 129비트 258.0 µs CRC `0x019285` · `B232` 263비트 176.5 µs CRC `0x191C55`(CRC-21) · `C_EXT16` 216비트 181.5 µs CRC `0x00568E`(CRC-17) · `D_EXT24` 288비트 217.5 µs CRC `0x1FDB42` · `E_EXT8` 151비트 149.0 µs CRC `0x017F60` · ext 16B 0xFF ESI=1 → CRC `0x005587` · ext 24B 0x00 → CRC `0x15F2AD`.
+
+핵심 교훈: ① **오류 속박은 버스에서 보이는 세 가지(ESI·오류 플래그 극성·BUS_OFF 시각)로만 감독된다** — 내부 TEC/REC 가 어긋나도 임계선을 넘기 전에는 관찰되지 않는다(한계 `rec_step_2_hidden` 0/200). ② **복구는 연속 recessive 비트 1,408개다** — 트래픽이 2 ms 마다 끼면 영영 복구되지 않고, dominant 를 리셋하지 않고 누적하면 258.9 ms 에 조기 복구한다. 11비트 모자란 2,794 µs 도 첫 프레임 시각으로 잡힌다. ③ **경계는 한 프레임으로도 잡힌다** — TEC ≥127 이면 복귀 경계(464.423 ms)에서 ESI 가 한 번 어긋난다. ④ **같은 기본 ID 면 표준이 확장을 이긴다** — 29비트 중재는 SRR/IDE 뒤 18비트에서 갈리고, 그 비트를 안 보면 40 ms 경합에서 승자가 뒤집힌다.
+
+한계: 합성 모델이다. 실제 CAN FD 컨트롤러·트랜시버·오실로스코프·ISO 11898-1 적합성 시험이 아니고, 고전 CAN(CC) 혼재·비트 타이밍 동기화·오류 플래그 뒤 첫 비트 REC+8 예외의 다중 노드 상호작용·재전송(자동 재시도)은 단순화했다.
+
+```bash
+python3 experiments/vehicle_sw/canfd_error_state/canfd_error_sim.py --json reports/vehicle-sw-canfd32/run.json
+python3 experiments/vehicle_sw/canfd_error_state/gate_canfd32.py --from-json reports/vehicle-sw-canfd32/run.json --gate-json reports/vehicle-sw-canfd32/gate.json --txt reports/vehicle-sw-canfd32/gate-run.txt   # 571/571 GREEN
+python3 -m pytest tests/unit/test_canfd_error.py -q                                                  # 47 passed
+```
