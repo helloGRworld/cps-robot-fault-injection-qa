@@ -94,7 +94,7 @@ JUnit XML 을 읽어 **어느 테스트가 죽였는지**까지 남긴다.
 - 산출물은 `reports/<실험>/` 에만 쓰고 `.gitignore` 로 제외한다(바이너리를 커밋하지 않는다).
 - 그림의 축 레이블은 ASCII 로 둔다 — CJK 폰트가 없는 CI 컨테이너에서도 같은 그림이 나오도록.
 
-## 5. PokéWorld — Persistence · Paired History · No replay
+## 5. 상태 지속성·이력 검증 — Persistence · Paired History · No replay
 
 ```bash
 python3 experiments/history_pairs.py                        # 세 실험 · 요약 표
@@ -3825,3 +3825,7 @@ python3 -m pytest tests/unit/test_robust_early.py -q                            
 python3 experiments/physical_ai/day38/fs_confirm.py --json reports/physical-ai-day38/run.json --only cal
 python3 -m pytest tests/unit/test_fs_confirm.py -q
 ```
+
+---
+
+[PokéWorld](https://sisyphm.com/pokeworld-page/)(서울대 박재식 교수 연구실)의 Control·Persistence·Events 및 Paired Rollout 평가 축 아이디어를 참고해 설계
