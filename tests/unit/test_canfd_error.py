@@ -9,12 +9,13 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from experiments.vehicle_sw.canfd_error_state import (  # noqa: E402
-    canfd_error_model as MD,
-)
-from experiments.vehicle_sw.canfd_error_state import (  # noqa: E402
-    canfd_error_sim as SIM,
-)
+try:  # 저장소 안에서 패키지로 불릴 때
+    from experiments.vehicle_sw.canfd_error_state import canfd_error_model as MD
+    from experiments.vehicle_sw.canfd_error_state import canfd_error_sim as SIM
+except ImportError:  # 저장소 루트가 sys.path 에 없을 때
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from experiments.vehicle_sw.canfd_error_state import canfd_error_model as MD  # type: ignore
+    from experiments.vehicle_sw.canfd_error_state import canfd_error_sim as SIM  # type: ignore
 
 
 class TestConstants:
