@@ -3829,3 +3829,30 @@ python3 -m pytest tests/unit/test_fs_confirm.py -q
 ---
 
 [PokéWorld](https://sisyphm.com/pokeworld-page/)(서울대 박재식 교수 연구실)의 Control·Persistence·Events 및 Paired Rollout 평가 축 아이디어를 참고해 설계
+
+## 100. CAN FD 프레임 감독 — BRS·ESI·CRC-17/21·스터프 카운트·고정 스터프·DLC 패딩 결함 주입 · 3,000/3,000 · 오탐 0/600 (차량 SW QA #31)
+
+```bash
+python3 experiments/vehicle_sw/canfd_supervision/canfd_frame_sim.py --json reports/vehicle-sw-canfd31/run.json
+python3 experiments/vehicle_sw/canfd_supervision/gate_canfd31.py --from-json reports/vehicle-sw-canfd31/run.json \
+    --gate-json reports/vehicle-sw-canfd31/gate.json --txt reports/vehicle-sw-canfd31/gate-run.txt   # 493/493 PASS
+python3 -m pytest tests/unit/test_canfd_frame.py -q                                                # 32 passed
+```
+
+30편의 CAN NM 프레임 비트 검증과 달리, 31편은 **CAN FD 프레임 한 개의 구조 자체**(SOF·11비트 ID·RRS·IDE·FDF·res·BRS·ESI·DLC→길이·동적 스터프·스터프 카운트 그레이 3비트 + 짝수 패리티·CRC-17/21·고정 스터프·패딩·롤링 카운터·프레임 시간)를 표준 라이브러리만으로 합성하고 수신 감독기가 어느 검사에서 잡는지 쟀다. DLC→길이 표(0~8 → 0~8바이트 · 9~15 → 12·16·20·24·32·48·64바이트)와 CRC 입력 규칙(동적 스터프 포함 · 스터프 카운트 4비트 포함 · 고정 스터프 제외 · 초기값 최상위 비트만 1)을 ISO CAN FD 구조대로 두었다. 공개 참조 벡터(ID `0x5AA` · 8바이트 `0xFF` · BRS=1 → CRC-17 `0x6BD` · 스터프 12개 · 스터프 카운트 `1100` · 스터프 포함 98비트)를 게이트가 대조한다. 메시지 4종(0x210 8B DLC 8 BRS 0 · 0x221 13B→DLC 10 16B 패딩 3 BRS 1 · 0x232 24B→DLC 12 BRS 1 CRC-21 · 0x243 30B→DLC 13 32B 패딩 2 CRC-21)이 100 ms 격자 24스텝(2,400 ms) 타임라인에 0x210 만 스텝당 2프레임으로 송신된다(전체 120프레임/시행). 결함 창은 스텝 6~16(600~1,700 ms), 스텝 18 RESET(TEC 0), 위반 뒤 300 ms 래치.
+
+| 갈래 | 무엇을 쟀나 | 실측 (2027-01-02, Linux x86_64 · 4 vCPU · CPython 3.12.16 · 고정 시드 20270102 · 합성 시뮬레이션 · 약 72초) |
+|---|---|---|
+| 정상 3갈래 × 200 | 오탐 · 프레임 | **0/600 (0.0 %, 상한 0.6362 %)** · 전체 순환 24,000 · CRC-17 경계 14,400 · CRC-21+패딩 9,600 = **48,000프레임** |
+| 결함 15종 × 200 | 탐지 · 위반 | **3,000/3,000 (100.0 %, 하한 99.8721 %)** · 위반 39,827프레임 · 시행당 120프레임 |
+| CRC 4종 | 1차 사유 · 탐지 중앙 | `crc17_corrupt` CRC_MISMATCH·610.577 ms · `crc21_corrupt` CRC_MISMATCH·630.638 · `crc_poly_wrong` CRC_MISMATCH·630.635 · `crc_width_short` FORM_ERROR·630.580(형식·고정 스터프·CRC 세 사유) |
+| 스터프 4종 | 1차 사유 · 탐지 중앙 | `stuff_count_off` STUFF_COUNT_MISMATCH·610.666 · `stuff_count_parity` STUFF_PARITY_ERROR·630.600 · `stuff_bit_wrong` STUFF_ERROR·671.130 · `fixed_stuff_flip` FIXED_STUFF_ERROR·610.548 |
+| 제어 4종 | 1차 사유 · 탐지 중앙 | `brs_lost` BRS_MISMATCH·671.083(+FRAME_TOO_LONG 664 µs > 300 µs) · `brs_unexpected` BRS_MISMATCH·600.624 · `esi_missed_passive` ESI_MISMATCH(기대 시각 1,430.659 · 최대 TEC 149) · `esi_false_passive` ESI_MISMATCH·600.748 |
+| 길이 3종 | 1차 사유 · 탐지 중앙 | `dlc_understate` DLC_MISMATCH·670.656 · `padding_byte_wrong` PADDING_ERROR·610.500 · `counter_stuck` COUNTER_ERROR·630.567(복구 2,050.318) |
+| 한계 1종 | 미탐지 상한 | **0/200 (상한 1.8845 %)** — `payload_out_of_range`(CRC 유효·카운터 정상인 범위 초과 신호값, 프레임 계층은 신호값을 보지 않는다) |
+| 대조 | 같은 시드 정상 대조 | **0/3,200 (상한 0.1199 %)** — 결함만 끄면 위반 0 |
+| 게이트 | `gate_canfd31.py` 7그룹 | **493/493 PASS** · setup 83 · vectors 72 · normal 19 · scenarios 286 · limit 9 · control 5 · totals 19 · 단위 테스트 32개 |
+
+① **스터프 카운트 오계수는 CRC 가 못 잡는다** — 송신측이 스터프 개수를 +1 로 세어 그레이 코드를 잘못 보내도 CRC 는 전송한 스터프 카운트 4비트를 포함해 다시 계산되므로 일치한다(CRC_MISMATCH 0). `STUFF_COUNT_MISMATCH` 2,200건만이 잡는다. 패리티 비트 반전도 CRC 는 맞고 패리티 검사만 잡는다(둘 다 2,200). ② **CRC 폭이 짧으면 형식 오류가 먼저** — 24바이트(CRC-21 자리)에 17비트 CRC 필드를 보내면 수신기는 DLC 로 21비트를 기대하고 4비트 고정 스터프 경계가 밀려 `FORM_ERROR` 가 1차(2,200건)이고 CRC_MISMATCH·FIXED_STUFF_ERROR 가 함께 붙는다. ③ **BRS 를 잃으면 시간 예산도 넘는다** — 0x243(32바이트)의 정상 프레임은 211 µs(예산 300 µs)인데 BRS=0 이면 664 µs 로 늘어 BRS_MISMATCH 와 FRAME_TOO_LONG 이 2,200건씩 나온다. 반대로 8바이트 0x210 에 BRS=1 을 세우면 BRS_MISMATCH 만 잡힌다(시간은 오히려 짧아진다). ④ **ESI 는 TEC 거울로 잡는다** — 노드 B 두 메시지의 CRC 를 스텝 6~13 에 반전해 TEC 를 128까지 올린 뒤(CRC_MISMATCH 3,800건) 스텝 14~16 에 0x232 의 ESI 만 0 으로 묶으면 거울 TEC>127 이 ESI=1 을 기대해 ESI_MISMATCH 600건(시행당 3프레임)이 난다. ⑤ **패딩·카운터·DLC 는 CRC 가 유효해도 잡힌다** — 패딩 0x00 2,200 · 카운터 고정 2,400(창 밖 첫 프레임까지 1건 더) · DLC 12 2,200. ⑥ **프레임 계층의 한계** — CRC 가 유효하고 카운터·패딩·길이가 맞는 범위 초과 신호값은 0/200(상한 1.8845 %)으로 통과한다 — 신호 플라우지빌리티 검사는 이 감독기 밖이다.
+
+핵심 교훈: ① **CRC 는 전송 오류용이고, 송신기 로직 오류는 별도 감독이 필요하다** — 스터프 카운트·패리티·BRS·ESI·DLC·패딩·카운터는 CRC 가 통과한 프레임에서 잡힌다. ② **CRC 입력에 스터프 비트와 스터프 카운트가 들어가는 것이 역설적으로 오계수를 가린다** — 송신기가 스터프를 잘못 세면 CRC 도 그 잘못된 값을 포함해 맞춰지므로 스터프 카운트 필드 자체를 받아쓰는 검사가 따로 있어야 한다. ③ **고정 스터프 비트는 계산을 막지 않고 구조를 지킨다** — 반전된 고정 스터프 비트는 CRC 값은 그대로 두고 FIXED_STUFF_ERROR 만 낸다. ④ **ESI 는 오류 카운터와 함께 봐야 한다** — ESI 비트만 보면 정상인지 거짓인지 모르지만 노드별 TEC 거울(버스 오류 +8 · 정상 −1 · RESET 0)과 대조하면 passive 누락과 거짓 passive 가 갈린다.
