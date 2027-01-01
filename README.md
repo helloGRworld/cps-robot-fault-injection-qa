@@ -87,7 +87,7 @@ ctest --test-dir cpp/safety_monitor/build --output-on-failure
 | 03 | Wi-Fi 핸드오버 | 40/40 전달인데 로봇이 멈췄다 — 오탐인가? | 최대 간격 **900 ms** · 재결합 **batch 8** · 재정렬 8 · **오탐 정지 1회** · 1.0626 m (−0.11 m) |
 | 04 | RF 간섭 버스트 | 유실률이 같은데 왜 하나는 서고 하나는 달리나 | 연속 유실 **6** vs 균일 3 · 42.5 % · **정지 3회** · 1.0172 m |
 | 05 | 센서 드리프트 | 안전정지 없이 실패하는 모드 | odom 오차 rms **46.4 mm** / 최대 80 mm · 정지 0 · **물리 bit 동일** (조용히 지도에서 벗어난다) |
-| 06 | PokéWorld (Day 10) | 잠깐 안 보였다 돌아왔을 때 상태가 남는가, 과거가 미래를 바꾸는가 | 단절 중 E-Stop 래치 유지 · 정지 중 인가 **0.000 m/s** · 자세 점프 6.1 mm · **k/3 = 3/3** · 같은 자세·다른 이력의 이후 궤적 **비트 동일** · 묵은 명령 재생 **1건 → 가드 0건** |
+| 06 | 상태 지속성·이력 검증 (Day 10) | 잠깐 안 보였다 돌아왔을 때 상태가 남는가, 과거가 미래를 바꾸는가 | 단절 중 E-Stop 래치 유지 · 정지 중 인가 **0.000 m/s** · 자세 점프 6.1 mm · **k/3 = 3/3** · 같은 자세·다른 이력의 이후 궤적 **비트 동일** · 묵은 명령 재생 **1건 → 가드 0건** |
 
 한 줄 요약: **평균이 아니라 꼬리(03), 유실률이 아니라 연속 길이(04), 정지가 아니라 조용한
 드리프트(05)** 가 실패를 가른다. 그리고 그 셋은 모두 "전달률 100 %" 같은 상위 모니터를 통과한다.
@@ -235,7 +235,7 @@ cps-robot-fault-injection-qa/
 │   ├── smoke/                 RF 스모크
 │   ├── e2e/                   rclpy 없는 프로토콜 계약 + Docker·야간 게이트 자산 검사
 │   ├── keywords/ · resources/ RF 커스텀 키워드 · 공용 변수
-├── experiments/               게이트·리플레이·뮤턴트·비용·PokéWorld
+├── experiments/               게이트·리플레이·뮤턴트·비용·상태 지속성·이력 검증
 │   ├── wireless/              무선 FW QA SIL 시뮬레이터와 통계 게이트 (하위 `day*` 폴더별 README)
 │   ├── physical_ai/           피지컬 AI QA + 로봇 QA (경계·SysID·DR·드리프트 감지·재동결·기준선 승격·동결 시작 승격)
 │   ├── vehicle_sw/            차량 SW QA (가상 CAN·UDS·E2E·OTA·SecOC·DEM·DoIP·CAN NM — 합성 시뮬레이션)
@@ -263,7 +263,7 @@ cps-robot-fault-injection-qa/
 | 7 | 5대 시나리오 (01~05) | 19 테스트로 위 표의 숫자를 고정 |
 | 8 | 리포트 생성기 (궤적·지연·요약) | 단일 HTML · 데이터에서 계산한 문장 |
 | 9 | pytest 유닛 정리 + GitHub Actions CI | 128 → 174 테스트 · PR 25런 / 야간 232런 |
-| 10 | ROS2 E2E(스텁 계약 + 컨테이너 프로브) · PokéWorld · 문서 | 23 E2E · 시나리오 06 · **묵은 명령 재생 결함 발견** |
+| 10 | ROS2 E2E(스텁 계약 + 컨테이너 프로브) · 상태 지속성·이력 검증 · 문서 | 23 E2E · 시나리오 06 · **묵은 명령 재생 결함 발견** |
 | 14 | 컨테이너 E2E → 야간 회귀 게이트(증적·지터 문턱·다회 판정) | 흔들림 p99 **2.95 ms** · 뮤턴트 **4/5** · 증적 **94 % 절감** |
 | 확장 | 안전 기본값 계약 · 간헐 실패 격리 · 세 값 판정 통일 | 계약 8/8 · 14밤 빨간불 9 → 4밤 · 야간 338런 CERTIFIED |
 | 확장 | 무선 FW QA — 레이어·전원·OTA·보안·소크·혼잡·HIL·윌슨 게이트 | Kr00k 9,347 → 0 · OTA 브릭 0/2000 · HIL 730 ms |
@@ -291,7 +291,7 @@ cps-robot-fault-injection-qa/
 5. **결정론을 설계로 강제했다.** 채널×목적별 RNG 스트림 분리, 스케줄 지터는 해시 기반, 합성 순서
    보존. 그래서 "지연만 바꿨는데 잡음까지 달라져 결과를 못 믿는" 상황이 없다.
 6. **결함을 찾고, 최소 개입으로 0 으로 만들고, 기본값은 건드리지 않았다.** 해제 뒤 묵은 명령이
-   로봇을 재출발시키는 경로를 PokéWorld 가 잡았고(0.72 s 묵음 · 0.163 m), 전송 가드가 0.007 m 로
+   로봇을 재출발시키는 경로를 상태 지속성·이력 검증이 잡았고(0.72 s 묵음 · 0.163 m), 전송 가드가 0.007 m 로
    줄였다. 기존 기준선 수치를 흔들지 않으려고 가드는 옵션으로 두고 실험에 증거를 남겼다.
 7. **CI 비용을 설계했다.** PR 은 25런(10 s)으로 빠르게, 야간은 Wilson 95 % 구간이 기준을 통과할
    수 있는 최소 시드(338런)로 느리게. 72·36 시드로는 `--rule bound` 가 구조적으로 통과 불가라는
@@ -324,4 +324,5 @@ cps-robot-fault-injection-qa/
 - MuJoCo — <https://mujoco.readthedocs.io/>
 - Robot Framework — <https://robotframework.org/>
 - GoogleTest — <https://google.github.io/googletest/>
+- 상태 지속성·이력 검증 설계: [PokéWorld](https://sisyphm.com/pokeworld-page/)(서울대 박재식 교수 연구실)의 Control·Persistence·Events 및 Paired Rollout 평가 축 아이디어를 참고해 로봇 장애 주입 시나리오로 재설계
 - 내부 설계 문서 — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · 실험 안내 — [experiments/README.md](experiments/README.md) · C++ 안전 모니터 — [cpp/safety_monitor/README.md](cpp/safety_monitor/README.md)
