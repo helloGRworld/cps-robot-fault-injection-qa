@@ -237,7 +237,7 @@ History 는 **이력이 미래를 바꾸지 않는다**는 성질(안전 코어�
 
 | 문 | 트리거 | 도는 것 | 실측 |
 |---|---|---|---|
-| 회귀 | `push`·`pull_request` | `pytest`(5,609) → `robot tests`(27) → 게이트 PR 예산(`--rule unified --mode pr`) | 잡 **760 s** (2026-12-31 push 실행 · 설치 포함) |
+| 회귀 | `push`·`pull_request` | `pytest` → `robot tests` → 게이트 PR 예산(`--rule unified --mode pr`) | 잡 **760 s** (2026-12-31 push 실행 · 설치 포함) |
 | 컨테이너 스모크 | `push`·`pull_request` | `docker compose --profile e2e` 프로브 1회 | 잡 **약 60~70 s** (2026-12-29 push 67 s · 2026-12-27 야간 79 s) |
 | 야간 E2E 판정 | `schedule`(KST 04:00)·`workflow_dispatch` | 흔들림 측정 → 컨테이너 프로브 **5회** → 판정·증적 | 잡 176 s · PASS 5/5 · 뮤턴트 4/5 포착 (2026-12-27 야간) |
 | 야간 증명 | `schedule`(KST 04:00)·`workflow_dispatch` | 게이트 **338런**(`--rule unified --mode nightly`: 오탐 96 · 감지 96 · 반응 73 · 콜드스타트 73) — Wilson 95 % 구간 전체가 기준 통과 | 잡 183 s · 게이트 자체 162.5 s · 4/4 PROVEN → CERTIFIED (2026-12-27 야간) |
@@ -247,8 +247,8 @@ History 는 **이력이 미래를 바꾸지 않는다**는 성질(안전 코어�
 - 야간은 **시드 고정 블록**이라 초록이면 내일도 초록이고, 빨강이면 안전 코어가 실제로 바뀐 것이다.
 - certify 시드 수는 Wilson 구간이 임계값을 통과할 수 있는 최소치에서 잡았다(96·96·73·73). 72·36
   으로는 `--rule bound` 가 구조적으로 통과 불가(0/72 상한 5.1 % > 5 %, 35/36 하한 85.8 % < 90 %).
-- 같은 `ci.yml` 안에 C++17 안전 모니터 잡(GoogleTest 30 · 약 21~23 s)이 있고, 별도 `static-analysis.yml` 이
-  push/PR 마다 정적 분석 게이트(cppcheck·ruff·mypy·bandit · 정적 분석 QA #1~#16 · 약 4분)를 돌린다.
+- 같은 `ci.yml` 안에 C++17 안전 모니터 잡(GoogleTest · 약 21~23 s)이 있고, 별도 `static-analysis.yml` 이
+  push/PR 마다 정적 분석 게이트(cppcheck·ruff·mypy·bandit · 정적 분석 QA · 약 4분)를 돌린다.
 
 ---
 
