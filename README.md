@@ -2,6 +2,8 @@
 
 로봇 통신이 끊기거나 늦어질 때 언제 멈추고 언제 사고가 나는지 시뮬레이션으로 재는 개인 프로젝트입니다. 같은 방법을 무선 펌웨어와 차량 통신에도 적용해 봤습니다.
 
+> **AI 사용**: 코드 작성·리팩토링·실험 정리 과정에 AI 코딩 도구를 활용했습니다. 실험 결과와 수치는 저장소의 스크립트와 CI로 재현할 수 있습니다.
+
 [![CI](https://github.com/helloGRworld/cps-robot-fault-injection-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/helloGRworld/cps-robot-fault-injection-qa/actions/workflows/ci.yml)
 
 Blog: <https://teo5.tistory.com> (Nodak's Lab)
