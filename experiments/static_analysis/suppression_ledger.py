@@ -1,23 +1,13 @@
 #!/usr/bin/env python3
 """오탐 억제 관리 대장(suppression ledger) CI 게이트 — 정적 분석 QA #3.
 
-코드 안의 모든 억제 주석(``cppcheck-suppress`` · ``# noqa`` · ``# nosec``)을
-자동으로 스캔해 ``suppressions.json`` 대장과 대조한다. 하나라도 어긋나면 종료 코드 1.
+오탐 억제 주석을 관리 대장(suppressions.json)과 대조해 검사한다.
+미등록·만료·사유 누락·stale 억제가 있으면 실패한다.
 
-  · 미등록 : 코드에 있는데 대장에 없는 억제 주석          → unregistered
-  · 만료   : expires_on 이 오늘보다 앞선 대장 항목          → expired
-  · 사유   : reason 이 비어 있는 항목                       → missing_reason
-  · 누락   : owner·expires_on·file·tool·rule_id 가 빈칸     → missing_field
-  · 날짜   : expires_on·created_on 이 ISO 날짜가 아님       → invalid_date
-  · stale  : 대장에만 있고 코드에서 사라진(또는 중복) 항목  → stale
-  · TTL    : created_on→expires_on 이 ttl_limit_days 초과   → ttl_exceeded
-
-관리 범위(scope)는 대장의 ``scope`` 목록이다. ``--repo-audit`` 은 범위 밖 레거시
-코드의 억제 주석을 정보성으로만 세고 판정에는 반영하지 않는다(비차단).
-
-    python3 experiments/static_analysis/suppression_ledger.py \
-        --json reports/static-analysis/suppression-ledger.json \
-        --md reports/static-analysis/suppression-ledger.md
+실행:
+    python3 experiments/static_analysis/suppression_ledger.py --json \
+        reports/static-analysis/suppression-ledger.json --md \
+        reports/static-analysis/suppression-ledger.md
 """
 
 from __future__ import annotations

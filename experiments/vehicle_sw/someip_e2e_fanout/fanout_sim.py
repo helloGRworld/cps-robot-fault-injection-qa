@@ -1,30 +1,10 @@
 """차량 SW QA #13 — SOME/IP 페이로드 위 E2E 보호·팬아웃 결함 주입 시뮬레이션.
 
-경로: 프로바이더(SOME/IP 이벤트 통지 + E2E DataID·16비트 카운터·CRC-32) → 팬아웃
-라우터(포트별 큐 8칸·지연·백프레셔) → 컨슈머 A·B·C(각자 E2E 수신기 + 플라우지빌리티)
-+ 팬아웃 감독관(분열 판정·값 불일치·포트 유실·큐 오버플로).
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 3갈래 × 200회 — 정상 팬아웃, 포트별 지터 + 단일 드롭 + 카운터 랩,
-    컨슈머 C 중도 구독·해지 → 오탐 0 확인
-  · 결함 시나리오 12종 × 200회 + 의도된 한계 1종 × 200회
-     1. port_a_payload_bitflip_crc — 포트 A 사본의 속도 비트 1개 반전(CRC-32)
-     2. all_ports_payload_bitflip_crc — 세 포트 모두 속도 비트 반전
-     3. port_b_router_loss_sequence — 포트 B 3프레임 중 2프레임 드롭(팬아웃 유실)
-     4. ports_a_c_reorder_sequence — 포트 A·C 프레임 쌍 순서 뒤바뀜
-     5. port_a_duplicate_repeated_counter — 포트 A 모든 프레임 중복 배달
-     6. port_c_cross_event_data_id_mismatch — 포트 C 에 다른 이벤트(DataID) 페이로드
-     7. consumer_b_stale_counter_restore — 컨슈머 B 카운터 NVM 복원 오류
-     8. provider_restart_counter_reset — 프로바이더 E2E 재초기화(카운터 0)
-     9. provider_truncated_payload_length — 페이로드 4바이트 잘림
-    10. port_c_slow_consumer_queue_overflow — 컨슈머 C 130 ms 정지 → 포트 큐 오버플로
-    11. port_c_e2e_disabled_bitflip_divergence — C E2E 검사 꺼짐 + 비트 반전 → 값 불일치
-    12. all_ports_e2e_valid_range_violation — E2E 는 유효하나 400 km/h 범위 이탈
-    13. provider_scale_bias_valid_e2e — 프로바이더 +2.5 % 배율 오차(의도된 한계)
-  · 같은 시드 정상 대조 200회/종(결함 끔) → 오탐 0 확인
-
-실제 차량·ECU·이더넷 스택·AUTOSAR E2E Library 가 아니라 합성 시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/someip_e2e_fanout/fanout_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/someip_e2e_fanout/fanout_sim.py \
         --json reports/vehicle-sw-fanout13/run.json
 """
 

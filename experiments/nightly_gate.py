@@ -1,31 +1,12 @@
 """컨테이너 E2E를 야간 회귀 게이트로 승격한다 — 증적·문턱·다회 판정.
 
-13편에서 고리를 닫았다(`docker compose ... run --rm e2e`). 그건 "고리가 닫히는가"를 **한 번**
-보는 스모크다. 이걸 야간 문에 세우면 세 가지가 새로 필요하다.
+컨테이너 E2E를 반복 실행해 실패를 회귀와 오탐으로 나누고 시간 문턱을 정한다.
+실행별 증적을 묶어 남기고 JUnit·JSON 판정 결과를 만든다.
 
-  ① 실패의 증적   컨테이너 로그·토픽 덤프·프로브 JSON·타임라인을 실행마다 남긴다
-  ② 문턱의 근거   실시간 흔들림을 잰 값에서 여유를 계산한다(`experiments/jitter_probe.py`)
-  ③ 다회 판정     한 번 빨간 것과 매번 빨간 것을 가른다 — 오탐과 회귀는 처방이 다르다
-
-이 스크립트가 실제로 하는 일
-
-    · 같은 대상을 N회 실행하고, 실행마다 `experiments/e2e_artifacts.py` 로 증적을 묶는다
-    · 검사 이름별 실패 횟수를 세어 PASS / FLAKY / REGRESSION 으로 가른다
-    · 실행 시간은 '웜 기준선 + 측정된 콜드스타트 + 흔들림 p99×3' 으로 문턱을 만든다
-    · `--mutants` 면 저장소 사본에 결함을 심고, 그 결함을 게이트가 잡는지 재본다
-
-실행
-
+실행:
     python3 experiments/nightly_gate.py --source contract --repeats 5
     python3 experiments/nightly_gate.py --source docker  --repeats 5        # 컨테이너(CI 야간)
     python3 experiments/nightly_gate.py --source contract --repeats 3 --mutants
-
-`--source contract` 는 이 저장소가 rclpy 없이도 도는 경로(tests/e2e 스텁 계약)를 1회 실행으로
-친다. 컨테이너 데몬이 없는 환경에서 게이트 **절차**를 실제로 돌려보기 위한 대체 경로이고,
-판정되는 검사 이름은 컨테이너 프로브의 다섯 판정과 다르다. 어느 쪽을 돌렸는지는 결과 JSON 의
-`source` 에 남는다.
-
-종료 코드: 0 PASS · 1 REGRESSION · 2 FLAKY(격리 대상) · 3 실행 자체 실패
 """
 
 from __future__ import annotations

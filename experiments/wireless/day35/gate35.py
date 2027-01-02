@@ -1,27 +1,14 @@
 """무선 FW QA #35 게이트 — 중앙값 로버스트 배경 산포 + 이른 열람 앵커.
 
-``robust_early.run()`` 의 몬테카를로 결과(9개 시나리오 × 30,000회, 고정 시드)로
-#18~#33 의 여덟 기준을 열 규칙으로 채점하고, 이번 편이 주장한 수치 계약을 함께
-확인한다.
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  · i.i.d. 기준 셋  — α edge(G1) · α norm(G0) · miss 급성(B1)
-  · 비정상 다섯 — α drift(G2) · α burst(G3) · miss 점진(B4) ·
-    오귀인(B3) · savings
-
-주 규칙 12개: OBF · KD15 · EB_X · EB_X_DS(#23 스탠딩) · EB_X_AC(#29) ·
-            EB_X_ACDGC(#30) · EB_X_ACDGLR(#31) · EB_X_ACDGLRS(#32) ·
-            EB_X_ACDGLRS_AR(#33) · EB_X_ACDGLRS_AR_RA(#34 7/8) ·
-            EB_X_ACDGLRS_AR_RA_RM(#35 추천 — 중앙값 로버스트 배경 산포 +
-            배경 수준 0.75 %) ·
-            EB_X_ACDGLRS_AR_RA_RM_EA(#35 이른 앵커 후보)
-참고 행(합산 제외): RM_YC · RM_TRIM2 · RM_BG100 · RM_Q95 · RM_Q995 ·
-                    RM_EA_NOPERSIST · RM_EA_U4 · RM_EA_KD15 · RM_EA_KD2
-
-    python3 experiments/wireless/day34/gate34.py \\
-        --from-json reports/wireless-day35/run.json \\
-        --json reports/wireless-day35/gate.json \\
+실행:
+    python3 experiments/wireless/day34/gate34.py \
+        --from-json reports/wireless-day35/run.json \
+        --json reports/wireless-day35/gate.json \
         --txt reports/wireless-day35/gate-run.txt
-    python3 experiments/wireless/day34/gate34.py \\
+    python3 experiments/wireless/day34/gate34.py \
         --from-json reports/wireless-day35/run.json --method EB_X_ACDGLRS_AR_RA
 """
 

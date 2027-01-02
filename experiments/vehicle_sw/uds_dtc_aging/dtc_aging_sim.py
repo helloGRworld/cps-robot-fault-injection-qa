@@ -1,31 +1,11 @@
 """차량 SW QA #16 — UDS DTC 스냅샷·확장 데이터·에이징 카운터 무결성 결함 주입.
 
-경로: 진단 테스터(동작 사이클 스크립트) → 가상 DTC ECU(시험 결과 반영 · 0x19
-ReadDTCInformation 4종 서브펑션 · 0x14 소거 · NVM 커밋) → 감독관(상태·스냅샷·
-확장 데이터·에이징·소거·NVM 불변식 감시).
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 3갈래 × 200회 — 전체 수명주기, 소거·재무장 주기, 조회 전용·NRC 경계
-  · 결함 시나리오 13종 × 200회 + 의도된 한계 1종 × 200회
-     1. pending_to_confirmed_promotion_missing — 두 번째 고장 사이클인데 확정 미승격
-     2. status_bitmask_filter_error — 0x19 0x02 마스크에서 확정 비트 무시
-     3. status_byte_reported_wrong — 응답 상태 바이트에서 확정 비트 누락
-     4. snapshot_overwrite — 두 번째 고장에서 Freeze Frame 덮어쓰기
-     5. snapshot_missing — 첫 고장 스냅샷 미저장(0x19 0x04 → 0x31)
-     6. snapshot_record_number_error — 0x19 0x04 레코드 번호 0x02 오답
-     7. extdata_occurrence_counter_mismatch — 확장 데이터 발생 횟수 고정
-     8. extdata_aging_counter_stale — 확장 데이터 에이징 값 0 고정
-     9. aging_counter_not_incremented — 고장 없던 사이클에 에이징 미증가
-    10. aging_counter_early_delete — 임계 2회에서 조기 삭제
-    11. aging_reset_missing_on_refailure — 재고장 뒤 에이징 미초기화
-    12. clear_residual_data — 0x14 소거 뒤 스냅샷·확장 데이터 잔존
-    13. power_cycle_nvm_loss — 재기동 때 NVM 저장분(확정 DTC) 유실
-    14. nvm_erase_wear_unobservable — NVM 소거 4배 마모(의도된 한계)
-  · 같은 시드 정상 대조 200회/종(결함 끔) → 오탐 0 확인
-
-실제 차량·ECU·진단 스택이 아니라 합성 시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/uds_dtc_aging/dtc_aging_sim.py \
-        --json reports/vehicle-sw-dtcaging16/run.json
+실행:
+    python3 experiments/vehicle_sw/uds_dtc_aging/dtc_aging_sim.py --json \
+        reports/vehicle-sw-dtcaging16/run.json
 """
 
 from __future__ import annotations

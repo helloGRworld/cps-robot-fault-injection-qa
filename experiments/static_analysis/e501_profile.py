@@ -1,19 +1,12 @@
 #!/usr/bin/env python3
 """E501 장문 라인(88자 초과) 분포·패턴 분석 리포트 — 정적 분석 QA #9.
 
-`style` 버킷의 대부분(2,167건, 2026-12-24 QA #16 기준)을 차지하는 ruff ``E501`` 을 폴더와 패턴으로
-정량 분류한다. 단순 건수만 세지 않고, 줄마다 "무엇 때문에 길었는지"(주석·독스트링·
-문자열·f-string·assert·호출/리터럴·import·URL·억제 주석 …)를 토크나이저로 판별해
-정리 난이도 3단계로 나눈다.
+E501(88자 초과) 장문 라인을 폴더·패턴·정리 난이도별로 분류한다.
+정리 우선순위 리포트를 JSON·Markdown으로 남긴다.
 
-  · ``wrap``  — 줄바꿈만 하면 해소: import · assert · 호출/리터럴 · 시그니처
-  · ``text``  — 주석·문자열·독스트링·f-string: 손으로 줄을 나누거나 문장을 다듬는다
-  · ``leave`` — URL · 억제 주석 등 그대로 두는 편이 나은 줄
-
-이 리포트는 **정보성(비차단)** 이다. 판정(종료 코드)은 항상 0 이고 코드를 고치지 않는다.
-
-    python3 experiments/static_analysis/e501_profile.py \\\\
-        --json reports/static-analysis/e501-profile.json \\\\
+실행:
+    python3 experiments/static_analysis/e501_profile.py \\
+        --json reports/static-analysis/e501-profile.json \\
         --md reports/static-analysis/e501-profile.md
 """
 

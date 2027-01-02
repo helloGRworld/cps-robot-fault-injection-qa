@@ -1,30 +1,10 @@
 """차량 SW QA #15 — UDS 세션·SecurityAccess(0x27) 접근 제어·잠금 타이머 결함 주입.
 
-경로: 진단 테스터(스크립트 요청) → 가상 진단 ECU(세션 제어 0x10 · ECU 리셋
-0x11 · SecurityAccess 0x27 · 보호 쓰기 0x2E · TesterPresent 0x3E) → 감독관
-(접근·인증·잠금·세션·NRC 불변식 감시).
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 3갈래 × 200회 — 기본 진단 흐름, NRC 경계 프로브, 유지·재기동·NVM 주기
-  · 결함 시나리오 13종 × 200회 + 의도된 한계 1종 × 200회
-     1. unauthorized_programming_session — 잠금 상태에서 Programming 전환 수용
-     2. protected_write_without_unlock — 잠금 상태에서 보호 쓰기(0x2E) 수용
-     3. seed_fixed_constant — requestSeed 가 상수 시드(5A5A5A5A) 반복
-     4. seed_replay_accepted — 소진된 시드·키 쌍 재전송 수용
-     5. key_verify_bypass — 틀린 키를 수용
-     6. attempt_counter_not_incremented — 잘못된 키에 시도 카운터 미증가
-     7. attempt_counter_reset_on_request — requestSeed 마다 시도 카운터 리셋
-     8. delay_timer_early_release — 잠금 타이머 10 s → 1 s 조기 해제
-     9. delay_timer_not_started — 0x36 뒤 잠금 타이머 미시작
-    10. boot_delay_missing — ECU 리셋 뒤 잠금 타이머 소실(NVM 누락)
-    11. s3_timeout_not_reverted — S3 유휴 5 s 만료 뒤 Extended 세션 유지
-    12. security_not_reset_on_session_change — 세션 전환 시 보안 레벨 미초기화
-    13. nrc_mapping_error — 3회째 잘못된 키에 0x36 대신 0x35
-    14. seed_low_entropy_weak_prng — 8비트 카운터 시드(의도된 한계)
-  · 같은 시드 정상 대조 200회/종(결함 끔) → 오탐 0 확인
-
-실제 차량·ECU·진단 스택이 아니라 합성 시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/uds_security_access/security_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/uds_security_access/security_sim.py \
         --json reports/vehicle-sw-udssecurity15/run.json
 """
 

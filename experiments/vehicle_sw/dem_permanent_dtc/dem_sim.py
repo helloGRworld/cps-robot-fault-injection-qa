@@ -1,31 +1,10 @@
 """차량 SW QA #21 — DEM 영구 DTC·에이징 주기 백업·리셋 내구성 결함 주입.
 
-경로: 시나리오별 타임라인(승격 → 0x14 경계 → 워밍업 자격 → 커밋·리셋 내구성
-→ CRC 복구 → 오래된 뱅크 → 승격 누락 → 보류 에이징 → 레코드 정합성 → 재발
-→ 슬롯 포화 → 조회 목록 → 리셋 유실 → 중복 증가) → 기준 ECU 와 결함 ECU 를
-같은 이벤트 스트림으로 나란히 돌리는 락스텝 비교 → 감독관(8개 도메인).
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 3갈래 × 200회 — 전체 수명주기 · 소거·리셋 경계 · 워밍업·백업·에이징
-  · 결함 시나리오 13종 × 200회 + 의도된 한계 1종 × 200회
-     1. clear_removes_permanent_dtc — 0x14 소거가 영구 DTC 삭제
-     2. warmup_insufficient_clears_permanent — 미달 워밍업 사이클 계산
-     3. warmup_counter_double_increment — 한 사이클에 에이징 2회 증가
-     4. nvm_commit_lost_on_reset — 커밋 전 리셋으로 에이징 유실
-     5. backup_crc_recovery_failed — 손상 뱅크 CRC 무시
-     6. aging_backup_stale_restored — 부팅 때 가장 오래된 뱅크 선택
-     7. confirmed_permanent_promotion_missing — 확정→영구 승격 누락
-     8. pending_early_aging — 보류 DTC 조기 에이징
-     9. snapshot_status_bit_mismatch — 레코드 응답 상태 비트 불일치
-    10. aging_not_reset_on_recurrence — 재발 때 에이징 미초기화
-    11. permanent_slot_eviction — 슬롯 포화 시 최고참 영구 DTC 퇴거
-    12. permanent_lost_after_reset — 영구 비트 NVM 미커밋으로 리셋 유실
-    13. permanent_read_list_missing — 0x19 0x15 목록 첫 항목 누락
-    14. nvm_write_wear_unobservable — NVM 쓰기 마모 4배(의도된 한계)
-  · 같은 시드 정상 대조 200회/종(결함 끔) → 오탐 0 확인
-
-실제 차량·ECU·DEM·NVM 플래시·상용 진단기가 아니라 합성 시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/dem_permanent_dtc/dem_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/dem_permanent_dtc/dem_sim.py \
         --json reports/vehicle-sw-dem21/run.json
 """
 

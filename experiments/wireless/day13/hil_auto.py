@@ -1,31 +1,11 @@
 """HIL automation bench model: power cycle, relay/USB reset, firmware flash, reproducibility gate.
 
-Wireless FW QA day 13.  A HIL bench looks like a loop anyone can write:
+전원 사이클·릴레이/USB 리셋·펌웨어 플래시·재현성 게이트를 모델링한다.
+결과 JSON을 gate.py가 채점한다.
 
-    flash → repeat N times [ reset → wait for boot banner → run the test ] → verdict
-
-Three things decide whether that loop tells the truth about the firmware.
-
-* **A reset is something the rail does, not something the script asks for.**  After the relay
-  opens, the bulk capacitors still hold the rail above brown-out for a while.  The DUT is
-  discharged on a normal draw around ``DISCHARGE_MEAN_MS`` (600 ms, sd 45 ms).  A relay
-  off-time shorter than that leaves the DUT running: there is no boot banner, the run times
-  out, and a residency that is fine 81 % of the time looks like a flaky firmware bug.
-* **What the reset clears is layered.**  A DTR toggle (soft reset) clears RAM, the USB port
-  power cycle only re-enumerates the bridge, but a hardware latch left by the previous
-  negative test survives both.  Only a cold power cycle (rail below brown-out) clears it.
-  Reuse the latch across runs and run 2 fails every time: the bench reports a deterministic
-  regression on healthy firmware.
-* **A flash is not verified until you read it back.**  The serial bootloader writes a
-  512 KiB image as 64 × 8 KiB blocks at 921 600 8N1 (5.69 s a pass).  Each block fails to
-  write with 5 × 10⁻⁴: 3.15 % of images are corrupted.  Write + readback verify doubles the
-  time to 11.38 s and catches every corruption; one retry costs another 0.36 s on average
-  and drops the chance all attempts fail from 3.15 % to 0.099 %.
-* **The reproducibility gate only sees PASS/FAIL.**  With 5 repeats it calls all-pass GREEN,
-  all-fail RED (deterministic regression) and mixed FLAKY.  Every bench fault above walks
-  into one of those buckets as if it were firmware, unless the gate knows its own floor.
-
-    python3 experiments/wireless/day13/hil_auto.py --json reports/wireless-day13/hil.json
+실행:
+    python3 experiments/wireless/day13/hil_auto.py --json \
+        reports/wireless-day13/hil.json
 """
 
 from __future__ import annotations

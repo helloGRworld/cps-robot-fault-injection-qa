@@ -1,27 +1,14 @@
 """무선 FW QA #29 게이트 — 적응 배수(w_min · P_D) · 버스트 스위치 지표별 전환.
 
-``adaptive_floor.run()`` 의 몬테카를로 결과(9개 시나리오 × 30,000회,
-고정 시드)로 #18~#28 의 여덟 기준을 여덟 규칙으로 채점하고, 이번 편이
-주장한 수치 계약을 함께 확인한다.
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  · i.i.d. 기준 셋  — α edge(G1) · α norm(G0) · miss 급성(B1)
-  · 비정상 다섯 — α drift(G2) · α burst(G3) · miss 점진(B4) ·
-    오귀인(B3) · savings
-
-주 규칙 8개: OBF · KD15 · EB_OBF · EB_X · EB_X_DS(#23 스탠딩) ·
-            EB_X_AM(#29 P_D 적응 배수) · EB_X_AC(#29 w_min 적응 배수) ·
-            EB_X_ACM(#29 w_min 적응 배수 + 버스트 지표별 교체)
-참고 행(합산 제외): EB_X_AM1 · EB_X_AM3 · EB_X_AMR · EB_X_AC1 · EB_X_AC3 ·
-                    EB_X_ACR · EB_X_LG2 · EB_X_LG2R · EB_X_LG2M · EB_X_ACG ·
-                    EB_X_LG2G · EB_X_AMG · EB_X_LG · EB_X_LU · EB_X_CF ·
-                    EB_X_CM · EB_X_CM_M · EB_X_DS_CK · EB_X_PF · EB_X_2K ·
-                    EB_X_PD · EB_2S
-
-    python3 experiments/wireless/day29/gate29.py \\
-        --from-json reports/wireless-day29/run.json \\
-        --json reports/wireless-day29/gate.json \\
+실행:
+    python3 experiments/wireless/day29/gate29.py \
+        --from-json reports/wireless-day29/run.json \
+        --json reports/wireless-day29/gate.json \
         --txt reports/wireless-day29/gate-run.txt
-    python3 experiments/wireless/day29/gate29.py \\
+    python3 experiments/wireless/day29/gate29.py \
         --from-json reports/wireless-day29/run.json --method EB_X_AC
 """
 

@@ -1,25 +1,12 @@
 """키 재설치(rekey·4-way msg3 재전송) 경계에서 PN 리셋과 Replay Counter 불일치를 재는 시뮬레이터.
 
-무선 FW QA #3 — KRACK류 rekeying 검증.
-
-모델
-  - 세션 300초, 텔레메트리 200 fps (5 ms 간격) = 60,000 프레임
-  - 12.5초마다 키 업데이트 이벤트 24회
-      * 같은 키 재설치(msg3 재전송) 60 %  → PN 리셋이 위험한 경우
-      * 새 키 설치(정상 4-way)      40 %  → PN 0 부터 시작해도 무해
-  - 수신 측 replay counter 는 키별로 PN 최댓값을 따라간다(윈도 0).
-  - MAC ACK 은 복호화·replay 검사보다 먼저 나가므로, replay 로 버려진 프레임도
-    송신 측 카운터에는 '성공'으로 남는다 → 조용한 드롭.
-
-변형
-  A_no_guard   재설치 시 송수신 모두 PN/카운터 0  → 같은 키로 nonce 재사용
-  B_rx_reset   송신은 PN 유지, 수신 카운터만 0    → 재생 공격 수용
-  C_tx_reset   송신 PN 0, 수신 카운터 유지        → 조용한 블랙아웃
-  D_guard      중복 msg3 무시(키 동일성 검사)     → 정상
+키 재설치(rekey·4-way msg3 재전송) 경계의 PN 리셋·Replay Counter 불일치를 잰다.
+결과를 같은 폴더 gate.py가 채점한다.
 
 실행:
     python3 experiments/wireless/wireless-layer-qa/day3_rekey_pn.py
-    python3 experiments/wireless/wireless-layer-qa/day3_rekey_pn.py --json reports/wireless-layer-qa/day3.json
+    python3 experiments/wireless/wireless-layer-qa/day3_rekey_pn.py --json \
+        reports/wireless-layer-qa/day3.json
 """
 
 from __future__ import annotations

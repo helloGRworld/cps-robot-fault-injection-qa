@@ -1,23 +1,10 @@
 """차량 SW QA #1 — 가상 CAN 신호 결함 주입과 Fail-safe 검출 실험.
 
-표준 라이브러리만으로 3개 메시지(VEH_DYN 10 ms · VEH_TQ 20 ms · VEH_BRK 20 ms)의
-트래픽을 결정론적(고정 시드 SplitMix64)으로 만들고, 7종 결함을 주입해 수신측
-Fail-safe 모니터가 얼마나 빨리·정확히 안전 상태로 들어가는지 잰다.
+가상 CAN 프레임과 신호 결함 주입 시나리오를 정의하고 Fail-safe 검출을 센다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 트래픽(오탐률) — 시나리오 200회 × 5,000 ms(가상 시간), 센서 잡음 포함
-  · 결함 시나리오 7종(각 200회) — 첫 결함 프레임 예정 시각 500 ms 고정
-      1. frame_drop     VEH_DYN 10 ms, 5프레임 연속 누락 → 타임아웃(30 ms)
-      2. jitter_stretch VEH_DYN 10 ms, 주기 10 → 22 ms × 4 → 지터 2회 연속
-      3. alive_stuck    VEH_TQ 20 ms, Alive Counter 값 반복 → 2회 연속
-      4. alive_skip     VEH_BRK 20 ms, Alive Counter +2씩 건너뜀 → 2회 연속
-      5. crc_corrupt    VEH_TQ 20 ms, CRC 바이트 XOR 0x5A → 2회 연속
-      6. range_violation VEH_BRK 20 ms, BRK_PRESSURE 300 bar(> 250) → 1회
-      7. stuck_at       VEH_DYN 10 ms, 물리 신호 5프레임 동결 → 5회 연속
-
-검출 지연은 '주입 개시 시각(500 ms)'부터 Fail-safe 진입까지 ms 로 잰다.
-실제 차량·ECU·CANoe/CAPL·HIL·ISO 26262 인증과는 무관한 합성 시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/can_fault_injection/fault_injection.py \\
+실행:
+    python3 experiments/vehicle_sw/can_fault_injection/fault_injection.py \
         --json reports/vehicle-sw-can01/run.json
 """
 

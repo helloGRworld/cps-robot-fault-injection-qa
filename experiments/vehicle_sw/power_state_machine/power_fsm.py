@@ -1,25 +1,10 @@
 """차량 SW QA #6 — 가상 차량 전원 모드 상태머신 (SLEEP/OFF/ACC/IGN/CRANK/RUN/SHUTDOWN).
 
-표준 라이브러리만으로 전원 모드 상태기(`PowerController`)와 전이 검증·안전 복구
-감독 로직을 만든다. 실제 차량·BCM/ECU·AUTOSAR EcuM/BswM 스택 실측이 아니며 적합성
-인증도 아니다. 가상 시계 상수(ms)는 합성 값이다.
+표준 라이브러리만 쓰는 합성 모델이다.
+실제 차량·장비 없이 규칙을 단순화해 구현했다.
 
-    · 상태 7개: SLEEP · OFF · ACC · IGN · CRANK · RUN · SHUTDOWN
-    · 허용 전이 14개(`LEGAL_EDGES`) — 그 밖의 전이 요청은 거부하고 `illegal_transition`
-      으로 기록한 뒤 순서 있는 종료 경로(RUN→ACC→OFF→SHUTDOWN→SLEEP)로 복구한다.
-    · 감독(supervisor) 검사: 크랭크 저전압(9.0 V 미만 2표본), IGN 채터(20 ms 안 두 번째
-      전이), ACC 키프얼라이브 초과(30 s + 유예 500 ms), 재시작 뒤 복원 모드(OFF 외
-      금지),
-      SHUTDOWN 배수 지연(500 ms), NM 슬립 Ack 타임아웃(100 ms), NVM 플러시 누락(더티
-      그림자), 웨이크업-슬립 경합(경합 창에서 버려진 웨이크), 글리치 웨이크(5 ms 미만
-      펄스), 주행/후진 중 종료 요청 지연, RUN 전압/전압 센서 교차검사(허용 0.5 V).
-
-결함 스위치(`faults`)는 컨트롤러 동작을 일부러 망가뜨리는 주입으로, 감독 검사가
-그것을 탐지하고 안전 복구하는지 재는다.
-
-    from experiments.vehicle_sw.power_state_machine.power_fsm import (
-        PowerController, InputEvent, InputKind, PowerState,
-    )
+실행:
+    같은 폴더 시뮬레이터·게이트에서 import 해 쓴다
 """
 
 from __future__ import annotations

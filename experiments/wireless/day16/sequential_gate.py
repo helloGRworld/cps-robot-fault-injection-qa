@@ -1,26 +1,11 @@
-"""무선 FW QA #16 — 윌슨 게이트의 다중 열람 보정: 순차 검정(SPRT·mSPRT)과
-그룹 순차(alpha spending) 릴리스 게이트.
+"""무선 FW QA #16 — 윌슨 게이트의 다중 열람 보정: 순차 검정과 alpha spending
 
-무선 FW QA #14의 윌슨 게이트는 고정 표본(189런)에서 95 % 윌슨 구간이 기준 θ=2.0 %
-아래면 PROVEN, 위면 REFUTED로 판정했다. 현업 CI는 결과를 중간에 들여다보며 조기
-종료(Peeking / Optional Stopping)하고 싶어진다. 같은 고정 표본 윌슨 구간을 배치마다
-다시 보면(무보정 Peeking) 제1종 오류 α가 폭발한다. 이 모듈은 같은 8개 배치 열람
-(10·20·40·80·120·189·380·765)에서
+다중 열람 보정으로 순차 검정(SPRT·mSPRT)과 alpha spending을 실험한다.
+결과 JSON을 gate.py가 채점한다.
 
-  ① FIXED   고정 n=189 윌슨, 단일 열람 — #14의 증명선(20.3분)
-  ② NAIVE   무보정 중간 열람 — 배치마다 같은 95 % 윌슨 CI
-  ③ OBF     Lan-DeMets O'Brien-Fleming alpha spending 그룹 순차(정확 이항 경계)
-  ④ POCOCK  Lan-DeMets Pocock alpha spending 그룹 순차(정확 이항 경계)
-  ⑤ SPRT    Wald SPRT (H0 p=0.5 % vs H1 p=2.0 %, α=β=1 %)
-  ⑥ ALWAYS  Beta-mixture e-value (mSPRT) — Beta(1/2,1/2)를 θ 양쪽으로 자른 대안 위의
-             E-value. Ville 부등식으로 "언제 열람해도" α 이하.
-
-를 정확 이항 DP(몬테카를로 아님)로 평가해 제1종 오류(오탐)·검출력·미결률·평균 런 수를
-비교한다. 기계 한 번은 #13 벤치 런 6.4447초다(릴레이 1.5 + 부팅 0.8947 + 사전확인 0.05
-+ 검사 4.0초). 765런 = 82.2분.
-
-    python3 experiments/wireless/day16/sequential_gate.py \
-        --json reports/wireless-day16/run.json
+실행:
+    python3 experiments/wireless/day16/sequential_gate.py --json \
+        reports/wireless-day16/run.json
 """
 
 from __future__ import annotations

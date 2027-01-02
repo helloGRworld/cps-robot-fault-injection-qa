@@ -1,31 +1,10 @@
 """36편 게이트 — 동결 시작 계단 승격을 한 화면에.
 
-· setup    — 환경 · 35편 상수 그대로 · 새 상수(FS_Q_TH 8.0 · FS_P_SAFE 25 ·
-             FS_HORIZON 200 · FS_SKIP 10 · 문턱 6/8/10/12 · P_SAFE 25/50/100) ·
-             추천 FS10 · 43정책 플래그 · 표본 수 · 결정론
-· calib    — 동결 시작 Q: 0σ max 2.18 · 1.5σ pass8 0.0 · 2.0σ q50 6.05 ·
-             pass8 13.0 · pass10 0.5 · 2.5σ q50 9.21 · pass10 37.5 ·
-             3.0σ q50 13.39 · pass10 97.0 · pass12 72.0 · pass8 100.0
-· strength — gap 700 세기: 3.0σ S100RK 7.4210/22.4611 → P 1.7957/0.15 →
-             FS10 1.6496/0.1778 (fs 0.1 · promo 0.97 · det2 100.0) ·
-             1.0σ 검출: FS6 73.33 · FS 90.0 · FS10 96.67 · FS12 100.0 ·
-             FSA 45.0
-· bnd      — 큰 계단(3.0σ) 경계 gap 300~1,500: 승격 0 이던 gap 1,300~1,500 이
-             FS10 에서 late2 25.7667 → 0.1833 · gap 300~1,200 은 P 와 같거나 낫다
-· single   — 새 시나리오 단일 계단: 3.0σ 6.3670/23.5333 → FS10 0.7775/0.90
-             (fs 0.98 · q 최소 10.0 · 지연 50틱 · 검출 100.0) ·
-             2.5σ 3.0656/11.6667 → 1.6178/5.5944 · 2.0σ FS10 그대로 ·
-             FSA 2.0σ 검출 90.0
-· revert   — 되돌림 3.0σ: P 되돌림 뒤 15.7575 (재무장 20.0) → FS10 1.0759
-             (재무장 76.7) · 총 알람 6.5105 → 2.3373 · 2.0σ 는 P 와 같다
-· loop     — 8시나리오: null·drift·var_drift·step_two 그대로 ·
-             step 1.3264 → FS10 1.2841 (검출 100.0) · step_clear P 와 동일 ·
-             drift_step FS 는 검출 95.0 로 내려간다
-· varf     — 동결 중 분산: var_step 1.4862 → FS10 1.4000 ·
-             var_step_3 5.2366 → 0.8536 · var_step_g700 1.9848 → 1.9478 ·
-             FSA g700 검출 96.67
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  python3 experiments/physical_ai/day36/gate36.py --json <run.json>
+실행:
+    python3 experiments/physical_ai/day36/gate36.py --json <run.json>
 """
 
 from __future__ import annotations

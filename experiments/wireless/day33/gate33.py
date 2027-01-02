@@ -1,24 +1,14 @@
 """무선 FW QA #33 게이트 — 배경 비율에 맞춘 적응 문턱.
 
-``bg_rate_adaptive.run()`` 의 몬테카를로 결과(9개 시나리오 × 30,000회, 고정 시드)로
-#18~#32 의 여덟 기준을 아홉 규칙으로 채점하고, 이번 편이 주장한 수치 계약을 함께
-확인한다.
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  · i.i.d. 기준 셋  — α edge(G1) · α norm(G0) · miss 급성(B1)
-  · 비정상 다섯 — α drift(G2) · α burst(G3) · miss 점진(B4) ·
-    오귀인(B3) · savings
-
-주 규칙 9개: OBF · KD15 · EB_X · EB_X_DS(#23 스탠딩) · EB_X_AC(#29) ·
-            EB_X_ACDGC(#30) · EB_X_ACDGLR(#31) · EB_X_ACDGLRS(#32) ·
-            EB_X_ACDGLRS_AR(#33 추천 — 배경 비율 격자 적응 문턱)
-참고 행(합산 제외): EB_X_ACDGLRS_AR_Q95/CEIL/FLOOR/LV/BG/OWN/ALL/F5/F6/
-                    OWNQ90/OWNQ99 · EB_X_ACDGLRS_E95/E90 · AR_E95 · AR_GUARD
-
-    python3 experiments/wireless/day33/gate33.py \\
-        --from-json reports/wireless-day33/run.json \\
-        --json reports/wireless-day33/gate.json \\
+실행:
+    python3 experiments/wireless/day33/gate33.py \
+        --from-json reports/wireless-day33/run.json \
+        --json reports/wireless-day33/gate.json \
         --txt reports/wireless-day33/gate-run.txt
-    python3 experiments/wireless/day33/gate33.py \\
+    python3 experiments/wireless/day33/gate33.py \
         --from-json reports/wireless-day33/run.json --method EB_X_ACDGLRS_AR
 """
 

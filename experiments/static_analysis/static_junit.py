@@ -1,23 +1,12 @@
 #!/usr/bin/env python3
 """정적 분석 게이트 결과 JSON → 표준 JUnit XML 변환기 — 정적 분석 QA #8.
 
-``reports/static-analysis/`` 에 남는 정적 분석 게이트 결과 JSON 5종을 CI 가
-바로 읽는 표준 JUnit XML(``testsuites``/``testsuite``/``testcase``/``failure``/
-``skipped``) 하나로 접는다. 게이트를 다시 돌리지 않고 이미 나온 JSON만 읽는
-경량 리포터다.
+정적 분석 게이트 결과 JSON 5종을 표준 JUnit XML 하나로 변환한다.
+CI 아티팩트·Job Summary용 파일을 만든다.
 
-  · ``ratchet.json``            → 도구별 래칫 + 합계 게이트
-  · ``bucket-budget.json``      → 버킷(critical_security·type_bug·style)별 예산 게이트
-  · ``suppression-ledger.json`` → 대장 항목(SUP-…)별 대조 + 위반별 테스트케이스
-  · ``mutation-compare.json``   → Python 뮤턴트별 4사분면 판정 + 행렬 계약
-  · ``c-mutation-compare.json`` → C 뮤턴트별 4사분면 판정 + 행렬 계약
-
-리포트 JSON 이 없으면 그 스위트는 테스트케이스 1개를 ``skipped`` 로 남긴다
-(리포터 자체는 비차단 — 게이트 판정은 각 게이트의 종료 코드가 하고, 이 도구의
-종료 코드는 산출물을 쓰지 못했을 때만 2 다).
-
-    python3 experiments/static_analysis/static_junit.py \\
-        --reports reports/static-analysis \\
+실행:
+    python3 experiments/static_analysis/static_junit.py \
+        --reports reports/static-analysis \
         --out reports/static-analysis/static-analysis-junit.xml
 """
 

@@ -1,45 +1,10 @@
 """차량 SW QA #11 — 가상 크로스 도메인 파이프라인 결함 전파·복구 시뮬레이션.
 
-경로: CAN 센서 → 게이트웨이(E2E 보호) → SOME/IP → 컨슈머/UDS·DTC.
-표준 라이브러리만으로 이 파이프라인의 결함 전파·복구를 돌린다.
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 흐름 3갈래 × 200회 — 정속 순항, 20→120 km/h 램프 + 양성 지터
-    (간격 8~12 ms · 지연 2~40 ms), E2E 카운터 랩(15→0) + 간헐 단일 프레임
-    드롭(델타 2 허용) → 오탐 0 확인
-  · 도메인 간 결함 전파 시나리오 12종 × 200회 + 의도된 한계 1종 × 200회
-      1. can_drop_propagates_to_dtc
-         CAN 프레임 30장 유실 → 게이트웨이 35 ms 타임아웃 → SOME/IP STALE
-         → 컨슈머 DTC·SAFE
-      2. can_crc_error_blocked_at_gw
-         CAN CRC-16 오류 3연속 → 게이트웨이에서 차단·DTC
-      3. e2e_counter_stuck_to_someip_degrade
-         E2E 카운터 고착 2연속 → 게이트웨이 거부·SOME/IP DEGRADED 통지
-      4. gw_queue_overflow_latency_spike
-         송신 큐 8칸 포화(120 ms 정체) → 오버플로·지연 120 ms
-      5. gw_mapping_scale_bug
-         매핑 배율 ×10(0.01→0.1) → 600 km/h → 게이트웨이·컨슈머 범위 DTC
-      6. someip_timeout_triggers_safe_state
-         SOME/IP 이벤트 60 ms 무수신 → 컨슈머 SAFE
-      7. uds_read_dtc_during_active_fault
-         활성 고장 중 `19 02 FF` → `5902FFC100012F`
-      8. uds_clear_rejected_until_healed
-         활성 중 `14 FF FF FF` → NRC 0x22, 치유 뒤 `54`
-      9. compound_can_jitter_plus_someip_drop
-         CAN 주기 10→28 ms + SOME/IP 격프레임 유실
-     10. clock_skew_breaks_correlation_id
-         게이트웨이 시계 +150 ms → 컨슈머 상관 시각 음수
-     11. partial_recovery_stale_flag
-         CAN 복구 뒤에도 STALE 품질 플래그 고착 → 복구 감시 DTC
-     12. reboot_clears_transient_keeps_confirmed_dtc
-         재부팅이 미확정 DTC 는 지우고 확정은 남김
-     13. mapping_bias_within_tolerance_unseen
-         매핑 +1 % 이득 편향 → 탐지 없음(의도된 한계)
-  · 같은 시드 정상 대조 200회/종(결함 끔) → 오탐 0 확인
-
-실제 차량·게이트웨이 ECU·CAN/Ethernet 하드웨어·AUTOSAR 스택이 아니라 합성
-시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/cross_domain_e2e/cross_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/cross_domain_e2e/cross_sim.py \
         --json reports/vehicle-sw-cross11/run.json
 """
 

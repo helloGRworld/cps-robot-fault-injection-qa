@@ -1,32 +1,10 @@
 """차량 SW QA #19 — 진단 방화벽·세션별 서비스 허용 목록 결함 주입.
 
-경로: 진단 스케줄(명목 진단 → 출처·속도 프로브 → 기능 주소 → 세션·보안
-→ 게이트웨이 재부팅 → 규칙 번들 적재 → 복구) → 기준 방화벽과 결함 방화벽을
-같은 요청 스트림으로 나란히 돌리는 락스텝 비교 → 감독관(8개 도메인 불변식).
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 3갈래 × 200회 — 인가된 진단 흐름, 경계 프로브, 재부팅·규칙 적재
-  · 결함 시나리오 15종 × 200회 + 의도된 한계 1종 × 200회
-     1. untrusted_port_bridge_bypass — 미인가 EXT 포트 요청 브리지
-     2. spoofed_tester_source_forwarded — 미등록 테스터 출처 주소 통과
-     3. default_session_restricted_sid_allowed — Default 세션 0x34 통과
-     4. extended_session_restricted_sid_allowed — Extended 세션 0x34 통과
-     5. programming_session_restricted_sid_allowed — Programming 세션 0x22 통과
-     6. blacklist_priority_inverted — 화이트리스트가 블랙리스트보다 먼저
-     7. security_locked_write_allowed — 보안 잠금 중 0x2E 통과
-     8. security_locked_routine_allowed — 보안 잠금 중 0x31 통과
-     9. functional_address_write_allowed — 기능 주소로 0x2E 통과
-    10. functional_address_routine_allowed — 기능 주소로 0x31 통과
-    11. rate_limit_missing — 테스터 속도 제한 누락
-    12. rate_limit_keyed_by_sid — 속도 제한을 테스터가 아니라 SID 로 셈
-    13. rules_not_loaded_after_reboot — 재부팅 뒤 규칙 미로드(빈 표 fail-open)
-    14. rule_table_index_overflow — 규칙 표 인덱스 래핑(슬롯 0 덮어씀)
-    15. nrc_mapping_error — 방화벽 거부 부정 응답 코드 매핑 오답(11↔22)
-    16. audit_log_drop_unobservable — 감사 로그 누락(의도된 한계)
-  · 같은 시드 정상 대조 200회/종(결함 끔) → 오탐 0 확인
-
-실제 차량·게이트웨이·방화벽·상용 진단기가 아니라 합성 시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/diag_firewall/fw_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/diag_firewall/fw_sim.py \
         --json reports/vehicle-sw-firewall19/run.json
 """
 

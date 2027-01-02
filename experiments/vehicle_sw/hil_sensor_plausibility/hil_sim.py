@@ -1,31 +1,10 @@
 """차량 SW QA #8 — 가상 차량 HIL 센서/액추에이터 결함 주입 시뮬레이션.
 
-표준 라이브러리만으로 10 ms 틱의 가상 차량(가속 페달→스로틀 플레이트→차속)을
-돌리고, 12비트 ADC 잡음 · 4륜 펄스 카운트 · 조향각 · ADC 표본 시각을 센서
-프레임으로 만들어 `HilSensorMonitor` 에 넣는다.
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 주행 3갈래 × 200회 — 도심 가감속·정차, 정차/출발 반복과 브레이크
-    히스테리시스 경계 왕복, 코너링과 조향-요 래이트 정합 → 오탐 0 확인
-  · 결함 14종 × 200회 + 의도된 한계 1종 × 200회 + 같은 시드 정상 대조 200회/종
-     1. short_to_ground                     APS1 0 V(접지 단락)
-     2. short_to_battery                    APS2 5 V(전원 단락)
-     3. open_circuit_stuck                  APS1 값 고착(개방 회로)
-     4. dual_channel_drift_mismatch         APS1 +6 % 이탈
-     5. sensor_freeze_while_moving          앞왼 바퀴 펄스 카운트 고착
-     6. spike_noise_glitch                  APS1 단일 표본 -45 % 스파이크
-     7. rate_of_change_limit_exceed         APS1·APS2 한 틱 60→90 % 계단
-     8. actuator_feedback_lag               스로틀 피드백 굼뜬 추종(0.2 %/틱)
-     9. actuator_stuck_command              스로틀 플레이트 물리 고착
-    10. hysteresis_chatter_fault            브레이크 페달·스위치 3↔14 % 채터
-    11. implausible_brake_accel_overlap     가속 40 %·브레이크 40 % 동시
-    12. stale_adc_sample_age                ADC 표본 시각 고정(>50 ms)
-    13. steering_angle_mismatch             조향각 +25° 옵셋
-    14. wheel_speed_axle_mismatch           뒤축 휠 스피드 ×1.15 이득 오차
-    15. dual_channel_equal_drift_unseen     두 채널 공통 +5 % 이득 오차(의도된 한계)
-
-실제 차량·ADC·HIL 장비·ISO 26262 인증 실측이 아니며 합성 시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/hil_sensor_plausibility/hil_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/hil_sensor_plausibility/hil_sim.py \
         --json reports/vehicle-sw-hil08/run.json
 """
 

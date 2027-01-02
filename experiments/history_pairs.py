@@ -1,54 +1,15 @@
 """PokéWorld(PokéLogic) 스타일 검증 — Persistence · Paired History · No replay · k/3 seeds.
 
-시나리오(`tests/scenarios/`)가 "무엇이 일어났는가"를 한 번 고정한다면, 여기는 **"그 성질이 우연인가"** 를
-묻는다. 2026-12-09 요청으로 Day 10 에 추가된 세 가지 질문이다.
+단절·가림 뒤 상태 유지, 같은 자세·다른 이력의 동일 미래, 묵은 명령 재생을 검증한다.
+시드 3개 반복(k/3)으로 결과가 우연이 아님을 확인한다.
 
-## 1. Persistence — 가림/단절 후 복귀
-
-로봇이 잠깐 **보이지 않게** 되거나(통신 단절) **센서가 결손**될 때, 돌아왔을 때 이전의 안전 상태·
-세션 키·목표가 유지되는가? 핸드오버 스파이크(0.8 s 단절) 중에 E-Stop 을 걸고, 구간이 끝나 밀린
-프레임이 몰려 도착하는 순간에도
-
-  · 정지 상태가 유지되고(묵은 프레임이 로봇을 움직이지 않는다 — 정지 중 인가 명령 0),
-  · 자세가 순간이동하지 않으며(틱 사이 이동 ≤ 5 cm — 세션 키·시계가 리셋되지 않았다),
-  · 해제 후 같은 목표(전진)를 계속 추구하는지
-
-를 시드 3개에서 확인한다. 비교 기준은 **같은 스크립트의 무장애 기준선**이다 — "장애를 넣었더니
-나빠졌다"만으로는 증적이 되지 않고, "이만큼 달라졌고 그 차이는 어디서 왔는가"가 증적이다.
-
-## 2. Paired History — 동일 현재 상태 + 상이 과거 이력
-
-같은 자세·같은 시각에 도착했지만 **과거가 다른** 세 세계:
-
-    A) 정상 주행 → 정지 명령 → 0.6 s 정지 → 같은 입력
-    B) 정상 주행 → 정지 + E-Stop 0.3 s → 해제 → 같은 입력
-    C) 정상 주행 → 정지 → 명령 두절 → Watchdog 정지 → 같은 입력
-
-B·C 는 A 와 **현재 상태(자세·시각·인가 명령)가 같고 이력만 다르다**. 이후 1 s 궤적이 비트 단위로
-같아야 한다 — 안전 코어가 이력을 몰래 들고 있지 않다면(래치 누수·묵은 명령 재생·타이머 잔향이 없다면).
-다르면 그 차이가 곧 결함의 지문이다.
-
-## 3. No replay — 끝난 안전정지가 되살아나지 않는다
-
-  · `replayed_after_release` — **E-Stop 해제 이전에 보낸** 명령이 해제 뒤에 인가된 건수. 사람이
-    비상정지를 푼 뒤 묵은 명령으로 로봇이 다시 출발하는 것이 실제 사고 경로다(제어기가 이미 죽었는데
-    단절 구간에 갇혀 있던 마지막 명령이 재결합 순간 도착하는 경우).
-  · `stop_episodes` — 한 번의 링크 사건이 몇 번의 정지를 만드는가. 끝난 정지가 같은 배치 때문에
-    다시 울리면 2 가 된다.
-
-`guard=True` 는 해제 시각 이전에 보낸 프레임을 버리는 **전송 계층 가드**(프로토타입)를 켠다. 기본
-동작은 바꾸지 않는다(Day 7~9 수치 보존). 이 실험은 "진단 → 최소 개입 → 0" 을 한 화면에서 보여 준다.
-
-## 실행
-
+실행:
     python3 experiments/history_pairs.py                     # 세 실험 모두 · 요약 표
     python3 experiments/history_pairs.py persistence --seeds 3
     python3 experiments/history_pairs.py stale --guard       # 가드 효과 비교
     python3 experiments/history_pairs.py paired --json
-    python3 experiments/history_pairs.py all --json          # + reports/pokeworld/history_pairs.json
-
-산출물은 `reports/pokeworld/`(gitignore)에만 쓴다. 판정 상수는 아래 `PASS_*` 에 모아 두고, 같은
-기준을 `tests/unit/test_history_pairs.py` 가 고정한다.
+    python3 experiments/history_pairs.py all --json # + \
+        reports/pokeworld/history_pairs.json
 """
 
 from __future__ import annotations

@@ -1,20 +1,13 @@
 """Mutation testing — 안전 코어의 한 줄을 실제로 망가뜨려 스위트가 잡는지 센다.
 
-커버리지가 100 % 여도 '틀린 코드'를 잡는다는 보장은 없다. 커버리지는 "그 줄이 실행됐다"만
-말하고, "그 줄이 옳은가"는 말하지 않는다. 그래서 `sim/ros2_bridge.py`(안전 코어)에 한 줄짜리
-버그를 **실제로 심은 사본**을 만들어 스위트에 던진다.
+`sim/ros2_bridge.py`에 한 줄짜리 버그 8종을 심은 사본으로 스위트를 돌린다.
+살아남은 뮤턴트와 그 뮤턴트를 죽인 테스트를 함께 남긴다.
 
-방식은 소스 치환이다 — 저장소를 임시 디렉터리에 복사하고, `sim/ros2_bridge.py` 의 지정한
-문자열 하나를 바꾼 뒤 `pytest`를 그 사본에서 돌린다. 뮤턴트가 살아남으면(suite 가 전부 통과)
-그 한 줄을 아무 검사도 지켜보지 않는다는 뜻이다.
-
+실행:
     python3 experiments/mutants.py --list        # 뮤턴트 8개와 근거만 출력
     python3 experiments/mutants.py               # 전체 실행(약 30초) → killed/survived 표
     python3 experiments/mutants.py --only M02    # 하나만
     python3 experiments/mutants.py --json reports/mutation/matrix.json
-
-`pytest` 의 JUnit XML 을 읽어 **어느 테스트가 죽였는지**까지 남긴다 — 살아남은 뮤턴트와
-죽인 테스트가 함께 있어야 "이 한 줄을 지키는 테스트가 무엇인가"에 답할 수 있다.
 """
 
 from __future__ import annotations

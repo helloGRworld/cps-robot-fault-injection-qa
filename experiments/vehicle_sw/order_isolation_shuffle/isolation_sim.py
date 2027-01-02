@@ -1,31 +1,10 @@
 """차량 SW QA #17 — 테스트 순서 셔플링·격리(polluter/victim) 결함 주입.
 
-경로: 시험 스케줄(셔플 세션 3회 → 쌍 행렬 90쌍 → 진단기 자체 시험 →
-재시도 자체 시험 → 단독 기준선) → 가상 테스트 하네스(캐리어 4종·RNG·클리너)
-→ 감독관(7개 도메인 불변식 감시).
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 3갈래 × 200회 — 셔플 세션, 쌍 행렬 인증, 진단기·재시도 자체 시험
-  · 결함 시나리오 14종 × 200회 + 의도된 한계 1종 × 200회
-     1. singleton_state_residue — 정리(singleton)가 cfg.mode 를 되돌리지 않음
-     2. tmpdir_leftover — 정리가 export.bin 을 지우지 않음
-     3. env_var_pollution — 정리가 QA_MODE 를 되돌리지 않음
-     4. timer_cache_not_reset — 정리가 캐시·타이머를 비우지 않음
-     5. rng_seed_leak — 테스트별 RNG 재시드 누수
-     6. polluter_victim_sequential — polluter 바로 뒤 victim 판정이 뒤집힘
-     7. pair_backtrace_wrong_polluter — 쌍 역추적이 틀린 polluter 지목
-     8. pair_backtrace_missing — 쌍 역추적이 polluter 미지목
-     9. prefix_backtrace_not_minimal — prefix 역추적이 최소 집합이 아님
-    10. prefix_backtrace_failed — prefix 역추적 실패(빈 집합)
-    11. teardown_cleaner_omitted — 클리너(teardown) 실행 누락
-    12. retry_masks_order_dependent — 재시도 통과가 순서 의존 실패를 가림
-    13. shuffle_seed_not_applied — 셔플 시드 무시(정규 순서 고정)
-    14. shuffle_permutation_incomplete — 셔플 순열 누락·중복
-    15. latency_pollution_no_outcome_change — 지연 오염(의도된 한계)
-  · 같은 시드 정상 대조 200회/종(결함 끔) → 오탐 0 확인
-
-실제 pytest·CI 러너·차량 ECU 가 아니라 합성 시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/order_isolation_shuffle/isolation_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/order_isolation_shuffle/isolation_sim.py \
         --json reports/vehicle-sw-orderiso17/run.json
 """
 

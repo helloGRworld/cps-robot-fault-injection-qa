@@ -1,27 +1,11 @@
 """RF congestion and interference triage (wireless FW QA day 11).
 
-A 2.4 GHz station shares its channel with four different kinds of neighbour. They all
-show up as "the link got worse", and three of them look identical if the only number you
-keep is the retry counter:
+RF 혼잡과 간섭의 분류 규칙을 시뮬레이션한다.
+결과 JSON을 gate.py가 채점한다.
 
-* **same-channel** — another BSS on ch 6. Carrier sense works, so almost nothing collides;
-  what it costs is air time, and air time shows up first as latency.
-* **adjacent-channel** — an AP on ch 4, 10 MHz away. The station still decodes enough of
-  it to lose the end of its own frames, but carrier sense does not trip, so it transmits
-  into it. This one is retries.
-* **non-WiFi** — a 2.45 GHz leak (microwave, video link, badly shielded USB 3 hub). The
-  energy is real but there is no PLCP header, so it counts as busy air time that cannot
-  be attributed to any MPDU. This one is jitter with a clean retry counter.
-* **hidden node** — a peer the station cannot hear at all. Up-link retries look normal
-  because the station's own transmissions are fine; the damage lands on the AP's
-  reception of down-link frames, which a single-ended station cannot attribute.
-
-So the run measures four things that answer four different questions — attributed air
-time, unattributed air time, up-link retry rate, down-link PER — plus the scan's spectral
-overlap index, and asks whether a rule over them still names the right cause when the
-numbers are close.
-
-    python3 experiments/wireless/day11/rf_congestion.py --json reports/wireless-day11/rf.json
+실행:
+    python3 experiments/wireless/day11/rf_congestion.py --json \
+        reports/wireless-day11/rf.json
 """
 
 from __future__ import annotations

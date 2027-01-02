@@ -1,31 +1,10 @@
 """차량 SW QA #2 — 가상 UDS 진단·DTC 디바운싱·NRC 결함 주입 실험.
 
-표준 라이브러리만으로 가상 진단 채널(ISO-TP SF/FF/CF + 흐름 제어)과 UDS
-진단 서버를 만들고, 고정 시드로 결함을 주입해 테스터가 얼마나 정확히
-검출하는지 잰다. 실제 차량·ECU·CANoe/vTESTstudio·OEM Seed/Key 알고리즘·
-ISO 14229 전 규격 인증과는 무관한 합성 시뮬레이션이다.
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-    · 정상 진단 시퀀스 200회(요청 12개/회) + 정상 DTC 수명주기 200회
-    · 결함 시나리오 17종 × 200회 — 각 시나리오마다 같은 시드의 정상 대조 200회
-      1. s3_timeout_bypass         S3 5,000 ms 뒤 Default 복귀·보안 잠금 누락
-      2. nrc_misclassify           NRC 오분류(0x13↔0x12, 0x7E·0x7F→0x11) 12종 탐침
-      3. protected_did_bypass      비인증 보호 DID 노출(NRC 0x33 누락)
-      4. security_lockout_missing  잘못된 키 3회 뒤 지연 잠금(NRC 0x37) 누락
-      5. dtc_debounce_chatter      채터링(실패 2·정상 1 반복)에서 오확정
-      6. dtc_confirm_early         Confirmed 5표본 조기 진입
-      7. dtc_confirm_late          Confirmed 6표본 미진입(7표본 늦은 진입)
-      8. dtc_heal_stuck            정상 3표본에도 Healed 안 됨
-      9. dtc_heal_early            1표본 만에 Healed
-     10. dtc_clear_while_driving   주행 중(30 km/h) ClearDTC 허용
-     11. dtc_clear_active_fault    고장 지속 중 ClearDTC 허용
-     12. dtc_clear_healed_refused  조건 충족(정지·정상)인데 ClearDTC 거부
-     13. p2_response_delay         응답 지연(P2 초과·0x78 없음)
-     14. p2_pending_missing        0x78 누락 후 P2 초과
-     15. p2star_timeout            0x78 뒤 P2* 초과
-     16. isotp_cf_loss             연속 프레임 손실 → N_Cr 타임아웃
-     17. response_lost             응답 전체 손실 → P2 타임아웃
-
-    python3 experiments/vehicle_sw/uds_diagnostics/uds_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/uds_diagnostics/uds_sim.py \
         --json reports/vehicle-sw-uds02/run.json
 """
 

@@ -1,19 +1,12 @@
 """무선 FW QA #8 — 무선·임베디드 STRIDE/TARA 위협모델링 실무.
 
-DFD(자산·신뢰 경계) → STRIDE 위협 도출 → TARA(공격 가능성 × 영향도) 위험 등급
-→ QA TC·CI 게이트 매핑까지 한 번에 돌리는 모델.
+DFD→STRIDE 위협 도출→TARA 위험 등급→QA TC·CI 게이트 매핑을 계산한다.
+결과 JSON을 gate.py가 채점한다.
 
-무엇을 계산하나
-  1. DFD: 요소 12개 · 데이터 흐름 14개 · 신뢰 경계 4개
-  2. STRIDE 위협 28건(6범주 × 4축: 무선 암호화·시큐어부트·권한 제어·취약점 점검)
-  3. TARA: 공격 가능성(AP 0~10 → 4단계) × 영향도(C/I/A → 4단계) = 위험 점수 1~16
-  4. 커버리지: 기존 릴리스 게이트 8종 vs TARA 뒤에 붙인 7종
-     — 위험 가중 커버리지, 등급별 누락, 분당 위험 감소(비용 효율)
-  5. 탐지 실험: 위협별 5시드 × 60회 시도, Wilson 95 % 구간
-
-실행
+실행:
     python3 experiments/wireless/day8/threat_model.py
-    python3 experiments/wireless/day8/threat_model.py --json reports/wireless-day8/threat_model.json
+    python3 experiments/wireless/day8/threat_model.py --json \
+        reports/wireless-day8/threat_model.json
 """
 
 from __future__ import annotations

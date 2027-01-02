@@ -1,47 +1,10 @@
-"""무선 FW QA #21 — 경계 소비 함수(alpha spending) 재설계: OBF vs Pocock vs
-Kim–DeMets · Hwang–Shih–DeCani + 적응 소비(adaptive spending).
+"""무선 FW QA #21 — 경계 소비 함수(alpha spending) 재설계: OBF vs Pocock
 
-무선 FW QA #20 의 최선 규칙 EB_2S 는 8칸 중 5칸을 통과했고, 빨간 칸은 셋이었다.
+OBF·Pocock·Kim-DeMets·Hwang-Shih-DeCani alpha spending과 적응 소비를 실험한다.
+결과 JSON을 gate.py가 채점한다.
 
-  · miss 급성(B1) 30.3 %  — 5 % 회귀를 일찍 잡지 못한다.
-  · miss 점진(B4) 98.2 %  — LOO 2단 확인이 램프의 뜨거운 구간을 빼 버린다.
-  · savings 1.7 %         — 765런까지 거의 다 간다(기준 ≥ 20 %).
-
-#16~#20 은 여덟 열람(10·20·40·80·120·189·380·765)의 **소비 곡선을 OBF 하나로 고정**한 채
-경계의 높이(다중 보정·과대산포 수축)만 바꿔 왔다. 이 모듈은 마지막으로 남은 축 —
-**α 를 열람 어디에서 얼마나 쓰는가** — 를 다시 설계한다. 지표당 레벨은 #17 부터 이어 온
-Bonferroni 예산 L = α/M = 0.025/12 = 0.0020833 를 그대로 쓰고, 누적 소비 목표만
-L·F(t) (t = n/765) 로 바꾼다.
-
-  ① 소비 곡선 가족 (한 매개변수로 OBF ↔ Pocock 사이를 보간)
-       · OBF   : F(t) = [1 − Φ(z_{1−L}/√t)] / L          (Lan–DeMets O'Brien–Fleming 유사)
-       · POC   : F(t) = log(1 + (e−1)·t)                   (Lan–DeMets Pocock 유사)
-       · KD ρ  : F(t) = t^ρ                               (Kim–DeMets 검정력 가족, ρ=0.5~4)
-       · HSD γ : F(t) = (1 − e^{−γt}) / (1 − e^{−γ})       (Hwang–Shih–DeCani γ=−4~+4)
-     곡선을 정하면 경계는 정확 이항 DP(#17 방식)로 정수 경계 hi_i 를 만든다. 과대산포 보정이
-     필요할 때는 #19 의 베타-이항 구적 DP 위에서 같은 누적 소비 목표를 쓴다.
-
-  ② 앞당김 지수(front-loading index) = F(0.2471), 즉 189런(열람 5)까지 쓴 예산의 몫.
-     OBF 0.000 / KD4 0.004 / KD2.5 0.030 / KD1.5 0.123 / KD0.5 0.497 / POC 0.354.
-     이 지수가 "세 칸"을 움직이는 한 축이다 — 곡선을 앞당기면 급성 검출은 빨라지고
-     (기대 런 ↓ → savings ↑) 최종 열람의 남은 예산이 줄어 최종 경계가 1 높아진다
-     (램프 검출 약화). 단일 지표 정확 DP 로 이 맞바꿈을 정확히 계산한다.
-
-  ③ 적응 소비(adaptive spending) — 데이터를 보고 곡선을 고른다.
-       · 유망 구간 전환(promising zone): 조건부검정력 CP_i ≥ CP_LO 인 지표는 이른 곡선
-         (KD1.5)의 경계로, 아니면 OBF 경계로. 다만 경계를 넘을 만큼 큰 z 는 항상 CP≈1 이라
-         순수 전환은 곡선 전환과 같아진다(이 사실도 정확 DP 로 검산한다).
-       · EB 게이트 적응 소비(EB_ADAPT): #20 의 계층 EB 과대산포 사후확률 P1 < 0.5 인
-         "안정" 스트림에 한해, 열람 6(n=380)부터 유망 지표를 이른 곡선 경계로 앞당긴다.
-         비정상(드리프트·버스트) 증거가 보이면 EB 수축 경계를 유지한다.
-       · 무용(無用) 정지(EB_ADAPT_F): 열람 6 부터 모든 지표가 θ 아래(z<0)이고 조건부검정력이
-         0.05 미만이면 "조기 통과(PROVEN)"로 끝낸다(알파 소비 없음, 런 절감). 늦게 뜨는
-         램프를 재촉하면 미탐이 되는 양날 — savings 와 miss 점진의 맞바꿈을 잰다.
-
-모든 수치는 고정 시드 결정론적 합성 스트림(9개 릴리스 회귀 시나리오 × 30,000회, #18~#20 과
-같은 시드)과 정확 이항 DP 에서 나온 모의 결과다(실장비 측정 아님).
-
-    python3 experiments/wireless/day21/spending_gate.py \\
+실행:
+    python3 experiments/wireless/day21/spending_gate.py \
         --json reports/wireless-day21/run.json
 """
 

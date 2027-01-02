@@ -1,25 +1,12 @@
 """실패 시드 리플레이 — 게이트가 남긴 숫자 한 줄을 시간축 위에 다시 펼친다.
 
-게이트가 빨간불을 켰을 때 CI 로그에 남는 것은 숫자 한 줄이다:
+게이트가 빨간불을 켠 시드를 같은 조건으로 다시 돌린다.
+패킷별 송수신·지연 타임라인과 판정 사유(DETECTED 등)를 출력한다.
 
-    loss60_detected  trip_rate_pct >= 90  got 97.2  trips 35/36  CI95 85.8~99.5%
-
-여기서 알 수 있는 건 "36번 중 1번이 안 걸렸다"뿐이다. 왜 안 걸렸는지는 모른다. 이 스크립트는
-그 시드를 **같은 조건·같은 시드로 다시 돌려** 시간축 위에 펼친다.
-
-  · cmd_vel 이 언제 나갔고(유실 포함) 언제 도착했는가
-  · 브리지가 본 '마지막 명령 이후 경과 시간'(age)이 언제 얼마나 올라갔는가
-  · Watchdog 임계값과의 여유가 몇 ms 였는가
-  · 그 순간 로봇이 실제로 얼마나 더 갔는가
-
-출력은 JSON(판정) · CSV(시계열 2종) · PNG(타임라인) 네 가지다.
-
+실행:
     python3 experiments/replay.py --seed 2035
     python3 experiments/replay.py --seed 2035 --loss 60 --jitter 200 --watchdog 500
     python3 experiments/replay.py --seed 2035 --expect 700.0   # 게이트 기록과 비교
-
-숫자가 게이트 기록(`--expect`)과 다르면 그 자체가 재현성 실패다 — 종료코드 1 로 알린다.
-산출물은 `reports/replay/seed<번호>/`(gitignore 대상)에 남는다.
 """
 
 from __future__ import annotations

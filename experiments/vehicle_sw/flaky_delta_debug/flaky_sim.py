@@ -1,31 +1,10 @@
 """차량 SW QA #10 — 가상 회귀 스위트 플레이키 진단·시드 재현·ddmin 축소 시뮬레이션.
 
-표준 라이브러리만으로 가상 회귀 스위트(테스트 24개)의 플레이키 패턴 12종과 의도된 한계
-1종을 돌린다.
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 스위트 3갈래 × 200회 — 결함 없는 결정론 스위트, 한계 안 지터(양성), 정상 콜백
-    순서 → 스위트 오탐 0 확인
-  · 플레이키 패턴 12종 × 200회 + 의도된 한계 1종 × 200회
-    1. timing_jitter_race            지터 9 ms > 한계 5 ms → 데드라인 10 ms 경과
-    2. order_dependent_state_leak    앞 테스트가 남긴 cal_cache 를 다음 테스트가 읽음
-    3. async_callback_reorder        콜백 B(ack) 가 A(offer) 보다 먼저 도착
-    4. uninitialized_buffer_flake    잔류 0xA5 바이트를 초기화 없이 읽음
-    5. shared_temp_resource_contention  두 셰어드가 같은 temp 경로 점유
-    6. clock_boundary_rounding       999.6 ms 틱이 1000 ms 로 반올림
-    7. seed_dependent_rare_fault     시드 의존 1/32 희귀 분기
-    8. retry_masks_real_bug          재시도 3회가 첫 실패를 덮음, 재시도 끄면 노출
-    9. intermittent_bus_drop         0x7E8 프레임 드롭 → 응답 타임아웃
-   10. timeout_threshold_border      101.2 ms 스텝 > 타임아웃 100 ms
-   11. two_event_interaction_bug     ACC 가장자리 + 같은 틱 웨이크 핑
-   12. three_event_min_repro         게이트웨이 리셋 + 잔류 프레임 + 웨이크 래치
-   13. background_bitflip_rare_unseen 초희귀 1/5000 비트플립 → 200회 안 재현 0(한계)
-  · 실패한 실행마다 ddmin 으로 최소 반례를 찾고 1-최소 검증 · 서명 분류 · 새 환경
-    시드 200개로 안정 재현(200/200) 확인
-  · 같은 시드 재실행 동일성 · 같은 시드 정상 대조(결함 끔) 200회/종
-
-실제 차량·실제 CI 인프라·상용 테스트 프레임워크가 아니라 합성 시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/flaky_delta_debug/flaky_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/flaky_delta_debug/flaky_sim.py \
         --json reports/vehicle-sw-flaky10/run.json
 """
 

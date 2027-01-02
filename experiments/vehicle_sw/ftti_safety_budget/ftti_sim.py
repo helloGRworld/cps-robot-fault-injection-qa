@@ -1,29 +1,10 @@
 """차량 SW QA #9 — 가상 기능안전 FTTI 안전예산·진단 커버리지 결함 주입 시뮬레이션.
 
-표준 라이브러리만으로 1 ms 틱의 가상 안전 제어기(안전 태스크 5 ms · 샘플 2 ms ·
-드라이버 주기 2 ms) 위에서 `FttiBudgetMonitor` 를 돌린다.
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 감독 3갈래 × 200회 — 조용한 감독, 예산 안에 드는 정상 에피소드 3회,
-    정상 에피소드 + 1 ms 지각 공차 → 오탐 0 확인
-  · 결함·예산 초과 시나리오 12종 × 200회 + 의도된 한계 1종 × 200회
-    + 같은 시드 정상 대조 200회/종
-     1. fdti_overrun_slow_debounce     디바운스 3→14주기 → FDTI 65~69 ms > 60 ms
-     2. frti_overrun_actuator_lag      액추 지연 12→45 ms → FRTI 48~49 ms > 40
-     3. total_ftti_margin_violation    디바운스 11주기·지연 28 ms → 합 > 80 ms
-     4. latent_mpf_undetected                 비교기 잠재 고착 → 주기 LFT 가 검출
-     5. diagnostic_period_too_long            진단 주기 5→40 ms > 최대 15 ms
-     6. watchdog_window_miss                  워치독 서비스 누락 > 20 ms 창
-     7. safe_state_transition_stuck           안전 상태 전이 고착 → 30 ms 타임아웃
-     8. crc_e2e_plus_delay_compound           E2E CRC 오류 + 11~17 ms 지연(한계 10)
-     9. cpu_load_jitter_spike          태스크 4주기 × 3 ms 지각 → 간격 8 ms > 7 ms
-    10. priority_inversion_stall              안전 태스크 35 ms 정지 > 15 ms
-    11. redundant_path_cut                    리던던트 경로 B 절단 → 2주기 불일치
-    12. spfm_dc_below_target           토크 플라우지빌리티 DC 0.92→0.45 → SPFM 88.26 %
-    13. common_cause_dual_path_gain_unseen  공통 ×1.07 → 탐지 없이 5.6 % 편향(한계)
-
-실제 차량·ISO 26262 인증·FMEDA 실측이 아니며 합성 시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/ftti_safety_budget/ftti_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/ftti_safety_budget/ftti_sim.py \
         --json reports/vehicle-sw-ftti09/run.json
 """
 

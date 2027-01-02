@@ -1,25 +1,10 @@
 """차량 SW QA #20 — UDS 0x2F·0x31 보안 레벨·선행 조건·안전 해제 모델.
 
-실제 차량·ECU·액추에이터·상용 진단기가 아니라 표준 라이브러리만으로 만든
-합성 시뮬레이션이다. UDS(ISO 14229 스타일 합성 규칙)의 두 서비스
-InputOutputControlByIdentifier(0x2F) 와 RoutineControl(0x31) 을 처리하는
-가상 ECU 한 대를 만들고, 보안 레벨 매트릭스·선행 조건·안전 인터록·안전
-해제(returnControlToECU)·루틴 상태 기계를 감독한다.
+표준 라이브러리만 쓰는 합성 모델이다.
+실제 차량·장비 없이 규칙을 단순화해 구현했다.
 
-  · 서비스 7종: 0x10 · 0x11 · 0x22 · 0x27 · 0x2F · 0x31 · 0x3E
-  · 세션 3종: default(0x01) · programming(0x02) · extended(0x03)
-  · 보안 레벨 2종: level 1(0x27 01/02) · level 2(0x27 03/04)
-  · 0x2F 제어 옵션 4종: returnControlToECU(0x00) · resetToDefault(0x01)
-    · freezeCurrentState(0x02) · shortTermAdjustment(0x03)
-  · 0x2F 대상 2종: fan_duty(0xF1A0 · level 1) · throttle_override(0xF1B0 · level 2)
-  · 0x31 서브펑션 3종: startRoutine(0x01) · stopRoutine(0x02)
-    · requestRoutineResults(0x03)
-  · 0x31 루틴 3종: fan_self_test(0x0201 · level 1 · 240 ms) ·
-    fan_learn(0x0203 · level 1 · 480 ms) · calibration_write(0x0301 · level 2 · 320 ms)
-  · 선행 조건: 차량 속도 0 km/h · 배터리 ≥ 11.5 V · 도어 닫힘 · S3 600 ms
-  · 감독관 도메인 8: SECURITY · PRECOND · INTERLOCK · RELEASE · STATE
-    · TIMING · LENGTH · NRC
-  · 감독관 사유 15종 + 미분류 센티널 1종, 합성 결함 코드 EA11~EAFF
+실행:
+    같은 폴더 시뮬레이터·게이트에서 import 해 쓴다
 """
 
 from __future__ import annotations

@@ -1,20 +1,9 @@
 """22편 게이트 — Embodied Reasoning 교차 검증 · 단측 상단 신뢰한도 chance constraint 한 화면에.
 
-  · simulator         — 환경 · 과제 상수 · 6 시나리오 × 5000 에피소드 · 참 위반율 · 여섯 위반 모드 ·
-                        가드밴드 g=1.0 = 오라클 단독 · 오라클 거짓 거부 ≤ 1 %
-  · cross_check       — 판단기 단독(경계 수치 실패를 놓침) · 오라클 단독(의미 실패를 못 봄) ·
-                        교차 검증(둘 다) 이 모든 시나리오에서 단독보다 낮음 ·
-                        교차 검증 채택 위반율 S0~S2 ≤ 1.0 % < S3~S5 · 가림의 낙관 편향 ·
-                        모드별 탐지율(offset 은 오라클 · wrong_item 은 판단기)
-  · confidence_bounds — Clopper-Pearson 0건 299 (298은 1.0002 %) · #21 의 0/64 = 4.573 % · 0/256 = 1.1634 % ·
-                        n_min by 예산×신뢰(CP vs Wilson) · 관측 k 건별 n_min · n=299 의 상단한도 ·
-                        정확 커버리지 최소(CP 95.003 % vs Wilson 93.594 %)
-  · audit_gate        — 규칙 4개(NAIVE_100 · WILSON_268 · CP_299 · CP_473_k1) 의 예산 통과 확률(α) ·
-                        통과 곡선 단조 · 조기 중단 기대 감사 건수 · 시나리오별 기대 검거 ·
-                        전체 표본 CP 상단한도 판정(S0~S2 통과 · S3~S5 불합격)
-  · guard_band        — 오라클 임계값을 조이는 가드밴드(1.00→0.80): false pass 비증가 · false reject 증가 ·
-                        교차 검증 0.88 → 0.56 % · 그래도 의미 실패 몫(≈6.5 %)은 남는다
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
+실행:
     python3 experiments/physical_ai/gate22.py --json reports/physical-ai-day22/run.json
 """
 

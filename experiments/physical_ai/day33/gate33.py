@@ -1,19 +1,10 @@
 """33편 게이트 — 분산 보정 창 앞 가드를 한 화면에.
 
-· setup    — 환경 · 32편 상수 그대로 · 새 상수(문턱 2.0 · v̂ 하한 1 · 규칙 8 · 모드 5 ·
-             새 시나리오 2) · 표본 수 · 결정론
-· calib    — 25틱 간격 49체크 반복 점검: 분산 드리프트 누적 raw 10.5 %(TH 2.0) ·
-             문턱 2.5 1.5 % · 3.0 0.0 % · S100 0.0 % · S100H 1.5 % · S800 0.0 % ·
-             1.0σ 검출 raw 36.5 % · TH 2.5 10.0 % · S100 35.0 % · S800 32.5 %
-· boundary — gap 300~1,500: S100 은 EARLY 와 사실상 같다(최대 +0.068 %p) ·
-             gap 700 2.9562 · 문턱 2.5 는 gap 400 에서 4.3746 → 5.0196
-· strength — gap 700 세기: 1.0σ EARLY 3.0087 · S100 3.0725 · T25 3.5453 ·
-             1.5σ 2.0225 · 2.0391 · 2.3736
-· loop     — 10정책 × 8시나리오: 열 정책 모두 EARLY 와 같은 수치
-· varf     — 동결 중 분산 드리프트 2시나리오: var_step EARLY 거짓 조기 0.03 →
-             S100 0.0 · var_step_g700 1.07 → 1.00
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  python3 experiments/physical_ai/day33/gate33.py --json <run.json>
+실행:
+    python3 experiments/physical_ai/day33/gate33.py --json <run.json>
 """
 
 from __future__ import annotations

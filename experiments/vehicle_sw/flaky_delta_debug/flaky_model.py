@@ -1,20 +1,10 @@
 """차량 SW QA #10 — 가상 회귀 스위트 플레이키(Flaky) 진단·시드 재현·최소 반례 축소 모델.
 
-표준 라이브러리만으로 가상 회귀 스위트(테스트 24개)의 플레이키 패턴 12종과 의도된
-한계 1종을 모델링한다. 각 패턴은 "실패한 실행에서 기록된 이벤트 트레이스" 위의
-오라클(oracle_fails)과, 그 오라클로 실패를 재현하는 최소 이벤트 부분집합을 찾는
-ddmin(Delta Debugging, Zeller & Hildebrandt) 으로 이뤄진다.
+표준 라이브러리만 쓰는 합성 모델이다.
+실제 차량·장비 없이 규칙을 단순화해 구현했다.
 
-  · `TraceEvent` — 트레이스 한 줄(번호·코드·종류·대상·설명). 노이즈 이벤트(`nominal`)는
-    오라클에 영향을 주지 않고, 핵심 이벤트만 실패 조건을 만든다.
-  · `oracle_fails(pattern, events)` — 부분집합을 "다시 실행"하는 오라클. 패턴마다 규칙이
-    다르다(선행 관계 · 동시 존재 · 단일 이벤트).
-  · `ddmin(sequence, test)` — Zeller의 ddmin. 1-최소(1-minimal) 부분집합을 반환한다.
-  · `classify_signature(signature)` — ddmin 결과의 잔여 이벤트 서명으로 패턴을 분류한다.
-  · `wilson_interval_pct` / `wilson_upper_pct` — 200회 시행 재현율의 Wilson 95 % 구간.
-
-실제 차량·실제 CI 인프라·상용 테스트 프레임워크가 아니며, 확률·임계·트레이스 길이는
-모두 합성 값이다.
+실행:
+    같은 폴더 시뮬레이터·게이트에서 import 해 쓴다
 """
 
 from __future__ import annotations

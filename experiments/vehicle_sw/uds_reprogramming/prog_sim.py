@@ -1,31 +1,10 @@
 """차량 SW QA #18 — UDS 재프로그래밍(0x34/0x36/0x37) 결함 주입.
 
-경로: 재프로그래밍 스케줄(명목 다운로드 → 검증 프로브 → 전원 차단 → 중단·
-재전송 → 불량 이미지 → 복구 다운로드) → 기준 ECU 와 결함 ECU 를 같은 요청으로
-나란히 돌리는 락스텝 비교 → 감독관(8개 도메인 불변식 감시).
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 3갈래 × 200회 — 명목 다운로드, 검증 프로브, 전원 차단·복구 흐름
-  · 결함 시나리오 14종 × 200회 + 의도된 한계 1종 × 200회
-     1. addr_out_of_range_accepted — 범위 밖 0x34 주소 수락
-     2. length_out_of_range_accepted — 영역을 넘는 0x34 길이 수락
-     3. alignment_violation_accepted — 정렬 위반 0x34 주소·길이 수락
-     4. unauthorized_session_request — 세션·보안 게이트 없이 0x34 수락
-     5. bsc_skip_accepted — 건너뛴 블록 시퀀스 카운터 수락
-     6. bsc_duplicate_rejected — 중복 BSC 재전송을 73으로 거부
-     7. bsc_wrap_error — 0xFF 뒤 0x00 대신 0x01 기대
-     8. max_block_length_exceeded — maxNumberOfBlockLength 초과 블록 수락
-     9. resend_after_abort_mismatch — 73 뒤 재전송 블록 오프셋 어긋남
-    10. transfer_exit_early_accepted — 미완 전송 0x37 조기 수락
-    11. checksum_fail_accepted — CRC 불일치 이미지 0x37 수락
-    12. flash_write_bitflip_undetected — 쓰기 비트 반전을 버퍼 CRC로 통과
-    13. power_loss_incomplete_flag_missing — 전원 차단 뒤 미완 플래그 누락
-    14. nrc_mapping_error — 부정 응답 코드 매핑 오답(31→12·73→22)
-    15. erase_wear_unobservable — 지우기 마모 4배(의도된 한계)
-  · 같은 시드 정상 대조 200회/종(결함 끔) → 오탐 0 확인
-
-실제 차량·ECU·부트로더·플래시 메모리·상용 진단기가 아니라 합성 시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/uds_reprogramming/prog_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/uds_reprogramming/prog_sim.py \
         --json reports/vehicle-sw-reprog18/run.json
 """
 

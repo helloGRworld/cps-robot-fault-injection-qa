@@ -1,27 +1,11 @@
 """비선형(백래시·히스테리시스 마찰) · 부분 관측에서의 SysID + 보정 DR + 17편 안전 감시 닫힌 루프 (로봇 QA #19).
 
-18편은 1축 서보를 선형( g·u − β·v − μ·tanh(v/V0) )으로 보고 위치 궤적으로 (g, β, μ) 를 맞췄다.
-19편은 그 선형 모델이 설명하지 못하는 두 가지를 실기에 올린다.
-
-  1. **비선형 모델** — 구동축(q)은 LuGre·Stribeck 마찰(σ0·z + σ1·ż + σ2·v, 히스테리시스),
-     부하축(x)은 기어 유격(백래시) 연산자 x = play(q, gap) 를 거친다.
-     파라미터 6개: θ = (g, β, μc, μs, vs, gap). 잡음 σ 3 mm 위치만, 2틱(40 ms) 지연으로 관측한다.
-
-  2. **부분 관측 SysID** —
-       · 배치: 선형(18편 모델) vs 비선형(출력오차 가우스-뉴턴), 정수 지연 0~4틱 격자 탐색,
-         파라미터 회복률·CI95 커버리지·검증 궤적 롤아웃 오차.
-       · 온라인: 상태 [q, v, z, x_{t-1}, x_{t-2}] + 파라미터 6개 = 11상태 EKF · UKF (지연 측정).
-
-  3. **보정 DR 제어기** — 비선형 SysID 사후분포로 도메인 랜덤화 범위를 캘리브레이션해
-     CEM 으로 0 → 0.5 m 이동 제어기를 학습한다. 실기 배포 변화: 마찰 0.65~1.35× ·
-     페이로드 1.0~2.2× · 지연 0~4틱 · 유격 마모 0.8~1.6× (19편에서 새로 추가).
-
-  4. **17편 안전 감시와 닫힌 루프 검증** — 17편의 결정론적 안전 감시(속도 엔벨로프 리미터 ·
-     정지경계 가드 · 워치독 폴백 · 인증 저크 한도)를 비선형·부분 관측 폐루프에 얹고,
-     명령 글리치(0.4 %)와 측정 스톨(150~650 ms)을 주입해 불변식 위반이 막히는지 잰다.
+백래시·히스테리시스 마찰과 부분 관측에서 SysID·보정 DR·안전 감시 닫힌 루프를 실험한다.
+로봇 QA #19 합성 스트림 실험이다.
 
 실행:
-    python3 experiments/physical_ai/nonlinear_closed_loop.py --json reports/physical-ai-day19/run.json
+    python3 experiments/physical_ai/nonlinear_closed_loop.py --json \
+        reports/physical-ai-day19/run.json
     python3 experiments/physical_ai/gate19.py --json reports/physical-ai-day19/run.json
 """
 

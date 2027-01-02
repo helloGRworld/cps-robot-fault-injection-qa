@@ -1,22 +1,13 @@
 #!/usr/bin/env python3
 """래칫 버킷별 예산 게이트 — 버킷마다 다른 규칙으로 기준선을 지킨다(정적 분석 QA #6).
 
-baseline_ratchet.py 는 모든 규칙을 같은 잣대(늘면 FAIL)로 본다. 이 게이트는 같은
-검출을 우선순위 버킷(critical_security · type_bug · style)으로 나눈 뒤, 버킷마다
-다른 정책을 bucket_policy.json 에 명문화해 적용한다.
+래칫 버킷별 예산 정책(bucket_policy.json)으로 기준선 초과를 판정한다.
+critical_security는 증가 0, style은 예산 이내면 통과한다.
 
-  · critical_security — zero_growth : 증가 0건 허용. 도구·폴더별 상한도 기준선과 같다.
-  · type_bug          — capped      : 총량 상한 + 도구·폴더·규칙별 상한.
-  · style             — budget      : 허용치(cap) 이하이면 PASS, 감축 목표(target)를
-                                      넘으면 WARN(비차단). 규칙별 상한은 두지 않아
-                                      총량 예산 안에서 규칙 간 이동을 허용한다.
-
-상한 목록(per_tool_cap · per_folder_cap · per_rule_cap)에 없는 항목이 1건이라도
-생기면 상한 0으로 보고 FAIL 한다 — 새 규칙·새 폴더가 상한을 우회하지 못한다.
-
-    python3 experiments/static_analysis/bucket_budget.py \\
-        --policy experiments/static_analysis/bucket_policy.json \\
-        --json reports/static-analysis/bucket-budget.json \\
+실행:
+    python3 experiments/static_analysis/bucket_budget.py \
+        --policy experiments/static_analysis/bucket_policy.json \
+        --json reports/static-analysis/bucket-budget.json \
         --md reports/static-analysis/bucket-budget.md
 """
 

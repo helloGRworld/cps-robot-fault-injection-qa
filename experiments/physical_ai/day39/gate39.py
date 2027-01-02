@@ -1,29 +1,10 @@
 """39편 게이트 — 승격 뒤 사후 확인(PV)과 되돌림(rollback).
 
-· setup    — 환경 · 상수(PV 25/50/800/5.0 · 다음 체크 4.0 · Q6 (40,6.0)) · 추천 PVD ·
-             FLAGS39 65키 · 코어 10 · 세기 19 · 표본 수 · 결정론
-· calib    — 승격 교정(2.0σ q50 5.91 · pass8 6.0→1.0 · 승격률 FSC3 3.0 % vs Q6K2 53 %) ·
-             PV Q_pv 분포(승격 378스트림 · 나이 25 max 1.96 · 나이 50 max 1.63) ·
-             오되돌림 0.0 %(문턱 3~8 · 방향 무관·되돌림 방향 모두)
-· strength — gap 700 세기: 3.0σ FSC3 1.6116 = PVD 1.6116(pvrb 0) · PV 1.7120(pvrb 0.08)
-             · FS8_PV 1.5547 · Q6K2 1.4069 · Q6K2_PV 1.7924 · 2.0σ PV 2.6098 ·
-             FS8_PV 2.3670
-· bnd      — 큰 계단 3.0σ: 300~1,500 PVD = FSC3(13/13) · 900 PV 1.8225(이득) ·
-             700 PV 1.7120(손해) · 13 gap 평균 FSC3 1.8498 · FS8_PV 1.7549
-· single   — 단일 계단: FSC3 = PVD 0.7018/0.7236/1.2493 · 되돌림 0 · 통과율 78.3/100.0
-· revert   — 되돌림: 3.0σ 2.1899 → PVD 1.8917(post 0.8322 → 0.5271) · 2.0σ 2.5051 →
-             PVD 2.3351(post 0.9916 → 0.3883) · PV 2.1489/2.4156
-· flash    — 짧은 계단(250틱): 3.0σ 6.4812 → PVD 2.2931(post 11.4014 → 3.0705 · 100 %) ·
-             2.5σ 3.9283 → 1.3728(post 6.9798 → 1.8243 · 80 %) · 재승격 연쇄 1.98 → 1.00
-· loop     — 조용한 4 그대로 · step_clear 1.0833 → 0.9725(post 0.5014 → 0.2490) ·
-             step·drift_step·step_two 는 PVD = FSC3
-· varf     — var_step 1.2996 · var_step_3 0.9438 · var_step_g700 1.8634(PVD = FSC3) ·
-             PV 1.8812(손해)
-· composite— 35행 평균 FSC3 1.7799 → PV 1.5873 · PVD 1.5707 · FS8_PV 1.5029 ·
-             PVD vs FSC3 5승 30무 0패 · PV vs FSC3 8/18/9(패 9행 모두 2단계) ·
-             FS8_PV vs FSC3 30/4/1 · vs FS8 8/19/8
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  python3 experiments/physical_ai/day39/gate39.py --json <run.json>
+실행:
+    python3 experiments/physical_ai/day39/gate39.py --json <run.json>
 """
 
 from __future__ import annotations

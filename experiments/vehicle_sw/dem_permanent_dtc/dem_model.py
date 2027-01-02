@@ -1,31 +1,10 @@
 """차량 SW QA #21 — DEM 영구 DTC·에이징 주기 백업·리셋 내구성 모델.
 
-실제 차량·ECU·DEM·NVM 플래시·상용 진단기가 아니라 표준 라이브러리만으로
-만든 합성 시뮬레이션이다. UDS(ISO 14229 스타일 합성 규칙)의 ReadDTCInformation
-(0x19) 조회 서브펑션과 ClearDiagnosticInformation(0x14) 을 처리하는 가상
-DEM(Diagnostic Event Manager) 한 대를 만들고, Permanent DTC 승격·에이징
-카운터·이중 뱅크 NVM 백업(CRC-16)·리셋 내구성을 감독한다.
+표준 라이브러리만 쓰는 합성 모델이다.
+실제 차량·장비 없이 규칙을 단순화해 구현했다.
 
-  · 서비스 6종: 0x10 · 0x11 · 0x14 · 0x19 · 0x22 · 0x3E
-  · 0x19 서브펑션 7종: 0x01 · 0x02 · 0x04 · 0x06 · 0x09 · 0x0A · 0x15
-  · 지원 DTC 5종: P0101 · P0300 · P0420 · P0562 · P0171 (3바이트 0x010100…)
-  · 상태 바이트 8비트: testFailed 0x01 · testFailedThisOperationCycle 0x02
-    · pendingDTC 0x04 · confirmedDTC 0x08 · testNotCompletedSinceLastClear 0x10
-    · testFailedSinceLastClear 0x20 · testNotCompletedThisOperationCycle 0x40
-    · permanentDTC 0x80 (합성 비트)
-  · 영구 DTC 승격: 확정(confirmedDTC) 상태로 동작 사이클이 끝나면 영구 비트를
-    세우고 영구 슬롯(3개)을 배정한다. 슬롯이 가득 차면 기존 영구 DTC 를
-    퇴거하지 않고 승격을 보류한다.
-  · 에이징: 워밍업 최소 상승 22 °C · 최소 가동 1,800 ms · 최소 주행 800 m 를
-    모두 채운 워밍업 사이클에서 그 사이클 시험이 완료·통과된 확정·영구 DTC
-    의 에이징 카운터를 1 올린다. 임계 3 에서 해제(heal)하고, 재발하면 0 으로
-    되돌린다. 보류(pendingDTC)만 있는 DTC 는 에이징하지 않는다.
-  · 이중 뱅크 NVM: 에이징 카운터를 gen·aging·CRC-16 레코드로 두 뱅크에
-    번갈아 커밋하고, 부팅 때 CRC 가 맞는 유효 뱅크 중 가장 높은 gen 을
-    고른다(손상 뱅크는 건너뛴다).
-  · 감독관 도메인 8: PROMOTION · CLEAR · AGING · CYCLE · NVM · RECORD
-    · SLOT · READ
-  · 감독관 사유 13종 + 미분류 센티널 1종, 합성 결함 코드 EB11~EBFF
+실행:
+    같은 폴더 시뮬레이터·게이트에서 import 해 쓴다
 """
 
 from __future__ import annotations

@@ -1,18 +1,15 @@
 """무선 FW QA #25 — EB-X 드리프트 공분산 보완 · 조건부 순위·런 스크린 게이트 (8규칙 × 8기준).
 
-``drift_cov_rank.run()`` 의 몬테카를로 결과(9개 릴리스 회귀 시나리오 × 30,000회, 고정 시드)로
-#18~#24 의 여덟 기준을 여덟 규칙으로 채점한다.
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  · i.i.d. 기준 셋  — α edge(G1) · α norm(G0) · miss 급성(B1)
-  · 비정상 기준 다섯 — α drift(G2) · α burst(G3) · miss 점진(B4) · 오귀인(B3) · savings
-
-주 규칙 8개: OBF · KD15 · EB_OBF · EB_X · EB_X_DS(#23 추천) · EB_X_DS_CK(#24 추천)
-            · EB_X_PF(#25 풀링 하한) · EB_X_DC_RR(#25 순위·런 게이트 풀링 하한)
-참고 행(합산 제외): EB_X_PF_CK · EB_X_DC_SL · EB_X_DS_CK_Q18 · EB_2S
-
-    python3 experiments/wireless/day25/gate25.py --from-json reports/wireless-day25/run.json \\
-        --json reports/wireless-day25/gate.json --txt reports/wireless-day25/gate-run.txt
-    python3 experiments/wireless/day25/gate25.py --from-json reports/wireless-day25/run.json \\
+실행:
+    python3 experiments/wireless/day25/gate25.py --from-json \
+        reports/wireless-day25/run.json \
+        --json reports/wireless-day25/gate.json --txt \
+        reports/wireless-day25/gate-run.txt
+    python3 experiments/wireless/day25/gate25.py --from-json \
+        reports/wireless-day25/run.json \
         --method EB_X_PF
 """
 

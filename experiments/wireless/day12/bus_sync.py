@@ -1,26 +1,11 @@
 """Host bus contention and log timestamp synchronisation (wireless FW QA day 12).
 
-A wireless firmware test bench reads its log over the same host that runs the radio:
-UART carries the console log, SPI moves the radar/coexistence traffic, SDIO moves the
-WLAN data.  Two things get confused when the bench misses a log line or puts the wrong
-time next to it:
+호스트 버스 경합과 로그 시각 동기를 시뮬레이션한다.
+결과 JSON을 gate.py가 채점한다.
 
-* **Bus occupancy is not latency.**  A bus can sit under a 60 % budget and still stall
-  the logger for 25 ms at a time if it does so in one long burst; a 40 % duty split into
-  1 ms slices barely delays anything.  What the logger feels is the length of the block
-  in front of it, not the average share of the second.
-* **A timestamp is taken with the device's clock, at enqueue time.**  The host sees it
-  after the queue wait, after the UART serialisation and after the USB bridge polled the
-  bytes.  The device clock also drifts from the host clock.  So
-
-      offset(t) = boot_offset + drift_ppm * t + queue_wait + serialisation + usb_poll
-
-  and a sync that only removes `boot_offset` (one shot at boot) still leaves the drift.
-  A 1 Hz hardware sync pulse measures the first two terms; the device can report the
-  queue wait in the log line; the serialisation is a known constant.  What remains is
-  the USB poll jitter, and that is the residual the gate should see.
-
-    python3 experiments/wireless/day12/bus_sync.py --json reports/wireless-day12/bus.json
+실행:
+    python3 experiments/wireless/day12/bus_sync.py --json \
+        reports/wireless-day12/bus.json
 """
 
 from __future__ import annotations

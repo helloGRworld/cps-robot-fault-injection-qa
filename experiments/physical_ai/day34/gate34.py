@@ -1,21 +1,10 @@
 """34편 게이트 — 동결 중 분산 재척도를 한 화면에.
 
-· setup    — 환경 · 33편 상수 그대로 · 새 상수(재척도 모드 3 · 문턱 1.50 ·
-             var_step_3 3.0σ · 교정 모드 6 · 9정책) · 정책 플래그 · 표본 수 · 결정론
-· calib    — 200스트림 × 49체크 반복 점검: 분산 드리프트 누수 raw20 10.5 % ·
-             s100 0.0 % · naive s100R 8.0 % · 고정 s100RK·RH·RT 0.0 % ·
-             var_pred 진입률 · 재척도 배수
-· boundary — gap 300~1,500 × 9정책: S100RK 는 12 gap 에서 S100 보다 낮고 gap 1,100 에서
-             같다(최대 −0.2597 %p gap 400) · naive S100R 은 gap 500 에서 +0.1311 %p 손해
-· strength — gap 700 세기: 1.0σ 3.0725 동일 · 1.5σ 2.0391 → 2.0330 ·
-             2.0σ 2.9562 → 2.9435 · 3.0σ 7.4699 → 7.4210(late2 22.4611 그대로)
-· loop     — 8시나리오 × 9정책: null·drift·step 그대로 · drift_step 1.3822 → 1.3391 ·
-             step_clear 1.1036 → 1.0895 · step_two 2.5699 → 2.5489
-· varf     — 동결 중 분산 드리프트 3시나리오: var_step 4.5554 → 1.4862 · var_step_g700
-             4.2790 → 1.9225(late2 6.3111 → 2.3056) · var_step_3 11.0192 → 5.2366 ·
-             거짓 조기 재동결 naive 0.02 → 고정 0.0
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  python3 experiments/physical_ai/day34/gate34.py --json <run.json>
+실행:
+    python3 experiments/physical_ai/day34/gate34.py --json <run.json>
 """
 
 from __future__ import annotations

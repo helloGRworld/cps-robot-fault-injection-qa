@@ -1,20 +1,11 @@
 """Long-lived state (Persistence) and paired history against a simulated Wi-Fi station.
 
-Three axes, each of them a separate question:
+가상 Wi-Fi 스테이션에서 상태 지속성과 paired history를 실험한다.
+결과 JSON을 gate.py가 채점한다.
 
-  * **Control** — every event that reaches the app must be executed once, whatever the
-    suspend/resume boundary did to the driver's retry queue.
-  * **Persistence** — of the firmware's fields, which must survive a suspend, which must be
-    reset at the boundary, and which may be re-derived. Getting the class wrong is silent:
-    nothing crashes, one field just carries an old value into the next state.
-  * **Events** — two histories that end at the same *declared* state must produce the same
-    future. If they do not, some state outside the declaration still influences behaviour.
-
-Everything here is a discrete-event model of a station (STA) with TWT power save, group
-rekeying, one roam and an app control channel. No hardware, no vendor code; every number in
-the report comes from this model on Linux x86_64 / CPython 3.12.16.
-
-    python3 experiments/wireless/day9/persistence.py --json reports/wireless-day9/persistence.json
+실행:
+    python3 experiments/wireless/day9/persistence.py --json \
+        reports/wireless-day9/persistence.json
 """
 
 from __future__ import annotations

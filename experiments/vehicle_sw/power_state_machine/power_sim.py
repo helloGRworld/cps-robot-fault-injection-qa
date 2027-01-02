@@ -1,31 +1,10 @@
 """차량 SW QA #6 — 가상 차량 전원 모드 상태머신 결함 주입 시뮬레이션.
 
-표준 라이브러리만으로 전원 상태기(`PowerController`)에 가상 환경(엔진 시동 지연,
-NVM 플러시 80 ms, NM 슬립 Ack 15 ms, 배터리 전압)을 붙여 돌린다.
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-    · 정상 전원 사이클 3갈래 × 200회 — 풀 사이클, ACC 키프얼라이브 타임아웃,
-      짧은 ACC 종료
-    · 고정 시드 랜덤 퍼징 — 닫힌 루프 랜덤 조작 200회(오탐 0) + 임의 신호 폭풍 200회
-      (허용 전이 밖 전이 0 · 안전 조건 없는 RUN 이탈 0 · 플러시 누락 SLEEP 0)
-    · 결함 12종 × 200회 + 한계 1종 × 200회 + 같은 시드 정상 대조 200회/종
-      1. illegal_direct_sleep_from_run       RUN→SLEEP 직접 전이 요청 거부·순서 종료
-      2. crank_low_voltage_brownout          CRANK 중 9.0 V 미만 2표본 → 중단·재시도
-      3. wakeup_sleep_race                   SLEEP 확정 1 ms 전 웨이크 경합 → 되살림
-      4. stuck_in_shutdown_drain             플러시 걸림 500 ms → 강제 SLEEP
-      5. missing_ign_debounce                4 ms 바운스 5엣지 → 채터 동결·정규화
-      6. acc_keepalive_timeout_bypass        키프얼라이브 우회 → 30.5 s 감독 강제 종료
-      7. double_wakeup_reentry               10 ms 간격 중복 웨이크 → 재진입 차단
-      8. can_nm_sleep_without_ack            NM 슬립 Ack 유실 → 100 ms 타임아웃·재시도
-      9. watchdog_reset_wrong_mode           리셋 뒤 RUN 복원 → 부팅 검사가 OFF 복원
-     10. phantom_wakeup_glitch               1.5 ms 웨이크 글리치 → 상태 유지
-     11. reverse_gear_shutdown_unsafe        후진·12 km/h 종료 요청 → 정차까지 보류
-     12. nvm_flush_skipped_on_sleep          플러시 생략 SLEEP → 깨워 실제 플러시
-    · 의도된 한계 1종 — sensor_bias_within_band_unseen(전압 센서 +0.4 V 편향)
-
-실제 차량·BCM/ECU·AUTOSAR EcuM/BswM 스택 실측이 아니며 적합성 인증도 아니다.
-가상 시계 상수(ms)와 환경 지연은 합성 값이다.
-
-    python3 experiments/vehicle_sw/power_state_machine/power_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/power_state_machine/power_sim.py \
         --json reports/vehicle-sw-power06/run.json
 """
 

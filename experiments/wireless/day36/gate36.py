@@ -1,28 +1,15 @@
 """무선 FW QA #36 게이트 — 늦은 열람 무이득 정지(futility stop).
 
-``futility_stop.run()`` 의 몬테카를로 결과(9개 시나리오 × 30,000회, 고정 시드)로
-#18~#33 의 여덟 기준을 열일곱 규칙으로 채점하고, 이번 편이 주장한 수치 계약을
-함께 확인한다.
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  · i.i.d. 기준 셋  — α edge(G1) · α norm(G0) · miss 급성(B1)
-  · 비정상 다섯 — α drift(G2) · α burst(G3) · miss 점진(B4) ·
-    오귀인(B3) · savings
-
-주 규칙 17개: #35 의 12개 그대로 + 새 규칙 다섯
-  EB_X_ACDGLRS_AR_RA_RM_FS        — #35 RM + 늦은 열람 무이득 정지(열람 6, γ=1.0, λ=1.0)
-  EB_X_ACDGLRS_AR_RA_RM_FS_L56    — 무이득 정지 열람 5(γ=0.5) ~ 6(γ=1.0)
-  EB_X_ACDGLRS_AR_RA_RM_FS_KD2    — 무이득 정지 + KD2 이른 앵커(열람 ≤6) [#36 추천]
-  EB_X_ACDGLRS_AR_RA_RM_KD2       — KD2 이른 앵커(열람 ≤6) 단독
-  EB_X_ACDGLRS_AR_RA_RM_KD2_U3    — KD2 이른 앵커(열람 ≤3) 단독
-참고 행(합산 제외): #35 참고 9개 + FS_SL000 · FS_SL050 · FS_AVG · FS_G080 ·
-                    FS_POC · FS_KD2_U3 · POC_U3
-
-    python3 experiments/wireless/day36/gate36.py \\
-        --from-json reports/wireless-day36/run.json \\
-        --json reports/wireless-day36/gate.json \\
+실행:
+    python3 experiments/wireless/day36/gate36.py \
+        --from-json reports/wireless-day36/run.json \
+        --json reports/wireless-day36/gate.json \
         --txt reports/wireless-day36/gate-run.txt
-    python3 experiments/wireless/day36/gate36.py \\
-        --from-json reports/wireless-day36/run.json \\
+    python3 experiments/wireless/day36/gate36.py \
+        --from-json reports/wireless-day36/run.json \
         --method EB_X_ACDGLRS_AR_RA_RM_FS_KD2
 """
 

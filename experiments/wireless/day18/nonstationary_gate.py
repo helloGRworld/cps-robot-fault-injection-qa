@@ -1,24 +1,10 @@
 """무선 FW QA #18 — 비정상·비독립 HIL 스트림에서의 보정 다중지표 순차 게이트.
 
-무선 FW QA #17은 지표 M=12개를 배치 8개(10·20·40·80·120·189·380·765런)로 나눠 보며
-Bonferroni·Holm step-down·Benjamini-Hochberg(FDR) 보정을 O'Brien-Fleming·Pocock alpha
-spending 위에 얹었다. 다만 그 모형은 **각 런이 같은 실패율 p 로 독립(i.i.d.)** 이라는
-가정 위에 있었다. 실제 HIL 회귀 스트림은 그 가정을 자주 깬다.
+비정상·비독립 HIL 스트림에서 보정 다중지표 순차 게이트를 실험한다.
+결과 JSON을 gate.py가 채점한다.
 
-  ① 드리프트   열람 구간마다 실패율이 천천히 표류한다(챔버 온도, 간섭, 전원/PHY 노화).
-               평균은 기준 아래여도 구간 사이 상관이 누적 분산을 부풀린다(과대산포).
-  ② 버스트     실패가 몰려 나온다(재시도 폭주, AP 간섭 버스트). 짧은 구간의 실패율이
-               p_base 에서 p_burst 로 튀었다가 돌아온다.
-  ③ 펌웨어 릴리즈 회귀  한 지표가 5 %로 뛰는 급성 회귀, 0.5→8 %로 오르는 점진 회귀,
-               드리프트·버스트가 섞인 정상/불량 빌드가 한 릴리스 후보에 함께 온다.
-
-이 모듈은 #17의 게이트 규칙 다섯(SINGLE · NAIVE · BONF_OBF · HOLM_OBF · BH_POCOCK)을 위 세
-가족의 비정상·비독립 스트림에 그대로 적용해 오탐(FWER) · 미탐(1−검출력) · 평균 테스트 시간
-절감 · 회귀 판정 신뢰도(정확도 · PPV · 오귀인)를 비교한다. 모형은 모두 고정 시드의
-결정론적 합성이며 실장비 측정값이 아니다. 경계·기각 마스크·이항 꼬리는 #17
-`multi_sequential_gate` 의 정확 이항 DP 를 그대로 재사용한다.
-
-    python3 experiments/wireless/day18/nonstationary_gate.py \\
+실행:
+    python3 experiments/wireless/day18/nonstationary_gate.py \
         --json reports/wireless-day18/run.json
 """
 

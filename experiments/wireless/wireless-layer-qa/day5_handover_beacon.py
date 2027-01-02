@@ -1,30 +1,12 @@
 """핸드오버·Beacon Loss — 로밍 중 미도착 구간, 재연결 지연, Beacon 유실률 재현 시뮬레이터.
 
-무선 FW QA #5.
-
-모델
-  - 복도 48 m 를 0.8 m/s(약 4.8 km/h)로 60초 동안 걷는다.
-  - AP1 은 0 m, AP2 는 40 m. 둘은 서로 다른 채널이다.
-  - RSSI = -35 dBm - 30*log10(d[m]) + AR(1) 잡음(σ 1.8 dB, τ 150 ms).
-  - 단말은 20 ms(50 pps)마다 앱 프레임을 보내고, AP 는 102.4 ms 마다 Beacon 을 보낸다.
-  - 로밍 판단: 서빙 RSSI < 임계값(TH) 이고 후보가 서빙보다 히스테리시스(H) dB 이상 좋으면 스캔.
-               연속 Beacon 미스가 N 회를 넘어도 스캔(비콘 미스 트리거).
-  - 로밍 절차: 전수 스캔(11채널 × 35 ms) → 스캔 끝에서 후보 재확인 → auth → reassoc.
-    사전 스캔(백그라운드)이 있으면 후보 채널만 8 ms, FT 면 auth 생략.
-  - 스캔 구간에는 프레임이 도착하지 않는다(미도착 구간). 그동안 생성된 프레임은 큐에
-    쌓였다가 연결이 돌아온 직후 한꺼번에 전송된다(버스트).
-  - 스캔 끝에서 후보가 2 dB 이상 좋지 않으면 원래 AP 로 복귀한다(불필요 스캔).
-  - 간섭 버스트 3회(12 s/27 s/43 s, 180~260 ms)는 Beacon 과 앱 프레임을 90 % 확률로 지운다.
-
-변형
-  A_sticky    TH -80 dBm, H 10 dB, 미스 12회 — 늦게 넘어간다
-  B_default   TH -72 dBm, H 5 dB,  미스 6회  — 흔한 기본값
-  C_pingpong  TH -68 dBm, H 1 dB,  미스 2회  — 일찍, 자주 넘어간다
-  D_optimized B 와 같은 판단 + 사전 스캔(백그라운드) + FT(인증 생략)
+핸드오버·Beacon Loss 중 미도착 구간, 재연결 지연, Beacon 유실률을 재현한다.
+결과를 같은 폴더 gate.py가 채점한다.
 
 실행:
     python3 experiments/wireless/wireless-layer-qa/day5_handover_beacon.py
-    python3 experiments/wireless/wireless-layer-qa/day5_handover_beacon.py --json reports/wireless-layer-qa/day5.json
+    python3 experiments/wireless/wireless-layer-qa/day5_handover_beacon.py --json \
+        reports/wireless-layer-qa/day5.json
 """
 
 from __future__ import annotations

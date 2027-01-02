@@ -1,23 +1,10 @@
 """차량 SW QA #11 — 가상 크로스 도메인 파이프라인 모델(CODEC · ECU · DTC · UDS).
 
-표준 라이브러리만으로 크로스 도메인 통합 파이프라인의 세 조각을 모델링한다.
+표준 라이브러리만 쓰는 합성 모델이다.
+실제 차량·장비 없이 규칙을 단순화해 구현했다.
 
-  · CAN 프레임 코덱 — 8바이트 클래식 CAN 프레임(`0x180`, 차속):
-    16비트 시퀀스 · 16비트 raw 차속(0.01 km/h/LSB) · E2E 제어 바이트
-    (4비트 카운터 + alive 비트) · E2E CRC-8(SAE-J1850, DataID 0x0042 + 페이로드)
-    · CAN CRC-16(CCITT-FALSE, 앞 6바이트).
-  · SOME/IP 이벤트 코덱 — 16바이트 헤더 + 16바이트 페이로드(서비스 0x1234 ·
-    이벤트 0x8001, can_seq · 게이트웨이 수신 시각 · 차속 ×100 · quality ·
-    e2e_counter · flags · correlation_id).
-  · UDS/DTC — 3바이트 DTC 13종(게이트웨이 7 · 컨슈머 6), 8비트 DTC 상태
-    바이트(ISO 14229 스타일), `19 02` ReadDTCInformation · `14`
-    ClearDiagnosticInformation · NRC `0x22`·`0x31` 응답.
-
-`GatewayEcu`(수신 CRC/E2E 검증 · 매핑 · 송신 큐 · 타임아웃 감독 · DTC · UDS
-서버)와 `ConsumerEcu`(상관 시각 · 범위 · 품질 · 타임아웃 · 유실률 감독 · 안전
-상태)가 이 코덱 위에서 동작한다. 실제 차량·게이트웨이 ECU·CAN/Ethernet
-하드웨어·AUTOSAR 스택이 아니라 합성 시뮬레이션 모델이며, 임계·시간 상수는
-모두 합성 값이다.
+실행:
+    같은 폴더 시뮬레이터·게이트에서 import 해 쓴다
 """
 
 from __future__ import annotations

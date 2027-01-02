@@ -1,28 +1,10 @@
 """차량 SW QA #29 — CAN 네트워크 관리(NM) 상태 전이·버스오프 복구 감독 결함 주입 모델.
 
-개인 학습용 합성 가상 시뮬레이션이다. 실제 차량·ECU·CAN 트랜시버·CANoe·AUTOSAR
-CanNm 스택·ISO 11898-1 하드웨어를 쓰지 않았고, NM 상태 5종·타이머(메시지 주기
-500 ms · 반복 메시지 600 ms · NM 타임아웃 1,500 ms · 대기 슬립 500 ms · 느린
-복구 지연 400 ms)·오류 구속 규칙(TEC/REC · 오류 능동/수동 · 버스오프)은 학습용으로
-단순화한 합성 규칙이다. 가상 NM 노드 두 벌(기준·결함)을 100 ms 격자로 락스텝 대조한다.
+표준 라이브러리만 쓰는 합성 모델이다.
+실제 차량·장비 없이 규칙을 단순화해 구현했다.
 
-합성 규칙 요약
-- 감독 노드 A(합성 주소 풀 4택)가 CAN NM 상태 5종을 오간다 — BUS_SLEEP(BS) ·
-  PREPARE_BUS_SLEEP(PBS) · REPEAT_MESSAGE(RM) · NORMAL_OPERATION(NO) ·
-  READY_SLEEP(RS). 피어 B(합성 주소 풀 4택)가 보내는 NM PDU(rm 비트 0/1)와
-  로컬 네트워크 요청(NET_REQ_ON/OFF)이 전이를 부른다.
-- NM PDU: RM·NO·RS 에서 메시지 주기 500 ms 마다 송신, RM 에서만 rm 비트 1.
-  로컬 요청(BS→RM · PBS→RM · RS→NO)과 수신(BS/PBS→RM 수동 기동, rm 비트 1 수신
-  → RM 재진입)이 상태를 움직인다. RM 600 ms 뒤 요청이 있으면 NO, 없으면 RS.
-  RS 에서 NM PDU 를 1,500 ms 동안 받지 못하면 PBS, PBS 에서 500 ms 뒤 BS.
-- 오류 구속(합성): 송신 오류 1건마다 TEC +8(버스트 = 4건 · +32). TEC > 127 이면
-  ERROR_PASSIVE, TEC > 255 면 BUS_OFF. 버스오프 동안 NM 상태·타이머를 동결하고
-  NM PDU 송신을 멈춘다. 느린 복구 지연 400 ms 뒤 매 스텝 16개씩 128개의 연속
-  열성 비트 열(합성 단위)을 세어 128 이 되면 TEC·REC 0 · ERROR_ACTIVE 로 복구하고
-  동결했던 타이머의 남은 시간을 이어 붙인다.
-- 감독관: 기준·결함 세그먼트의 관측 (NM 상태·오류 상태·카운터·요청·복구 진행,
-  이번 스텝 출력)을 락스텝 대조하고, 어긋남 구간(epoch)이 끝나면 관측 전체로
-  사유를 분류한다.
+실행:
+    같은 폴더 시뮬레이터·게이트에서 import 해 쓴다
 """
 
 from __future__ import annotations

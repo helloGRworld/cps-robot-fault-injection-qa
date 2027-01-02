@@ -1,26 +1,14 @@
 """무선 FW QA #32 게이트 — 수준 돌출 인정에 후보 열 자기 시간 산포 조용 조건.
 
-``self_dispersion.run()`` 의 몬테카를로 결과(9개 시나리오 × 30,000회, 고정 시드)로
-#18~#31 의 여덟 기준을 여덟 규칙으로 채점하고, 이번 편이 주장한 수치 계약을 함께
-확인한다.
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  · i.i.d. 기준 셋  — α edge(G1) · α norm(G0) · miss 급성(B1)
-  · 비정상 다섯 — α drift(G2) · α burst(G3) · miss 점진(B4) ·
-    오귀인(B3) · savings
-
-주 규칙 8개: OBF · KD15 · EB_X · EB_X_DS(#23 스탠딩) · EB_X_AC(#29) ·
-            EB_X_ACDGC(#30) · EB_X_ACDGLR(#31) ·
-            EB_X_ACDGLRS(#32 추천 — 자기 시간 산포 조용 조건)
-참고 행(합산 제외): EB_X_ACG · EB_X_ACGR · EB_X_ACDGL ·
-                    EB_X_ACDGLRS_Q75/Q90/Q99 · EB_X_ACDGLRS_NOOWN ·
-                    EB_X_ACDGLRS_BQ90/BQ99 · EB_X_ACDGLRS_NQ/NG ·
-                    EB_X_ACDGLRS_B75/B125 · EB_X_ACDGLRS_L90 · EB_X_ACDGLRS_GUARD
-
-    python3 experiments/wireless/day32/gate32.py \\\\
-        --from-json reports/wireless-day32/run.json \\\\
-        --json reports/wireless-day32/gate.json \\\\
+실행:
+    python3 experiments/wireless/day32/gate32.py \\
+        --from-json reports/wireless-day32/run.json \\
+        --json reports/wireless-day32/gate.json \\
         --txt reports/wireless-day32/gate-run.txt
-    python3 experiments/wireless/day32/gate32.py \\\\
+    python3 experiments/wireless/day32/gate32.py \\
         --from-json reports/wireless-day32/run.json --method EB_X_ACDGLRS
 """
 

@@ -1,30 +1,10 @@
 """CAN FD 오류 프레임·ACK 오류·BUS_OFF — TEC/REC 상태 전이·ESI·29비트 중재 모델.
 
-차량 SW QA #32. 실제 차량·ECU·CAN FD 컨트롤러·CANoe 없이 표준 라이브러리만으로
-ISO 11898-1:2015 계열 CAN FD 오류 속박(error confinement)을 합성한다. 개인 학습용
-합성 모델이며 인증 시험이나 상용 컨트롤러·실차 버스 실측이 아니다.
+표준 라이브러리만 쓰는 합성 모델이다.
+실제 차량·장비 없이 규칙을 단순화해 구현했다.
 
-합성 규칙(ISO 11898-1 계열을 학습용으로 단순화):
-
-  · TEC/REC — 송신 오류 TEC +8 · 수신 오류 REC +1(단, 오류 플래그 뒤 첫 비트가
-    dominant 이면 REC +8) · 성공 송신 TEC −1 · 성공 수신 REC −1(REC > 127 이면
-    127 로 내린다).
-  · 상태 — TEC > 127 또는 REC > 127 이면 error passive, TEC > 255 이면 bus off.
-    error passive 를 벗어나려면 TEC 와 REC 가 모두 127 이하여야 한다.
-  · ESI — error passive 노드가 보내는 프레임의 ESI 비트는 1, error active 는 0.
-  · 오류 플래그 — error active 노드는 dominant 6비트(active), error passive 노드는
-    recessive 6비트(passive).
-  · BUS_OFF 복구 — 128회의 「11연속 recessive 비트」(= 1,408비트, 500 kbit/s 에서
-    2,816 µs)가 연속으로 쌓여야 복구한다. dominant 비트가 끼면 처음부터 다시 센다.
-    복구하면 TEC·REC 를 0 으로 되돌린다. 복구 시점에 대기 중인 프레임을 바로 보낸다
-    (합성 규약).
-  · 확장 프레임(IDE=1) — SOF · 기본 ID 11비트 · SRR(1) · IDE(1) · 확장 ID 18비트 ·
-    RRS(0) · FDF(1) · res(0) · BRS · ESI · DLC(4). 중재는 기본 ID 11비트 → SRR/IDE
-    → 확장 ID 18비트 순서로 dominant(0)가 이긴다. 같은 기본 ID 면 표준 프레임(RRS=0)
-    이 확장 프레임(SRR=1)을 이긴다.
-  · CRC 폭 — 데이터 길이 ≤16바이트면 CRC-17, >16바이트면 CRC-21.
-  · 프레임 비트·CRC·스터프 — 31편 `canfd_supervision.canfd_frame_model` 의 함수를
-    그대로 위임한다(표준 프레임과 같은 규칙, 다항식 0x1685B · 0x102899).
+실행:
+    같은 폴더 시뮬레이터·게이트에서 import 해 쓴다
 """
 
 from __future__ import annotations

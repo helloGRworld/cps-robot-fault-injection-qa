@@ -1,20 +1,10 @@
 """30편 게이트 — 재동결 전 최소 가시 시간 · 긴 창 기울기 추정을 한 화면에.
 
-· setup    — 환경 · 상수(1,600틱 창 160블록 · 후보 c 4..156 · Z_PER_X_W 1108.94 ·
-             T_CENTER_FROM_END_W 800.5 · TH_TRACK 32.0 vs TH_TRACK_W 30.0 · M 600 ·
-             QUIET_MIN 2 · CONFIRM_EV 2 · 수명 F 1200) · 표본 · 결정론
-· smooth   — 같은 스트림·같은 시점에서 800 vs 1,600틱: 문턱 재교정(32.0→30.0) ·
-             잡음 3.1~3.3배 감소(1,200틱 누적 0.31~0.38σ → 0.10~0.13σ) ·
-             계단 오염 없음 · 드리프트 회복 · 두 계단 창에서 1,600틱 tstat 혼자
-             36.24 % 켜짐(gate probe)
-· boundary — gap 900~1,500 경계: 창 앞(gap 900/1,000)의 흡수를 최소 가시 시간 M 600 이
-             되살린다(late2 0.17 → 64.65 %, 보인 시간 234 → 643틱) · 겹침(1,100/1,200)은
-             분할 가드 몫 · 창 뒤(1,300~1,500) 불변
-· sweep    — M 0/300/450/600/750: 600 에서 가시 창 300~600틱을 다 덮어 포화
-· loop     — 5정책 × 8시나리오: 경계 밖에서는 사실상 잠잠 · 1,600틱 창이 29편의 늦은
-             동결 치우침을 없앤다(freeze alarm 3.82 → 4.34 %)
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  python3 experiments/physical_ai/gate30.py --json reports/physical-ai-day30/run.json
+실행:
+    python3 experiments/physical_ai/gate30.py --json reports/physical-ai-day30/run.json
 """
 
 from __future__ import annotations

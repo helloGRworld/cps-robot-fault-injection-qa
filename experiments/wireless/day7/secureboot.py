@@ -1,18 +1,7 @@
 """시큐어부트 검증 — 실제 서명을 만들고 변조 7종을 실제로 검증기에 넣어 본다.
 
-무선 FW QA #7.
-
-  이미지  512 KiB (헤더 + 페이로드)
-  헤더    magic, version, svn, device_id, payload_len, payload_sha256
-  서명    ① ECDSA P-256 / SHA-256  ② RSA-2048 PKCS#1 v1.5 / SHA-256
-  정책
-    P1  해시만
-    P2  해시 + 서명(ECDSA)
-    P3  P2 + 기기 바인딩(device_id)
-    P4  P3 + 안티롤백(svn >= 퓨즈 값)
-
-  공격 7종을 각 정책에 실제로 통과시켜 수용/거부를 센다.
-  시간은 512 KiB 이미지에서 해시·서명 검증을 반복 측정한 값이다(플래시 읽기 제외).
+서명을 만들고 변조 7종을 검증기에 넣어 시큐어부트 검증을 시험한다.
+결과 JSON을 gate.py가 채점한다.
 
 실행:
     python3 experiments/wireless/day7/secureboot.py

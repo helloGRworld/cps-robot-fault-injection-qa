@@ -1,27 +1,13 @@
 """안전 기본값 계약 검사 — 14편에서 살아남은 `watchdog-default-750` 뮤턴트를 잡는 두 번째 그물.
 
-14편의 야간 게이트는 **행동**을 봤다. 토픽 이름·QoS·프레임 id 처럼 바뀌면 곧바로 깨지는 것은
-잡았지만, `BridgeConfig()` 의 기본 정지 시간이 0.5 s 에서 0.75 s 로 바뀐 것은 아무도 보지
-않았다 — 24개 계약 검사 중 기본값을 인자 없이 쓰는 곳이 없었기 때문이다.
+`BridgeConfig()` 기본값이 안전 문서의 약속 안에 있는지 검사한다.
+기본값 결함을 어느 검사가 잡는지 뮤턴트로 확인한다.
 
-기본값은 "아무도 안 건드리는 상수"가 아니라 **여러 팀이 함께 쓰는 계약**이다. 상위 제어기는
-`/cmd_vel` 을 10 Hz 로 보내고, 안전 문서는 "명령이 끊기면 0.75 s 안에 정지"를 약속하고,
-모니터는 하트비트를 3번 놓치면 링크 끊김으로 본다. 기본값이 이 약속들 밖으로 나가면 코드는
-한 줄도 안 바뀌었는데 로봇의 정지 시간은 바뀐다.
-
-여기서 만드는 두 겹
-
-  ① 계약 검사(`run_checks`)   기본값으로 **실제 상태기계를 돌려** 스펙 안에 있는지 잰다.
-     정지 지연은 계산이 아니라 `ROS2BridgeCore` 를 틱 단위로 돌려 나온 값이다.
-  ② 스냅샷(`snapshot_diff`)    안전 관련 기본값 전부를 `contracts/safety_defaults.json` 과
-     대조한다. ①이 못 잡는 "값은 안전 범위 안이지만 합의된 값은 아닌" 변경을 잡는다.
-     ①은 버그를 잡고, ②는 변경을 사람 앞으로 끌고 온다 — 둘은 목적이 다르다.
-
-실행
-
+실행:
     python3 experiments/default_contract.py --check
     python3 experiments/default_contract.py --mutants              # 스위트별 뮤턴트 검출력
-    python3 experiments/default_contract.py --mutants --json-out reports/contract/matrix.json
+    python3 experiments/default_contract.py --mutants --json-out \
+        reports/contract/matrix.json
 """
 
 from __future__ import annotations

@@ -1,30 +1,10 @@
 """차량 SW QA #14 — 게이트웨이 라우팅 표·필터·우선순위 결함 주입 시뮬레이션.
 
-경로: 프로듀서 3대(PT·CH·BD) → 중앙 게이트웨이(라우팅 표 조회 · 필터[발신
-포트 허용 목록 → DLC → 신호 범위] · 우선순위 큐 8단(각 8칸) 공유 이그레스
-링크 · 표 무결성 주기 검사) → 컨슈머 3대(ADAS·BODY·DIAG, 각자 수신 검사).
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 3갈래 × 200회 — 위상이 엇갈린 정상 흐름, 같은 위상 충돌(큐잉 6장),
-    메시지별 단일 프레임 누락(델타 2 허용) + 카운터 랩 + 표 재적재 → 오탐 0
-  · 결함 시나리오 12종 × 200회 + 의도된 한계 1종 × 200회
-     1. route_poison_steer_to_body — 0x121 조향각 행의 다음 홉 ADAS→BODY 오염
-     2. route_poison_brake_mirror_duplicate — 0x120 미러(중복) 행 추가 → BODY 누출
-     3. route_poison_swap_brake_door — 0x120·0x220 다음 홉 맞바꿈
-     4. route_poison_source_field — 0x120 행의 발신 포트 필드 PT→BD 오염
-     5. route_poison_diag_hb_to_adas — 0x320 진단 하트비트 다음 홉 DIAG→ADAS
-     6. filter_omit_range_brake_pct — 범위 필터 누락 + brake_pct 250
-     7. filter_omit_dlc_check — DLC 필터 누락 + DLC 6
-     8. filter_omit_source_allowlist — 발신 포트 필터 누락 + BD 가 0x120 위장
-     9. filter_omit_range_climate_temp — 범위 필터 누락 + temp_raw 900
-    10. priority_inversion_with_body_burst — 스케줄러 역전 + 바디 0x220 폭주
-    11. priority_inversion_phase_collision — 스케줄러 역전 + 위상 충돌
-    12. priority_poison_safety_demoted_with_burst — 표의 안전 우선순위 1→7 + 폭주
-    13. priority_inversion_staggered_no_burst — 역전 단독(폭주 없음, 의도된 한계)
-  · 같은 시드 정상 대조 200회/종(결함 끔) → 오탐 0 확인
-
-실제 차량·중앙 게이트웨이 ECU·AUTOSAR COM 스택이 아니라 합성 시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/gw_routing_fault/routing_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/gw_routing_fault/routing_sim.py \
         --json reports/vehicle-sw-gwrouting14/run.json
 """
 

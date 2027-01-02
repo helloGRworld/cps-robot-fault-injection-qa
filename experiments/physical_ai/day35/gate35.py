@@ -1,24 +1,10 @@
 """35편 게이트 — 큰 계단 기준선 승격을 한 화면에.
 
-· setup    — 환경 · 34편 상수 그대로 · 새 상수(Q_TH 8.0 · P_SAFE 25 · 문턱 6/8/10/12 ·
-             되돌림 gap 700 · 800틱 · 2.0/3.0σ) · 정책 플래그 · 표본 수 · 결정론
-· calib    — 계단 크기 통계 Q: 0σ max 2.05 · 1.0σ pass6 0.0 · 1.5σ pass8 0.0 ·
-             2.0σ q50 6.08 · pass8 10.5 · 3.0σ q50 13.52 · pass8 99.0 · 회귀 jump 편향
-             (3.0σ jump0 중앙 2.433 · q_jump 8.15 < q_post 10.12)
-· strength — gap 700 세기: 3.0σ late2 22.4611 → P 0.15 · alarm 7.4210 → 1.7957 ·
-             promo 1.0 · q_min 9.23 · 2.0σ P promo 0.13 · PA 2.0σ 1.8098/0.1056 ·
-             Q10/Q12
-· bnd3     — 큰 계단(3.0σ) 경계 gap 300~1,500: gap 300~1,100 P 가 S100RK 보다
-             모두 낮다 · gap 1,200 promo 0.88 · gap 1,300~1,500 promo 0 (남은 한계)
-· bnd2     — 작은 계단(2.0σ) 경계 7곳: S100RK 는 34편과 같다 · P 차이 ≤ 0.13 %p
-· revert   — 큰 계단이 800틱 뒤 되돌아오면: 3.0σ 총 알람 6.9844 → 6.5105 ·
-             되돌림 뒤 5.9607 → 15.7575 · 2.0σ 되돌림 뒤 PA 4.1131 vs P 1.2467
-· loop     — 8시나리오: null·drift·var_drift·step·drift_step·step_two 그대로 ·
-             step_clear 1.0895 → 1.0884 (promo 0.02)
-· varf     — 동결 중 분산: var_step 1.4862 · var_step_3 5.2366 그대로 ·
-             var_step_g700 P 1.9848 (promo 0) · PA 1.4714 (promo 1.0)
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  python3 experiments/physical_ai/day35/gate35.py --json <run.json>
+실행:
+    python3 experiments/physical_ai/day35/gate35.py --json <run.json>
 """
 
 from __future__ import annotations

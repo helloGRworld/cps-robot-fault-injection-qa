@@ -1,26 +1,13 @@
 #!/usr/bin/env python3
 """정적 분석 CI 게이트 — cppcheck(C) · ruff · mypy · bandit(Python).
 
-두 층으로 나눠 돌린다.
+cppcheck·ruff·mypy·bandit으로 결함 샘플·수정본·게이트 자신을 검사한다.
+필수 결함 검출·수정본 0건이 아니면 종료 코드 1을 낸다.
 
-  1) strict — ``experiments/static_analysis/`` 안의 결함 샘플(buggy)과 수정본(fixed)에
-     대해 도구별 기대 검출 행렬을 검증한다. 하나라도 어긋나면 종료 코드 1.
-       · cppcheck : buggy 에서 7개 규칙 ID 검출 · fixed 0건(억제 1건 포함)
-       · ruff     : buggy 에서 8개 규칙 검출 · fixed 0건
-       · mypy     : buggy 에서 5개 오류 코드 검출 · fixed 0건 (--strict)
-       · bandit   : buggy 에서 6개 테스트 ID 검출 · fixed 0건
-       · self     : gate_static.py 자신도 같은 ruff·mypy·bandit 엄격 설정으로 0건
-     ``--advanced-only`` 는 심화 C 샘플(advanced_*.c) 7개 규칙 ID 만 따로 검사한다.
-     ``--advanced-python-only`` 는 심화 Python 샘플(advanced_*.py) 11종을
-     ruff·mypy·bandit 으로 따로 검사한다(정적 분석 QA #4).
-  2) repo — 기존 레거시 폴더(experiments·sim·fault_injector·qa·tests·cpp)에 대한
-     정보성 요약. 실패해도 종료 코드에 영향을 주지 않는다(CI 노이즈 방지).
-
-산출물은 ``reports/static-analysis/`` 아래(gitignore 대상)에만 쓴다::
-
+실행:
     python3 experiments/static_analysis/gate_static.py
     python3 experiments/static_analysis/gate_static.py --repo-report
-    python3 experiments/static_analysis/gate_static.py --repo-only \\
+    python3 experiments/static_analysis/gate_static.py --repo-only \
         --json reports/static-analysis/repo.json
 """
 

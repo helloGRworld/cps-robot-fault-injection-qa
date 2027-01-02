@@ -1,24 +1,13 @@
 """실시간 스케줄링 흔들림 측정 — 야간 E2E 게이트의 시간 문턱을 이 호스트 값으로 정한다.
 
-컨테이너 E2E는 ms 단위 등식을 쓰지 않는다(13편). 그런데 야간 회귀 게이트로 승격하면
-"얼마나 늦으면 실패인가"를 숫자로 정해야 하고, 그 숫자를 다른 데서 빌려 오면 안 된다.
-호스트가 다르면 흔들림도 다르고, 같은 호스트라도 CPU를 얼마나 쓰느냐에 따라 달라진다.
+주기 스레드의 깨어남 지연 분포를 부하·CPU 고정별로 측정한다.
+야간 E2E 게이트의 시간 문턱 근거를 만든다.
 
-여기서 재는 것
-    · 주기 T 로 깨어나야 하는 스레드가 **실제로 몇 ms 늦게 깨어나는가**(lateness)
-    · 부하(바쁜 프로세스 수)를 0 · 절반 · 전부 · 전부+2 로 올리면 그 분포가 어떻게 움직이는가
-    · 100 Hz(10 ms · 제어·하트비트)와 10 Hz(100 ms · /cmd_vel_in) 두 주기에서 각각
-
-이 값이 게이트의 문턱 재료가 된다. 예를 들어 정지 반응 예산이 50 ms 라면, 부하가 걸린
-호스트의 p99 흔들림을 더하지 않은 50 ms 는 정상 실행에서도 가끔 넘는다.
-
+실행:
     python3 experiments/jitter_probe.py                      # 전체 격자(약 1분)
-    python3 experiments/jitter_probe.py --duration 4 --json-out reports/jitter/jitter.json
+    python3 experiments/jitter_probe.py --duration 4 --json-out \
+        reports/jitter/jitter.json
     python3 experiments/jitter_probe.py --rates 100 --loads 0 4
-
-산출물은 `reports/jitter/jitter.json`(gitignore 대상). 측정은 전부 이 프로세스의 실제
-`time.perf_counter()` 값이고, 부하는 별도 프로세스다(스레드로 돌리면 GIL 때문에 흔들림이
-과장된다 — 컨테이너 안에서 rclpy 실행기와 물리 루프가 경합하는 상황과 다르다).
 """
 
 from __future__ import annotations

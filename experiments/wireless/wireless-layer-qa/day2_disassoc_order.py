@@ -1,21 +1,12 @@
 """Kr00k(CVE-2019-15126) 형태의 상태전이 레이스 재현 시뮬레이터 — 무선 FW QA #2.
 
-Disassociation 이벤트 하나를 펌웨어 타임라인으로 펼쳐서,
-"TX 버퍼를 비우는 시점"과 "TK 를 0으로 만드는 시점"의 순서가 뒤집혔을 때
-0으로 만든 키로 암호화되어 나가는 프레임이 몇 개인지 센다.
-
-전제(측정값이 아니라 내가 정한 파라미터):
-  EVT_MS     0.02  deauth 이벤트가 펌웨어 핸들러에 전달되기까지
-  KEYZERO_MS 0.03  TK 제로화 레지스터 쓰기 + read-back 확인
-  CMD_MS     0.45  호스트 -> MAC 게이트/flush 명령 왕복 (SDIO)
-  FLUSH_MS   0.12  MAC 큐 teardown
-  DRAIN_MS   0.21  in-flight A-MPDU 완료까지
-  SERVICE_MS 0.07  큐에 남은 프레임 1개 배출 시간(집계 상태)
-  PIPE       2     flush 시점에 엔진이 이미 물고 있어 되돌릴 수 없는 프레임 수
+Kr00k(CVE-2019-15126) 형태의 상태전이 레이스(해제 직후 프레임 키)를 재현한다.
+결과를 같은 폴더 gate.py가 채점한다.
 
 실행:
     python3 experiments/wireless/wireless-layer-qa/day2_disassoc_order.py
-    python3 experiments/wireless/wireless-layer-qa/day2_disassoc_order.py --json reports/wireless-layer-qa/day2.json
+    python3 experiments/wireless/wireless-layer-qa/day2_disassoc_order.py --json \
+        reports/wireless-layer-qa/day2.json
 """
 
 from __future__ import annotations

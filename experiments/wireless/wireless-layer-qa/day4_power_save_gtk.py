@@ -1,26 +1,12 @@
 """저전력(TWT/Power Save) 복귀 후 GTK 동기화 누락 — '연결만 살아있는 좀비' 재현 시뮬레이터.
 
-무선 FW QA #4.
-
-모델
-  - 세션 1시간
-  - 단말은 TWT/PSM 주기 S(기본 512 ms)마다 W(기본 8 ms) 창에서만 깬다.
-  - AP 는 60초마다 GTK 를 갱신하고, 갱신 직후 group key handshake msg1 을
-    3회(+40 ms, +80 ms) 재전송한다. 그 시각이 단말의 기상 창과 겹치지 않으면
-    단말은 새 GTK 를 못 받는다.
-  - 그룹 트래픽(ARP 요청·브로드캐스트)은 초당 1개, 유니캐스트 ping 도 초당 1개.
-  - 구 GTK 로 그룹 프레임을 복호화하면 MIC 실패 → 프레임은 조용히 버려진다.
-    유니캐스트는 PTK 라 정상.
-
-변형
-  A_zombie      MIC 실패를 세기만 하고 아무것도 안 함 → 복구 없음
-  B_arp_timeout 앱 ARP 타임아웃(1.2 s)으로 재연결
-  C_fixed       MIC 실패 즉시 GTK 재요청(40 ms)
-  D_awake       저전력 없음(참조)
+저전력(TWT/Power Save) 복귀 뒤 GTK 동기화 누락을 재현한다.
+결과를 같은 폴더 gate.py가 채점한다.
 
 실행:
     python3 experiments/wireless/wireless-layer-qa/day4_power_save_gtk.py
-    python3 experiments/wireless/wireless-layer-qa/day4_power_save_gtk.py --json reports/wireless-layer-qa/day4.json
+    python3 experiments/wireless/wireless-layer-qa/day4_power_save_gtk.py --json \
+        reports/wireless-layer-qa/day4.json
 """
 
 from __future__ import annotations

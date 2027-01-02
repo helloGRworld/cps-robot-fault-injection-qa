@@ -1,30 +1,11 @@
-"""무선 FW QA #17 — 다중 메트릭 × 순차 검정: Bonferroni·Holm·Benjamini-Hochberg(FDR)와
-알파 스펜딩(OBF·Pocock)의 결합.
+"""무선 FW QA #17 — 다중 메트릭 × 순차 검정: Bonferroni·Holm·BH(FDR)와 alpha spending
 
-무선 FW QA #16은 단일 지표(런당 실패율)를 배치 8개(10·20·40·80·120·189·380·765)로 나눠
-보며 Lan-DeMets alpha spending으로 제1종 오류를 묶었다. 실제 무선 FW 릴리스 게이트는 지표
-하나가 아니라 M=6~12개(CRC 오류·지터·드롭·재전송·전원 복귀·로그 손실·HIL 유출·힙 누수…)를
-동시에 판정한다. 이 모듈은 지표 수 M=1,4,6,8,12 × 상관 ρ=0 / 0.5(공통 충격 공분산) ×
-6개 빌드 시나리오에서 다음 여덟 규칙을 고정 시드 몬테카를로로 비교한다.
+다중 지표 × 순차 검정(Bonferroni·Holm·BH(FDR)와 alpha spending)을 실험한다.
+결과 JSON을 gate.py가 채점한다.
 
-  ① SINGLE      단일 α(=2.5 %) 그대로, 단일 열람(n=765) — 다중 보정 없음
-  ② NAIVE       무보정(지표마다 α) × 배치 8회 열람 — 보정도 스펜딩도 없음
-  ③ BONF_OBF    Bonferroni(α/M) × O'Brien-Fleming alpha spending
-  ④ HOLM_OBF    Holm step-down × O'Brien-Fleming alpha spending
-  ⑤ BH_POCOCK   Benjamini-Hochberg(FDR) × Pocock alpha spending
-  (보조) BONF_POCOCK · HOLM_POCOCK · BH_OBF — 보정 규칙과 소비 함수를 갈라 본 3×2 격자
-
-각 지표의 검정은 한쪽 꼬리 이항이다. H0: p ≤ θ=2.0 %. 열람 i(누적 n_i런, 실패 k_i건)의
-경계는 #16과 같은 정확 이항 DP로 만든 정수 경계 hi_i(L) — H0 에서 지금까지의 누적 기각
-확률이 레벨 L 의 소비 예산 L·f(t_i)를 넘지 않는 가장 공격적인 k — 이다. Bonferroni는
-L=α/M, Holm의 j번째 순위는 L=α/(M−j+1), BH의 j번째 순위는 L=jα/M 경계를 쓴다.
-
-상관 모형(공통 충격): 같은 실패율 p를 가진 지표 묶음에서 런마다 확률 Q의 공통 충격이
-나면 묶음 지표가 모두 실패하고, 아니면 지표마다 고유 확률 e=(p−Q)/(1−Q)로 독립 실패한다.
-Q = ρp/(1−p+ρp)로 두면 묶음 안 지표 쌍의 피어슨 상관이 정확히 ρ다(ρ=0.5, p=2 % → Q≈1.0 %).
-
-    python3 experiments/wireless/day17/multi_sequential_gate.py \
-        --json reports/wireless-day17/run.json
+실행:
+    python3 experiments/wireless/day17/multi_sequential_gate.py --json \
+        reports/wireless-day17/run.json
 """
 
 from __future__ import annotations

@@ -1,19 +1,12 @@
 #!/usr/bin/env python3
 """cppcheck --addon=misra 참고 매핑 프로브 — 정적 분석 QA #4.
 
-cppcheck 에 딸린 MISRA C 2012 애드온(``--addon=misra``)이 이 환경에서 실제로
-실행되는지 확인하고, 수정본 샘플(``fixed_samples.c`` · ``advanced_fixed.c``)에
-대한 규칙 ID별 위반 건수를 **참고 매핑**으로 남긴다.
+cppcheck --addon=misra 매핑을 참고용으로 실행한다.
+인증 시험이 아니라 정보성 프로브다.
 
-  · MISRA 규칙 텍스트 파일은 MISRA 라이선스 때문에 저장소에 넣지 않는다.
-    그래서 메시지는 ``misra violation (use --rule-texts=<file> to get proper output)``
-    같은 일반 문구로만 나오고, 규칙 ID(``misra-c2012-8.4``)와 줄 번호만 쓸 수 있다.
-  · cppcheck 버전에 애드온이 없거나 실행되지 않으면 그 사실(오류 줄)을 그대로 기록한다.
-  · 판정(종료 코드)은 정보성이다 — 이 수치는 **MISRA 적합성 인증도, 규칙별 준수 판정도
-    아니다**. cppcheck 가 검출된 규칙 ID만 보여 주는 참고 매핑이다.
-
-    python3 experiments/static_analysis/misra_probe.py \\
-        --json reports/static-analysis/misra-probe.json \\
+실행:
+    python3 experiments/static_analysis/misra_probe.py \
+        --json reports/static-analysis/misra-probe.json \
         --md reports/static-analysis/misra-probe.md
 """
 

@@ -1,20 +1,12 @@
 """방어 목록(defense list) 게이트 — 테스트가 사라지거나 약해지면 이름으로 잡는다.
 
-래칫은 점수만 본다. 점수가 유지되는 한 스위트를 줄여도 초록이고, 22/22 가 유지되는 한
-그중 하나가 사라져도 초록이다. 이 게이트는 점수 대신 "테스트 이름 → 그 테스트만 죽이는
-뮤턴트" 짝을 파일로 박아 두고 셋을 본다.
+테스트 이름과 그 테스트만 죽이는 뮤턴트 짝을 고정해 목록 이탈·약화를 잡는다.
+스위트 초록·라인 커버리지·실행 시간 예산도 함께 확인한다.
 
-  1) listed     목록의 테스트가 아직 있는가 (이름 변경·삭제)
-  2) effective  그 테스트 하나로 뮤턴트를 여전히 죽이는가 (단언 약화)
-  3) budget     스위트 초록 · 대상 모듈 라인 커버리지 100 % · 실행 시간 예산
-
-    python3 experiments/defense_gate.py --emit reports/suite/suite_plan.json \
-        --out .qa/defense.json
+실행:
+    python3 experiments/defense_gate.py --emit reports/suite/suite_plan.json --out \
+        .qa/defense.json
     python3 experiments/defense_gate.py --check .qa/defense.json --tree .
-
-`--emit` 은 suite_cost.py --plan 이 쓴 plan(킬 매트릭스 + 최소 킬 세트)에서 목록을 만든다.
-게이트 한 번에 방어 1건당 pytest 1회가 들므로, 스위트보다 훨씬 비싸다 — PR 마다 돌릴
-것이 아니라 야간이나 큰 변경에 붙이는 게 맞다(12편 실측: 스위트 0.36 s · 게이트 20 s).
 """
 
 from __future__ import annotations

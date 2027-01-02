@@ -1,29 +1,10 @@
 """차량 SW QA #4 — 가상 차량 OTA/부트로더 A/B 슬롯·안티롤백·전원 차단 복구 실험.
 
-표준 라이브러리만으로 OTA 이미지(헤더 + SHA-256 + 모의 HMAC-SHA256 서명)와
-A/B 슬롯 플래시, 메타데이터 2뱅크(CRC-32), 부트로더(시험 부팅 → 부팅 커밋 또는
-워치독·시험 한도 롤백, 안티롤백, SAFE_RECOVERY)를 모델링하고, 고정 시드로 정상
-업데이트·커밋·롤백 시퀀스와 결함 12종을 돌려 탐지·복구율을 잰다.
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-실제 차량·ECU·하드웨어 HSM·상용 부트로더 실측이 아니며 ISO 24089 인증도 아니다.
-가상 시계 상수(ms)는 합성 값이다.
-
-    · 정상 시퀀스 3갈래 × 200회 — 업데이트·커밋 2회 연속, 워치독 롤백, 유휴 부팅
-    · 결함 시나리오 12종 × 200회 + 같은 시드 정상 대조 200회/종
-      1. download_truncation             다운로드 중단·잘림
-      2. image_hash_tamper               페이로드 비트 변조 → 해시 불일치
-      3. bad_signature                   서명 비트 변조 → 서명 불일치
-      4. anti_rollback_downgrade         안티롤백 — 구버전(sec 1) 다운그레이드
-      5. incompatible_hw_id              HW ID 불일치(HW02)
-      6. metadata_crc_corruption         메타데이터 활성 뱅크 CRC 손상
-      7. power_loss_mid_write            스테이징 도중 전원 차단 → 더러운 슬롯
-      8. power_loss_before_boot_commit   커밋 직전 전원 차단 2회 → 시험 한도 롤백
-      9. watchdog_boot_loop_auto_rollback  워치독 부팅 루프 → 자동 롤백
-     10. slot_swap_stuck                 커밋(슬롯 스와프) 쓰기 미반영
-     11. double_fault_both_slots_unbootable  이중 고장 — 양 슬롯 손상(한계)
-     12. torn_metadata_write             커밋 메타데이터 쓰기 중 전원 차단(찢김)
-
-    python3 experiments/vehicle_sw/ota_rollback/ota_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/ota_rollback/ota_sim.py \
         --json reports/vehicle-sw-ota04/run.json
 """
 

@@ -1,31 +1,12 @@
 #!/usr/bin/env python3
 """C 뮤턴트 쌍둥이 — 정적(cppcheck) vs 동적(컴파일·실행·sanitizer) 검출 비교.
 
-정적 분석 QA #5 의 Python 뮤턴트 12종에 대응하는 C 표본 10종을 두고 두 검출 축을
-따로 실측한다.
+C 뮤턴트 10종을 cppcheck 정적 축과 컴파일·실행·sanitizer 동적 축으로 비교한다.
+4사분면(정적만·동적만·둘 다·생존) 행렬을 출력한다.
 
-  ① 정적 축 : cppcheck(warning,style,performance,portability)가 뮤턴트 파일 하나에서
-               무언가를 보고하는가.
-  ② 동적 축 : 같은 파일의 main() 이 테스트 하네스다. 일반 빌드(gcc -O1)와
-               sanitizer 빌드(-fsanitize=address,undefined 또는 -fsanitize=undefined)를
-               컴파일·실행해, 종료 코드 0 이 아니면 킬(테스트 실패·시그널·sanitizer 보고),
-               0 이면 생존으로 본다. 컴파일 실패·시간 초과는 킬이 아니라 오류다.
-
-두 축의 결과를 사분면으로 나눈다.
-
-  · both         정적과 동적이 둘 다 잡음
-  · static_only  정적만 잡음(테스트는 통과)
-  · dynamic_only 동적만 잡음(cppcheck 는 조용함)
-  · neither      둘 다 놓침 — 생존 뮤턴트(survivor)
-
-ASan 은 환경에 따라 런타임이 아예 뜨지 않을 수 있다(로컬 샌드박스처럼 그림자 메모리
-예약이 막힌 경우). 그래서 address,undefined → undefined → 없음 순으로 프로브해
-실제로 동작하는 sanitizer 를 고르고, 고른 모드를 리포트에 남긴다. LeakSanitizer 는
-의도적으로 끈다(ASAN_OPTIONS=detect_leaks=0) — 누수 검출은 환경 차이가 커서 C08 메모리
-누수 뮤턴트의 동적 결과가 로컬과 CI 에서 갈리지 않게 하려는 것이다.
-
-    python3 experiments/static_analysis/c_mutation_compare.py \\
-        --json reports/static-analysis/c-mutation-compare.json \\
+실행:
+    python3 experiments/static_analysis/c_mutation_compare.py \
+        --json reports/static-analysis/c-mutation-compare.json \
         --md reports/static-analysis/c-mutation-compare.md
 """
 

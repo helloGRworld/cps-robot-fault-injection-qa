@@ -1,24 +1,12 @@
 #!/usr/bin/env python3
 """정적 vs 동적(뮤테이션) 검출 비교 — 정적 분석 QA #5.
 
-결정론적 뮤턴트 12종(Python)을 두고 두 검출 축을 따로 실측한다.
+뮤턴트 12종을 ruff·mypy·bandit과 pytest로 나눠 검출 여부를 비교한다.
+정적·동적 4사분면 행렬을 출력한다.
 
-  ① 정적 축 : ruff(E,F,W,B,S,UP,I,ANN) · mypy --strict · bandit 이
-               뮤턴트 파일 하나에서 무언가를 보고하는가.
-  ② 동적 축 : 같은 뮤턴트를 보는 pytest 단위 테스트가 실패(킬)하는가.
-
-두 축의 결과를 사분면으로 나눈다.
-
-  · both         정적과 동적이 둘 다 잡음
-  · static_only  정적만 잡음(동적 테스트는 그대로 통과)
-  · dynamic_only 동적만 잡음(정적 도구는 조용함)
-  · neither      둘 다 놓침 — 생존 뮤턴트(survivor)
-
-뮤턴트마다 기대 사분면 · 기대 정적 규칙 ID · 기대 동적 결과(킬/생존)를 코드에
-박아 두고, 실측이 하나라도 어긋나면 종료 코드 1 이다.
-
-    python3 experiments/static_analysis/mutation_compare.py \\
-        --json reports/static-analysis/mutation-compare.json \\
+실행:
+    python3 experiments/static_analysis/mutation_compare.py \
+        --json reports/static-analysis/mutation-compare.json \
         --md reports/static-analysis/mutation-compare.md
 """
 

@@ -1,26 +1,10 @@
 """차량 SW QA #7 — 가상 차량 시간 동기화(gPTP / IEEE 802.1AS 스타일).
 
-표준 라이브러리만으로 gPTP 메시지 코덱(Sync · Follow_Up · Pdelay_Req ·
-Pdelay_Resp · Pdelay_Resp_Follow_Up · Announce)과 수신 포트의 시간 동기화 감독
-로직(`GptpPort`)을 만든다. 실제 차량·이더넷 스택·하드웨어 PTP 타임스탬핑 NIC·
-IEEE 802.1AS/TSN 적합성 인증 실측이 아니다. 합성 가상 시계 상수(ms·ns·ppm)는
-모의 값이다.
+표준 라이브러리만 쓰는 합성 모델이다.
+실제 차량·장비 없이 규칙을 단순화해 구현했다.
 
-    · 메시지 헤더 34바이트: transportSpecific·messageType, versionPTP 2,
-      messageLength, domainNumber, flags(twoStep 0x0200), correctionField
-      (부호 있는 64비트, 2^-16 ns 단위), sourcePortIdentity(10B),
-      sequenceId, controlField, logMessageInterval
-    · 본문: Sync·Follow_Up·Pdelay_Req 10바이트(타임스탬프 48비트 초 + 32비트
-      나노초), Pdelay_Resp·Pdelay_Resp_Follow_Up 20바이트(타임스탬프 +
-      requestingPortIdentity), Announce 30바이트(우선순위·품질·GM ID)
-    · 감독 임계(합성): Sync 타임아웃 1,000 ms · Follow_Up 50 ms · Pdelay 150 ms
-      (재시도 100 ms) · GM 타임아웃 750 ms · 페일오버 한계 1,000 ms ·
-      드리프트 한계 100 ppm · 오프셋 경보 1,500 ns · 잠금 밴드 500 ns ·
-      스텝 임계 100 µs · 보정 필드 상한 1 ms
-
-    from experiments.vehicle_sw.time_sync_gptp.gptp import (
-        GptpMessage, GptpPort, MessageType, decode_message, encode_message,
-    )
+실행:
+    같은 폴더 시뮬레이터·게이트에서 import 해 쓴다
 """
 
 from __future__ import annotations

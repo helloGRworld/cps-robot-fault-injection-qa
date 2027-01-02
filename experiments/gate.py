@@ -1,22 +1,13 @@
 """회귀 게이트 — '오탐 정지 확률'을 CI 의 통과/실패로 바꾸는 실험 스크립트.
 
-`s2_x_s3_combination.py` 가 같은 조건을 여러 시드로 돌려 **오탐 정지 확률**을 쟀다면, 이
-스크립트는 그 확률을 의사결정으로 바꾼다. 핵심은 세 가지다.
-
-  1. 검사(check)는 시드 묶음(seed block) 하나를 실제로 돌린다. 시드는 고정 목록이라
-     같은 커밋을 다시 돌리면 결과가 같다(재현 가능한 게이트).
-  2. 판정 기준은 확률이다 — 오탐률 5 % 이하, 감지율 90 % 이상, 정지 반응 p95 0.6 s 이하.
-  3. 결과는 JUnit XML 로 내보내고, 확률 기준·시행 수·신뢰구간을 XML 안에 함께 싣는다.
-     숫자만 남기고 기준을 빼면 CI 화면에서 '0/40' 이 무슨 뜻인지 알 수 없다.
+오탐·감지·반응·콜드스타트 검사를 시드 묶음으로 돌려 CI 통과/실패를 판정한다.
+결과를 JUnit XML·JSON으로 남기고 기준·시행 수·구간을 함께 적는다.
 
 실행:
-  python3 experiments/gate.py                    # 기본 게이트(PR, 통과 예상, 약 1~2분)
-  python3 experiments/gate.py --watchdog 800     # 회귀 시뮬레이션(실패 예상)
-  python3 experiments/gate.py --seeds-scale certify --rule bound   # 야간 증명 게이트
-  python3 experiments/gate.py --seeds-scale 0.25 # 스모크(시드 수 1/4 — 빠른 확인용)
-
-출력은 `reports/gate/`(gitignore 대상)에 JUnit XML 과 JSON 으로 남는다. XML 은 PR 화면이
-읽고, JSON 은 `experiments/replay.py` 가 실패 시드를 다시 펼칠 때 쓴다.
+    python3 experiments/gate.py                    # 기본 게이트(PR, 통과 예상, 약 1~2분)
+    python3 experiments/gate.py --watchdog 800     # 회귀 시뮬레이션(실패 예상)
+    python3 experiments/gate.py --seeds-scale certify --rule bound   # 야간 증명 게이트
+    python3 experiments/gate.py --seeds-scale 0.25 # 스모크(시드 수 1/4 — 빠른 확인용)
 """
 
 from __future__ import annotations

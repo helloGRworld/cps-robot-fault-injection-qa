@@ -1,21 +1,12 @@
 """스위트를 '방어당 비용'으로 정렬해 줄이는 도구 (로봇 QA #12).
 
-11편의 Kill Matrix 는 "누가 어떤 뮤턴트를 죽이는가"까지만 알려 줬다. 스위트를 줄이려면
-"그 방어를 유지하는 값"이 필요하다. 여기서는 테스트별 실행 시간을 붙여 µs/킬을 내고,
-그 순서로 다섯 가지 변형을 실제로 만들어 잰다.
+테스트별 실행 시간으로 방어당 비용(µs/킬)을 계산해 스위트 축소안을 만든다.
+계획(--plan)과 축소 결과(--apply) JSON을 남긴다.
 
+실행:
     python3 experiments/suite_cost.py --plan reports/suite/suite_plan.json
-    python3 experiments/suite_cost.py --apply reports/suite/suite_plan.json \
-        --out reports/suite/suite_reduce.json
-
-  --plan    깨끗한 1회(JUnit) 로 테스트별 시간 → 킬 매트릭스 재사용(또는 재측정) → 비용표,
-            최소 킬 세트(그리디), 무킬/중복 목록을 JSON 으로 쓴다
-  --apply   변형(그대로·무킬 제거·최소 세트·유일 킬만·비용 예산)마다 트리를 복사해
-            테스트 함수를 지우고, 스위트 초록/뮤턴트 점수/벽시계를 잰다
-
-테스트별 시간은 JUnit `testcase@time`(본문 호출 시간)을 쓴다. 스위트가 마이크로초
-단위로 싸면 이 값이 0.00 으로 뭉개지므로, `--in-process` 로 모듈을 import 해 반복 호출해
-µs 해상도로 잴 수도 있다(픽스처를 쓰는 테스트에는 쓸 수 없다).
+    python3 experiments/suite_cost.py --apply reports/suite/suite_plan.json --out \
+        reports/suite/suite_reduce.json
 """
 
 from __future__ import annotations

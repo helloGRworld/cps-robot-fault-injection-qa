@@ -1,38 +1,12 @@
 """동결 중 분산 재척도 — 동결(phase 3) 중 분산비 진단이 서면 S_act 를 그만큼 키운다.
 
-로봇 QA #34. 33편은 동결 중 체크에서 창 앞 계단 증거 T_pre 를 국소 분산비 v̂ 로 나눠
-조기 재동결의 누수를 닫았다(S100_F1200: 분산 드리프트 1→1.5 배 49체크 누적 10.5 % →
-0.0 %, 1.0σ 검출 35.0 %). 다만 기준선 공분산의 분산 재척도(S_act *= 분산비 var)는
-phase 0(평상)에서만 돌았다 — 동결 중에는 분산이 자라도 기준선 공분산이 그대로라, 계단
-뒤 분산이 자라는 var_step 에서 동결 중 알람이 잡음 성장 탓에 부풀었다(S100 4.5554 % vs
-null 0.1355 %).
-
-34편의 질문: **동결 중에도 같은 재척도 규칙(var_pred 일 때 S_act *= var)을 돌리면
-어떻게 되는가?** 답은 다섯 모드다.
-
-  · R    — phase 3 에서 var_pred 면 S_act *= var(1.30 이상) — naive 조합, v̂ 는
-           재척도된 S_act 기준(S100R_F1200).
-  · K    — 같은 재척도 + v̂ 기준선을 동결 진입 때 공분산 S_vref 로 고정(S100RK_F1200).
-           재척도가 S_act 를 키우면 33편 v100c 의 분모도 같이 커져 보호가 풀리므로,
-           고정해야 33편의 보호가 그대로 남는다.
-  · H    — 반재척도 sqrt(var) + 기준선 고정(S100RKH_F1200).
-  · T    — 재척도 진입 문턱을 1.50 으로 올림 + 기준선 고정(S100RKT_F1200).
-  · E    — 32편 EARLY + 재척도만(v̂ 보정 없음, EARLYR_F1200).
-
-검증은 네 갈래다. ① **반복 점검 교정** — 33편과 같은 200스트림 × 49체크(25틱 ·
-1,000~2,200)에서 재척도 모드별 조기 가드 누수(동결 진입 기준선 R 고정)와 var_pred
-진입률 · 재척도 배수. ② **경계** — gap 300~1,500틱 13개 × 9정책 × 60스트림(같은 씨드).
-③ **세기 스윕** — gap 700틱 × 1.0/1.5/2.0/3.0σ × 9정책.
-④ **폐루프** — 8시나리오 × 9정책,
-그리고 동결 중 분산 드리프트 3시나리오(var_step · var_step_g700 · 새 var_step_3).
-
-고정 시드(기본 291001 — 30~33편과 같은 루프·경계·동결 분산 스트림)의 6성분 표준화
-잔차 AR(1) φ=0.3 합성 스트림만 쓴다(실기 로봇·GPU 월드모델 측정값이 아니다).
+동결 중 분산비 진단이 서면 S_act를 그만큼 키운다.
+결과 JSON을 gate34.py가 채점한다.
 
 실행:
-    python3 experiments/physical_ai/day34/midfreeze_rescale.py \\
+    python3 experiments/physical_ai/day34/midfreeze_rescale.py \
         --json reports/physical-ai-day34/run.json
-    python3 experiments/physical_ai/day34/gate34.py \\
+    python3 experiments/physical_ai/day34/gate34.py \
         --json reports/physical-ai-day34/run.json
 """
 

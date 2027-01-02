@@ -1,34 +1,10 @@
 """한 기준표, 한 판정 함수 — 낮 PR 게이트와 밤 증명 게이트의 판정을 통일한다.
 
-지금까지 두 문은 같은 임계값을 서로 다른 규칙으로 판정했다.
+낮 PR 게이트와 야간 증명 게이트의 판정을 세 값(PROVEN/REFUTED/UNDECIDED)으로 통일한다.
+qa/gate_policy.json 기준표를 읽어 판정 함수 하나로 계산한다.
 
-  · 낮 PR 문   — 시드 10/5/5/5 개, **점추정**을 임계값과 바로 비교(한 번이라도 넘으면 빨강)
-  · 밤 증명 문 — 시드 96/96/20/20 개, 비율 지표만 **Wilson 95 % 구간 전체**가 기준 안쪽이면 초록
-                 (반응 p95·이동 거리는 밤에도 점추정이었다)
-
-같은 커밋이 두 문에서 다른 답을 받는 이유는 크게 셋이다.
-
-  1. 규칙이 다르다 — 점추정은 표본이 작을수록 기준 근처의 정상 코드를 빨강으로 만든다.
-  2. 지표마다 구간이 다르다 — 비율 두 개만 구간 판정을 받고 분위수·최댓값 두 개는 점추정이었다.
-  3. 어휘가 다르다 — 게이트는 PASS/FAIL, 야간 게이트는 PASS/FLAKY/REGRESSION, 격리 목록은
-     PASS_ABSORBED/EXPIRED. 같은 '미결'인데 이름이 세 가지다.
-
-이 모듈은 그 셋을 하나로 모은다.
-
-  · 기준표 하나   — `qa/gate_policy.json` (임계값·시드 블록·신뢰수준·모드별 규약)
-  · 판정 함수 하나 — `judge()` → **PROVEN / REFUTED / UNDECIDED** 세 값
-  · 시드 블록 중첩 — 낮 문 시드는 밤 문 시드의 접두사다(seed0 공유). 같은 증거가 자라기만 한다.
-
-세 값의 뜻은 모드와 무관하게 같다.
-
-  PROVEN    — 95 % 구간 전체가 기준을 만족한다(증명)
-  REFUTED   — 95 % 구간 전체가 기준을 위반한다(반증)
-  UNDECIDED — 구간이 기준을 가로지른다(표본 부족)
-
-모드가 바꾸는 것은 "무엇을 초록으로 부를지" 뿐이다.
-
-  · PR 문    — REFUTED 만 막는다. UNDECIDED 는 초록이되 이름이 **PROVISIONAL(미증명)** 이다.
-  · 밤 증명 문 — PROVEN 만 초록이다. UNDECIDED 는 **UNPROVEN(exit 2)**, REFUTED 는 red(exit 1).
+실행:
+    experiments/gate.py · verdict_audit.py 에서 import 해 쓴다
 """
 
 from __future__ import annotations

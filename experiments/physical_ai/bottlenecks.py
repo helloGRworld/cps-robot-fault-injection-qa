@@ -1,22 +1,11 @@
 """피지컬 AI QA의 3대 병목 — 데이터·실시간 판단·평가를 하나의 실험으로 잰다 (로봇 QA #17).
 
-피지컬 AI(로봇 파운데이션 모델·정책)를 검증할 때 줄곧 같은 세 곳에서 막힌다.
-
-  1. **데이터 병목** — 로그는 정상 데이터가 대부분이고 실패는 1~3 % 뿐이며, 그마저도
-     시뮬레이터의 물리 파라미터가 낙관적으로 틀어져 있으면 시뮬레이션만 돌려서는 실제 실패
-     경계에 닿지 못한다. 해법: 실패 로그로 시뮬레이터의 간극을 보정(Real-to-Sim)하고,
-     보정된 경계를 중심으로 결함을 주입(Fault Injection)해 경계 밴드 데이터를 증식한다.
-
-  2. **실시간 판단 병목** — 정책 추론은 평균 20 ms 여도 프레임 일부가 150~650 ms 스톨(꼬리)이고,
-     가끔(0.4 %) 비결정적으로 위험한 명령을 낸다. 해법: 판단과 분리된 결정론적 안전 감시
-     (속도/가속 리미터 + TTC 캡)와 명령 나이를 보는 워치독 폴백(굳으면 제동, 묵은 명령 폐기).
-
-  3. **평가 병목** — "충돌 없음·정시 정지" 이분법은 여유 0 %인 주행과 여유 60 %인 주행을 같은
-     PASS로 부른다. 해법: 물리 불변식(하드 캡) + 연속 안전 지표(TTC·저크·토크·에너지 여유)의
-     결합 오라클과, 16편의 세 값 판정(PROVEN / REFUTED / UNDECIDED)을 얹은 회귀 게이트.
+피지컬 AI QA의 데이터·실시간 판단·평가 세 병목을 하나의 합성 실험으로 잰다.
+결과 JSON을 gate.py가 채점한다.
 
 실행:
-    python3 experiments/physical_ai/bottlenecks.py --json reports/physical-ai-day17/run.json
+    python3 experiments/physical_ai/bottlenecks.py --json \
+        reports/physical-ai-day17/run.json
     python3 experiments/physical_ai/gate.py
 """
 

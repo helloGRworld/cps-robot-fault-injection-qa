@@ -1,31 +1,10 @@
 """차량 SW QA #7 — 가상 차량 시간 동기화(gPTP) 결함 주입 시뮬레이션.
 
-표준 라이브러리만으로 Grandmaster 1대 → 브리지(스위치) 1대 → ECU 4대
-(ECU1_GATEWAY · ECU2_ADAS · ECU3_TELEMATICS · ECU4_BODY)를 이벤트 힙 위에서
-돌린다. 각 ECU 는 로컬 오실레이터 오프셋·드리프트, Pdelay 경로 지연 측정,
-gPTP 수신 포트(`GptpPort`)의 시간 동기화 감독·servo 를 가진다.
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-    · 정상 동기화 3갈래 × 200회 — 초기 잠금·정상 유지, Pdelay 주기 갱신,
-      빠른 GM 페일오버(백업 GM 100 ms 뒤 인수) → 오탐 0 확인
-    · 결함 12종 × 200회 + 의도된 한계 1종 × 200회 + 같은 시드 정상 대조 200회/종
-      1. sync_timeout                      대상 ECU Sync/Follow_Up 10주기 유실
-      2. followup_missing                  two-step Sync 1개 뒤 Follow_Up 유실
-      3. pdelay_timeout                    첫 Pdelay 응답 유실 → 150 ms 타임아웃
-      4. clock_drift_excess                로컬 오실레이터 +230 ppm 드리프트
-      5. asymmetric_path_delay             Sync 경로 4주기 +4 µs 비대칭 지연
-      6. step_jump_forward                 잠금 뒤 로컬 시계 +5 ms 스텝
-      7. step_jump_backward                잠금 뒤 로컬 시계 -3 ms 스텝
-      8. timestamp_inversion               Follow_Up 원점 시각을 2 ms 뒤로
-      9. domain_id_mismatch                대상 ECU 에 도메인 1 메시지 1쌍
-     10. gm_failover_slow                  GM 상실 뒤 백업 GM 1.8 s 지연 인수
-     11. sequence_id_dup_or_skip           같은 시퀀스 중복(100) 또는 +1 건너뜀(100)
-     12. correction_field_overflow         Follow_Up 보정 필드 64비트 랩
-     13. standing_asymmetry_600ns_unseen   지속 전방 +600 ns 비대칭(의도된 한계)
-
-실제 차량·이더넷 스택·하드웨어 PTP 타임스탬핑 NIC·IEEE 802.1AS/TSN 적합성
-인증 실측이 아니며, 가상 시계 상수(ms·ns·ppm)와 환경 지연은 합성 값이다.
-
-    python3 experiments/vehicle_sw/time_sync_gptp/gptp_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/time_sync_gptp/gptp_sim.py \
         --json reports/vehicle-sw-gptp07/run.json
 """
 

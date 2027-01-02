@@ -1,19 +1,15 @@
 """무선 FW QA #24 — 기저율 조건부 드리프트 스크린 · 전환 게이트 게이트 (8규칙 × 8기준).
 
-``drift_screen_v2.run()`` 의 몬테카를로 결과(9개 릴리스 회귀 시나리오 × 30,000회, 고정 시드)로
-#18~#23 의 여덟 기준을 여덟 규칙으로 채점한다.
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  · i.i.d. 기준 셋  — α edge(G1) · α norm(G0) · miss 급성(B1)
-  · 비정상 기준 다섯 — α drift(G2) · α burst(G3) · miss 점진(B4) · 오귀인(B3) · savings
-
-주 규칙 8개: OBF · KD15 · EB_OBF · EB_X · EB_X_BA · EB_X_DS(#23 추천, 구 스크린 가드) ·
-            EB_X_DS_CK(#24 조건부 스크린 가드 q=0.05) · EB_X_BA_GATE(#24 조건부 스크린 전환 게이트)
-참고 행(합산 제외): EB_X_BA_DS(#23 구 스크린 가드+전환) · EB_X_BA_GATE0(게이트만·하한 없음) ·
-                   EB_X_DS_CK_Q18(조건부 가드 q=0.18) · EB_2S(#20 최선)
-
-    python3 experiments/wireless/day24/gate24.py --from-json reports/wireless-day24/run.json \\
-        --json reports/wireless-day24/gate.json --txt reports/wireless-day24/gate-run.txt
-    python3 experiments/wireless/day24/gate24.py --from-json reports/wireless-day24/run.json \\
+실행:
+    python3 experiments/wireless/day24/gate24.py --from-json \
+        reports/wireless-day24/run.json \
+        --json reports/wireless-day24/gate.json --txt \
+        reports/wireless-day24/gate-run.txt
+    python3 experiments/wireless/day24/gate24.py --from-json \
+        reports/wireless-day24/run.json \
         --method EB_X_DS_CK
 """
 

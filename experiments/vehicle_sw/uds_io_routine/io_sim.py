@@ -1,34 +1,10 @@
 """차량 SW QA #20 — UDS 0x2F·0x31 보안 레벨·선행 조건·안전 해제 결함 주입.
 
-경로: 진단 스케줄(명목 제어 → 속도·배터리·도어 선행 조건 → 세션·보안
-매트릭스 → 세션 복귀 해제 → S3 타임아웃 해제 → 루틴 상태 기계 → 길이·NRC
-→ 마무리) → 기준 ECU 와 결함 ECU 를 같은 요청 스트림으로 나란히 돌리는
-락스텝 비교 → 감독관(8개 도메인 불변식).
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-  · 정상 3갈래 × 200회 — 명목 제어 흐름, 선행 조건·보안 매트릭스,
-    해제·루틴 경계
-  · 결함 시나리오 15종 × 200회 + 의도된 한계 1종 × 200회
-     1. io_control_without_security — 보안 미해제 0x2F 통과
-     2. routine_start_without_security — 보안 미해제 0x31 시작 통과
-     3. security_level_underflow — level 1 로 level 2 대상 제어 통과
-     4. io_control_at_speed — 주행 중 0x2F 강제 제어 허용
-     5. io_control_in_default_session — default 세션 0x2F 통과
-     6. battery_low_interlock_ignored — 배터리 저전압 인터록 무시
-     7. door_open_interlock_ignored — 도어 열림 인터록 무시
-     8. return_control_omitted_on_session_change — 세션 복귀 미해제
-     9. s3_timeout_control_stuck — S3 타임아웃 뒤 제어 고착
-    10. routine_duplicate_start_allowed — 실행 중 루틴 중복 start 수락
-    11. routine_stop_without_start_allowed — start 없이 stop 수락
-    12. routine_results_without_start_allowed — start 없이 결과 수락
-    13. routine_result_before_complete — 완료 전 결과 반환
-    14. invalid_length_accepted — 0x2F 길이 검사 누락
-    15. subfunction_nrc_error — 서브펑션 NRC 매핑 오답(0x12→0x11)
-    16. audit_log_drop_unobservable — 감사 로그 누락(의도된 한계)
-  · 같은 시드 정상 대조 200회/종(결함 끔) → 오탐 0 확인
-
-실제 차량·ECU·액추에이터·상용 진단기가 아니라 합성 시뮬레이션이다.
-
-    python3 experiments/vehicle_sw/uds_io_routine/io_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/uds_io_routine/io_sim.py \
         --json reports/vehicle-sw-iodiag20/run.json
 """
 

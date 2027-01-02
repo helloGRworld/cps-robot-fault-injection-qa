@@ -1,25 +1,14 @@
 """무선 FW QA #28 게이트 — 후보 제외 드리프트 지도(지표별 하한) · 후보 제외 상한.
 
-``loo_drift_map.run()`` 의 몬테카를로 결과(9개 시나리오 × 30,000회,
-고정 시드)로 #18~#27 의 여덟 기준을 여덟 규칙으로 채점하고, 이번 편이
-주장한 수치 계약을 함께 확인한다.
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  · i.i.d. 기준 셋  — α edge(G1) · α norm(G0) · miss 급성(B1)
-  · 비정상 다섯 — α drift(G2) · α burst(G3) · miss 점진(B4) ·
-    오귀인(B3) · savings
-
-주 규칙 8개: OBF · KD15 · EB_OBF · EB_X · EB_X_DS(#23 스탠딩) ·
-            EB_X_LG(#28 후보 제외 지도 ×1) · EB_X_LG2(#28 추천 ×2) ·
-            EB_X_LU(#28 후보 제외 상한 절반)
-참고 행(합산 제외): EB_X_LG15 · EB_X_LG2R · EB_X_LU1 · EB_X_LU_LG2 ·
-                    EB_X_CF · EB_X_CM · EB_X_CM_M · EB_X_DS_CK ·
-                    EB_X_PF · EB_X_2K · EB_X_PD · EB_2S
-
-    python3 experiments/wireless/day28/gate28.py \\
-        --from-json reports/wireless-day28/run.json \\
-        --json reports/wireless-day28/gate.json \\
+실행:
+    python3 experiments/wireless/day28/gate28.py \
+        --from-json reports/wireless-day28/run.json \
+        --json reports/wireless-day28/gate.json \
         --txt reports/wireless-day28/gate-run.txt
-    python3 experiments/wireless/day28/gate28.py \\
+    python3 experiments/wireless/day28/gate28.py \
         --from-json reports/wireless-day28/run.json --method EB_X_LG2
 """
 

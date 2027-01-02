@@ -1,29 +1,10 @@
 """차량 SW QA #3 — 가상 AUTOSAR E2E Profile 1·2·5 스타일 종단간 보호 결함 주입 실험.
 
-표준 라이브러리만으로 E2E 보호 프레임(DataID · Alive/Sequence Counter ·
-CRC-8/SAE-J1850 · CRC-16/CCITT)을 만들고, 고정 시드로 결함을 주입해 수신측
-상태기(OK · REPEATED · WRONG_SEQUENCE · ERROR · INITIAL · OK_SOME_LOST)가
-얼마나 정확히 잡아내는지 잰다. 실제 차량·ECU·AUTOSAR 스택·ISO 26262 인증과
-무관한 합성 시뮬레이션이다.
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-    · 정상 시퀀스 — P01 · P02 · P05 각 200회 × 400프레임
-    · 결함 시나리오 14종 × 200회 — 각 시나리오마다 같은 시드의 정상 대조 200회
-      1. single_bit_flip             단일 비트 반전 (P01)
-      2. burst_bit_flip              연속 5프레임 비트 반전 (P02)
-      3. counter_skip                카운터 +2 건너뜀 (P01)
-      4. counter_stuck               카운터 20프레임 동결 (P01)
-      5. repeated_frame              직전 프레임 재전송 (P05)
-      6. delayed_out_of_order        지연 도착 순서 뒤바뀜 (P05)
-      7. dataid_mismatch             DataID 불일치 0x1235 (P02)
-      8. silent_loss_beyond_window   13프레임 무음 손실 → delta 14 (P02)
-      9. sync_recovery_failure       재시작 뒤 SyncCounterInit 재동기 누락 (P02)
-     10. spoofed_crc_wrong_dataid    DataID 0x9999 로 CRC 재계산 (P05)
-     11. partial_burst_loss          2프레임 손실 → delta 3 OK_SOME_LOST (P02)
-     12. no_new_data_timeout         MaxNoNewOrRepeatedData 15 초과 (P02)
-     13. dataid_low_nibble_collision  DataID 하위 니블 충돌 — 미탐 한계 (P01)
-     14. crc_check_skipped           수신기 CRC 검사 누락 — 미탐 한계 (P05)
-
-    python3 experiments/vehicle_sw/e2e_protection/e2e_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/e2e_protection/e2e_sim.py \
         --json reports/vehicle-sw-e2e03/run.json
 """
 

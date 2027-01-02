@@ -1,24 +1,14 @@
 """무선 FW QA #27 게이트 — 2단 열쇠 · 조건부 평균 z² 경계 지도 · 교차 전용 사후.
 
-``two_stage_key.run()`` 의 몬테카를로 결과(9개 시나리오 × 30,000회,
-고정 시드)로 #18~#26 의 여덟 기준을 여덟 규칙으로 채점하고, 이번 편이
-주장한 수치 계약을 함께 확인한다.
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  · i.i.d. 기준 셋  — α edge(G1) · α norm(G0) · miss 급성(B1)
-  · 비정상 다섯 — α drift(G2) · α burst(G3) · miss 점진(B4) ·
-    오귀인(B3) · savings
-
-주 규칙 8개: OBF · KD15 · EB_OBF · EB_X · EB_X_DS(#23 추천 스탠딩) ·
-            EB_X_2K(#27 2단 열쇠) · EB_X_CM(#27 경계 지도) ·
-            EB_X_PD(#27 교차 전용 드리프트 사후)
-참고 행(합산 제외): EB_X_CF · EB_X_DR(#26) · EB_X_2K_M · EB_X_CM_M ·
-                    EB_X_PF(#25) · EB_X_DS_CK(#24) · EB_2S(#20)
-
-    python3 experiments/wireless/day27/gate27.py \\
-        --from-json reports/wireless-day27/run.json \\
-        --json reports/wireless-day27/gate.json \\
+실행:
+    python3 experiments/wireless/day27/gate27.py \
+        --from-json reports/wireless-day27/run.json \
+        --json reports/wireless-day27/gate.json \
         --txt reports/wireless-day27/gate-run.txt
-    python3 experiments/wireless/day27/gate27.py \\
+    python3 experiments/wireless/day27/gate27.py \
         --from-json reports/wireless-day27/run.json --method EB_X_CM
 """
 

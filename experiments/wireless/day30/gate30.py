@@ -1,28 +1,14 @@
 """무선 FW QA #30 게이트 — 조건부 드리프트 가드 · 미세 드리프트 전용 스크린.
 
-``conditional_guard.run()`` 의 몬테카를로 결과(9개 시나리오 × 30,000회,
-고정 시드)로 #18~#29 의 여덟 기준을 여덟 규칙으로 채점하고, 이번 편이
-주장한 수치 계약을 함께 확인한다.
+실험 결과(JSON)를 입력으로 수치 계약과 시나리오를 채점한다.
+하나라도 어긋나면 종료 코드 1을 낸다.
 
-  · i.i.d. 기준 셋  — α edge(G1) · α norm(G0) · miss 급성(B1)
-  · 비정상 다섯 — α drift(G2) · α burst(G3) · miss 점진(B4) ·
-    오귀인(B3) · savings
-
-주 규칙 8개: OBF · KD15 · EB_X · EB_X_DS(#23 스탠딩) · EB_X_AC(#29 추천) ·
-            EB_X_ACG(#29 구 가드 무조건 결합) · EB_X_ACGR(#30 스트림 게이트
-            조건부 가드) · EB_X_ACDGC(#30 추천 — 전용 스크린 + 열별 조건부 가드)
-참고 행(합산 제외): EB_X_ACGH · EB_X_ACGR_B · EB_X_ACGR_S · EB_X_ACGR_Z9 ·
-                    EB_X_ACGC · EB_X_ACGC_Q95 · EB_X_ACG_NS · EB_X_ACG_Q9 ·
-                    EB_X_ACDG · EB_X_ACDG_Q9 · EB_X_ACDG_L · EB_X_ACDGR ·
-                    EB_X_ACDGC_Q97 · EB_X_ACDGC_Q99 · EB_X_AM · EB_X_ACM ·
-                    EB_X_LG2 · EB_X_LG · EB_X_LU · EB_X_CF · EB_X_CM ·
-                    EB_X_CM_M · EB_X_DS_CK · EB_X_PF · EB_X_2K · EB_X_PD · EB_2S
-
-    python3 experiments/wireless/day30/gate30.py \\
-        --from-json reports/wireless-day30/run.json \\
-        --json reports/wireless-day30/gate.json \\
+실행:
+    python3 experiments/wireless/day30/gate30.py \
+        --from-json reports/wireless-day30/run.json \
+        --json reports/wireless-day30/gate.json \
         --txt reports/wireless-day30/gate-run.txt
-    python3 experiments/wireless/day30/gate30.py \\
+    python3 experiments/wireless/day30/gate30.py \
         --from-json reports/wireless-day30/run.json --method EB_X_ACDGC
 """
 

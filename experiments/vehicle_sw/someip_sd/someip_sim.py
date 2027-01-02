@@ -1,32 +1,10 @@
 """차량 SW QA #5 — 가상 SOME/IP & SOME/IP-SD 결함 주입 시뮬레이션.
 
-표준 라이브러리만으로 가상 서버(SOME/IP-SD OfferService · SubscribeAck ·
-메서드 응답 · 이벤트 통지)와 클라이언트(FindService · SubscribeEventgroup ·
-Request · 통지 수신·타임아웃 판정)를 이벤트 시계 위에서 돌린다.
+고정 시드로 정상 흐름과 결함 시나리오를 돌려 run.json을 만든다.
+같은 폴더 게이트가 결과를 채점한다.
 
-    · 정상 시퀀스 3갈래 × 200회 — Find→Offer→Subscribe→Ack→요청/응답→통지,
-      주기 Offer 갱신, 재부팅 플래그를 본 정상 재부팅 복귀
-    · 결함 시나리오 14종 × 200회 + 같은 시드 정상 대조 200회/종
-      1. offer_ttl_expired               OfferService TTL 만료(갱신 누락)
-      2. subscribe_ack_timeout           SubscribeEventgroupAck 유실
-      3. subscribe_nack_rejected         SubscribeAck TTL=0 (NACK)
-      4. method_response_timeout         메서드 응답 유실 → 50 ms 타임아웃
-      5. session_id_jump_or_dup          응답 Session ID 점프·이전 세션 중복
-      6. protocol_version_mismatch       응답 Protocol Version 0x02
-      7. interface_version_mismatch      응답 Interface Version 0x02
-      8. invalid_return_code             응답 반환 코드 0x7F(미정의)
-      9. length_field_mismatch           SOME/IP Length 필드 +4
-     10. event_burst_drop                이벤트 통지 3~7개 연속 유실
-     11. client_id_spoof                 응답 Client ID 바꿔치기
-     12. reboot_flag_reset_missed        재부팅 Offer 유실 → SD 세션 되돌아감
-     13. malformed_sd_option_overrun     SD 옵션 Length 0x0009→0x000A
-     14. wrong_message_type              응답 Message Type 0x80→0x00
-    · 의도된 한계 1종 — source_endpoint_spoof_unseen(출발지 엔드포인트 미검증)
-
-실제 차량·ECU·이더넷/TSN 스택·vsomeip·AUTOSAR 스택 실측이 아니며 AUTOSAR 적합성
-인증도 아니다. 가상 시계 상수(ms)와 전달 지연 1~2 ms 는 합성 값이다.
-
-    python3 experiments/vehicle_sw/someip_sd/someip_sim.py \\
+실행:
+    python3 experiments/vehicle_sw/someip_sd/someip_sim.py \
         --json reports/vehicle-sw-someip05/run.json
 """
 

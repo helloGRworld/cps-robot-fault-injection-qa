@@ -1,32 +1,11 @@
 """Wilson CI release gate for wireless firmware regression runs (wireless day 14).
 
-Wireless FW QA day 13 ended on a reproducibility gate that only counts repeats:
+확률적 실패 판정을 Wilson 95 % 구간으로 내리는 릴리스 게이트를 실험한다.
+결과 JSON을 gate.py가 채점한다.
 
-    5 repeats → 0/5 GREEN (ship) · 5/5 RED (deterministic regression) · mixed FLAKY
-
-A count is not an estimate.  The same five draws are consistent with a build that fails
-one run in ten and with a build that fails most runs: 0/5 turns a 10 % bug into "no
-failures seen" 59 % of the time, and 5/5 turns a 70 % intermittent bug into a
-"deterministic regression" 17 % of the time.  This module replaces the count rule with
-an interval rule:
-
-  · **Wilson score interval** on the per-run failure rate p, from k failures in n runs.
-    It stays honest at k = 0: 0/5 is an upper bound of 43.4 %, not 0 %.
-  · **Three-value release verdict** against the acceptance threshold (2.0 % per run):
-    PROVEN (upper bound ≤ 2 %), REFUTED (lower bound > 2 %) or UNDECIDED.
-  · **Failure kind** by a second Wilson check: RED (deterministic regression) only when
-    the lower bound on the failure rate is ≥ 95 % — 0 passes in 73 runs is the cheapest
-    proof — FLAKY when the upper bound is below 95 %, otherwise still undecided.
-  · **PR door** 5 repeats with the same interval: a REFUTED blocks, UNDECIDED passes
-    only as PROVISIONAL (0/5 is an upper bound of 43.4 %, not a pass).
-  · **Escalation ladder** 20 → 73 → 189 → 765 → 1917 runs (the release proof gate).
-    Each rung is where the zero-failure upper bound falls through 16.1 / 5.0 / 2.0 /
-    0.5 / 0.2 %.  A 20-run start and not 5: 1 failure in 5 already "refutes" a 0.1 %
-    build, and the 20-run lower bound does not.
-    One run is the day-13 bench loop: 1.5 s relay + 0.8947 s mean boot + 0.05 s precheck
-    + 4.0 s test = 6.4447 s.
-
-    python3 experiments/wireless/day14/wilson_gate.py --json reports/wireless-day14/gate.json
+실행:
+    python3 experiments/wireless/day14/wilson_gate.py --json \
+        reports/wireless-day14/gate.json
 """
 
 from __future__ import annotations
