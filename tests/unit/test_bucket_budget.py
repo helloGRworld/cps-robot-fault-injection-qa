@@ -390,7 +390,7 @@ def test_bucket_budget_runs_end_to_end_with_real_tools(tmp_path: Path) -> None:
     style = payload["buckets"]["style"]
     assert (crit["total"], crit["status"]) == (283, "PASS")
     assert (type_bug["total"], type_bug["status"]) == (758, "PASS")
-    assert (style["total"], style["status"]) == (2439, "PASS")
+    assert (style["total"], style["status"]) == (2188, "PASS")
     assert style["target_met"] is True
-    assert payload["gated_total"] == 3480
+    assert payload["gated_total"] == 3229
     assert payload["warnings"] == []

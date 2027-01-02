@@ -280,23 +280,23 @@ def test_repo_e501_profile_contract() -> None:
     report = E.build_report(
         findings, kinds=kinds, generated_on="t", wide_only=wide_only
     )
-    assert report["total"] == 2167
+    assert report["total"] == 1916
     assert report["files"] == 144
     assert report["folders"] == 10
-    assert report["by_tier"] == {"wrap": 533, "text": 1615, "leave": 19}
-    assert report["length"]["wide_only"] == 1056
+    assert report["by_tier"] == {"wrap": 533, "text": 1364, "leave": 19}
+    assert report["length"]["wide_only"] == 867
     # QA #16 — tests/unit 48파일 format: 659→179(9파일 0건), 1위 physical_ai 유지
     assert report["by_folder"][0]["folder"] == "experiments/physical_ai"
-    assert report["by_folder"][0]["count"] == 680
-    assert report["by_folder"][1]["folder"] == "experiments/wireless"
-    assert report["by_folder"][1]["count"] == 500
-    assert report["by_folder"][2]["folder"] == "experiments"
-    assert report["by_folder"][2]["count"] == 479
+    assert report["by_folder"][0]["count"] == 563
+    assert report["by_folder"][1]["folder"] == "experiments"
+    assert report["by_folder"][1]["count"] == 435
+    assert report["by_folder"][2]["folder"] == "experiments/wireless"
+    assert report["by_folder"][2]["count"] == 410
     assert report["by_folder"][3]["folder"] == "tests/unit"
     assert report["by_folder"][3]["count"] == 179
     assert report["roadmap"][0]["folder"] == "experiments"
     assert report["roadmap"][1]["folder"] == "experiments/physical_ai"
-    assert sum(row["count"] for row in report["by_folder"]) == 2167
+    assert sum(row["count"] for row in report["by_folder"]) == 1916
     # 정적 분석 QA #10 — docker/e2e 30→6 · sim 70→21 · reports 81→43
     # 정적 분석 QA #11 — keywords 104→90 · e2e 110→44 · fault_injector 194→125
     # 정적 분석 QA #12 — physical_ai 1,741→1,271
@@ -311,5 +311,5 @@ def test_repo_e501_profile_contract() -> None:
     assert by_folder["tests/keywords"] == 90
     assert by_folder["tests/e2e"] == 44
     assert by_folder["fault_injector"] == 125
-    assert by_folder["experiments/physical_ai"] == 680
-    assert by_folder["experiments/wireless"] == 500
+    assert by_folder["experiments/physical_ai"] == 563
+    assert by_folder["experiments/wireless"] == 410
