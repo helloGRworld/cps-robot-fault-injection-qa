@@ -4,7 +4,7 @@
 
 > **AI 사용**: 코드 작성·리팩토링·실험 정리 과정에 AI 코딩 도구를 활용했습니다. 실험 결과와 수치는 저장소의 스크립트와 CI로 재현할 수 있습니다.
 
-[![CI](https://github.com/helloGRworld/cps-robot-fault-injection-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/helloGRworld/cps-robot-fault-injection-qa/actions/workflows/ci.yml)
+[![CI](https://github.com/helloGRworld/embedded-fault-injection-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/helloGRworld/embedded-fault-injection-qa/actions/workflows/ci.yml)
 
 Blog: <https://teo5.tistory.com> (Nodak's Lab)
 
@@ -191,7 +191,7 @@ docker compose -f docker/docker-compose.yml --profile e2e run --rm e2e
 ## 6. 디렉터리
 
 ```text
-cps-robot-fault-injection-qa/
+embedded-fault-injection-qa/
 ├── sim/                       MuJoCo 차동구동 모델·물리 루프·ROS2 브리지(안전 코어 포함)
 ├── fault_injector/            패킷 주입기 코어 · 전송 shim · ROS2 프록시 · 시간 의존 프로파일
 ├── tests/
