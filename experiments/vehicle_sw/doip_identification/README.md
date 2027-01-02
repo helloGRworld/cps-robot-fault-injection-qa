@@ -117,9 +117,6 @@
   `powermode_not_ready_after_set = PM C mode=00` ·
   `fault_power_mode_always_ready = PM C mode=01` ·
   `fault_power_mode_request_ignored = -`.
-- Wilson 95 % 구간: 0/600 [0.0, 0.6362] · 0/200 [0.0, 1.8845] · 200/200
-  [98.1155, 100.0] · 0/3200 [0.0, 0.1199] · 3200/3200 [99.8801, 100.0] ·
-  0/3400 [0.0, 0.1129] · 0/4200 [0.0, 0.0914].
 
 ## 실행
 

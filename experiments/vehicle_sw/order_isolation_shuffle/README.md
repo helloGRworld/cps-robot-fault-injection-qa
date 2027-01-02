@@ -80,7 +80,7 @@ TRACE 4 · TEARDOWN 1 · RETRY 1 · SHUFFLE 2)의 불변식 14개를 감시한�
 | normal_shuffle_sessions | 200 | 0/200 | 6,000 | 600 | 0 | 2,400 |
 | normal_pair_certificate | 200 | 0/200 | 36,000 | 0 | 18,000 | 14,400 |
 | normal_diagnoser_selftest | 200 | 0/200 | 2,000 | 0 | 0 | 800 |
-| 합계 | 600 | **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** | 44,000 | 600 | 18,000 | 17,600 |
+| 합계 | 600 | **0/600 (0.0 %)** | 44,000 | 600 | 18,000 | 17,600 |
 
 - 갈래 1 은 셔플 세션 3회다 — 세션마다 10테스트(30테스트 실행). 세션 시드의
   기준 순열로 돌고 모든 테스트가 PASS다.
@@ -110,9 +110,9 @@ TRACE 4 · TEARDOWN 1 · RETRY 1 · SHUFFLE 2)의 불변식 14개를 감시한�
 | shuffle_permutation_incomplete | 200/200 | 200·200 | SHUFFLE | 0 | 1000 | 1 | 0/200 |
 | latency_pollution_no_outcome_change (한계) | **0/200** | 200·200 | — | — | — | 0 | 0/200 |
 
-- 탐지 14종 × 200회 = **2,800/2,800(100.0 %, Wilson 95 % 하한 99.8630 %)** · 격리
-  3,000 · 복구 3,000 · 같은 시드 대조 오탐 **0/3,000**(Wilson 상한 0.1279 %) ·
-  한계 1종 **0/200**(Wilson 95 % 상한 1.8845 %).
+- 탐지 14종 × 200회 = **2,800/2,800(100.0 %)** · 격리
+  3,000 · 복구 3,000 · 같은 시드 대조 오탐 **0/3,000** ·
+  한계 1종 **0/200**.
 - `singleton_state_residue` 등 STATE 4종: writer 의 정리가 캐리어를 되돌리지 않으면
   정리 직후 점검(A·C·E·G 의 점검 시각)에서 `singleton_residue` 등을 기록한다.
   같은 세션 뒤에 victim 이 오면 판정이 뒤집히지만(시행당 0~1 FAIL) 잔류 cascade 로
@@ -175,8 +175,6 @@ TRACE 4 · TEARDOWN 1 · RETRY 1 · SHUFFLE 2)의 불변식 14개를 감시한�
   `prefix_backtrace_failed` `E744` · `teardown_missing` `E751` ·
   `retry_masked_failure` `E761` · `shuffle_order_mismatch` `E771` ·
   `shuffle_permutation_incomplete` `E772`.
-- Wilson 95 %: 0/600 `[0.0, 0.6362]` · 0/200 `[0.0, 1.8845]` · 200/200
-  `[98.1155, 100.0]` · 180/200 `[85.0594, 93.433]` · 0/3000 `[0.0, 0.1279]`.
 - 대표 시행(`singleton_state_residue`, 시드 `12524420845279765733`) 추적
   64이벤트: 0 ms `session_0:I,J,H,B,F,E,C,A,G,D` → 770 ms 첫
   `singleton_residue`(A 점검) → 870·970 ms 반복 → 1000 ms 세션 1 재셔플 →

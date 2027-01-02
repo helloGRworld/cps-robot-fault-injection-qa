@@ -92,7 +92,7 @@ Notification · Error)와 SOME/IP-SD(Service Discovery) 페이로드(플래그 �
 | normal_find_subscribe_flow (Find→Offer→Subscribe→Ack→요청 2회→통지) | 200 | 0/200 | 응답 2 · 통지 9 · 구독 1 · Offer 1 |
 | normal_periodic_offer_renewal (0·1,000 ms 주기 Offer 갱신) | 200 | 0/200 | Offer 2 · 통지 12 · 구독 1 |
 | normal_server_reboot_with_flag (700 ms 재부팅 플래그 정상 수신) | 200 | 0/200 | 재부팅 1 · 구독 2 · Offer 3 · 통지 13 |
-| 합계 | 600 | **0/600 (0.0 %, Wilson 95 % 상한 0.6362 %)** | 통지 9~13개(중앙 12) |
+| 합계 | 600 | **0/600 (0.0 %)** | 통지 9~13개(중앙 12) |
 
 ### 결함 시나리오 14종 × 200회 + 의도된 한계 1종 × 200회 · 같은 시드 정상 대조 200회/종
 

@@ -41,8 +41,8 @@ ISO 26262 인증이나 AUTOSAR E2E 스택 실측이 아니다.
 | range_violation (300 bar > 250) | VEH_BRK (20 ms) | 200/200 | 0.477 (0.01~0.99) | 1 | RANGE |
 | stuck_at (5프레임 동결) | VEH_DYN (10 ms) | 200/200 | 40.502 (40.005~40.999) | 5 | STUCK_AT |
 
-- 정상 트래픽: 200회 × 5,000 ms = **200,000프레임**, 오탐 **0/200 (0.0 %)**,
-  Wilson 95 % 상한 1.8846 %. 모든 정상 프레임이 CRC·Alive·범위 검사를 통과했다.
+- 정상 트래픽: 200회 × 5,000 ms = **200,000프레임**, 오탐 **0/200 (0.0 %)**. 모든 정상
+  프레임이 CRC·Alive·범위 검사를 통과했다.
 - 모든 시나리오의 Fail-safe 진입 명령은 `SAFE_STATE`(TQ_REQ=0 · TQ_EN=0) 로 일치.
 - 게이트: **38/38 PASS** (codec 10 · adapter 2 · normal 4 · scenario 21 · replay 1).
 

@@ -105,9 +105,6 @@ NM CAN ID·VIN 꼬리는 시드가 고르는 합성 값이다.
   tec=128` → `@14 BUSOFF tec=256` → `@25 BOFF_RECOVER seq=128` → `@27 NM_TMO
   state=PBS` · `fault_bus_off_tx_allowed` = `@16 NM_TX rm=0 state=NO` ·
   `fault_limit_arbitration_lost` == `wake_local_cycle`.
-- Wilson 95 % 구간: 0/600 [0.0, 0.6362] · 0/200 [0.0, 1.8845] · 200/200 [98.1155,
-  100.0] · 0/3200 [0.0, 0.1199] · 3200/3200 [99.8801, 100.0] · 0/3400 [0.0, 0.1129] ·
-  0/4200 [0.0, 0.0914].
 
 ## 실행
 
